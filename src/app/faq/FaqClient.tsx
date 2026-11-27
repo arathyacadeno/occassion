@@ -92,7 +92,10 @@ export default function FaqClient() {
       <main className={styles.mainContent}>
         <div className={styles.container}>
           {/* Header Title */}
-          <h1 className={styles.pageTitle}>Frequently Asked Questions</h1>
+          <h1 className={styles.pageTitle}>Same Day Gift Delivery in Calicut – FAQs</h1>
+          <p style={{ textAlign: "center", color: "#6B7280", maxWidth: 680, margin: "0 auto 32px", fontSize: 15, lineHeight: 1.6 }}>
+            Got questions about same day gift delivery in Calicut? Find clear answers on flower and cake delivery Calicut, express gift delivery Kozhikode, and order assistance in our online florist FAQ Calicut.
+          </p>
 
           {/* FAQ Accordion List */}
           <div className={styles.faqList} role="region" aria-label="FAQ Accordion">

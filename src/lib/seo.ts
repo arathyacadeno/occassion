@@ -11,6 +11,93 @@ export const STORE_ADDRESS = {
 };
 
 /**
+ * Generate Organization Schema for Google Knowledge Graph
+ */
+export function getOrganizationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
+    name: BRAND_NAME,
+    alternateName: ["Occasions Flowers", "Occasions Florist Calicut", "Occasions"],
+    url: SITE_URL,
+    logo: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: STORE_PHONE,
+      contactType: "customer service",
+      areaServed: ["IN", "Calicut", "Kozhikode", "Kerala"],
+      availableLanguage: ["English", "Malayalam"],
+    },
+    sameAs: [
+      "https://www.instagram.com/occasions_flowers_calicut",
+      "https://wa.me/918606464700",
+      "https://ifaflorist.com",
+    ],
+  };
+}
+
+/**
+ * Generate Service Schema for Professional Event & Floristry Services
+ */
+export function getServiceSchema(service: {
+  name: string;
+  description: string;
+  url: string;
+  serviceType?: string;
+  price?: string;
+  image?: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    serviceType: service.serviceType || "Floral & Event Decoration",
+    name: service.name,
+    description: service.description,
+    provider: {
+      "@type": "LocalBusiness",
+      name: BRAND_NAME,
+      url: SITE_URL,
+      telephone: STORE_PHONE,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: STORE_ADDRESS.streetAddress,
+        addressLocality: STORE_ADDRESS.addressLocality,
+        addressRegion: STORE_ADDRESS.addressRegion,
+        postalCode: STORE_ADDRESS.postalCode,
+        addressCountry: STORE_ADDRESS.addressCountry,
+      },
+    },
+    areaServed: [
+      {
+        "@type": "AdministrativeArea",
+        name: "Calicut",
+      },
+      {
+        "@type": "AdministrativeArea",
+        name: "Kozhikode",
+      },
+      {
+        "@type": "AdministrativeArea",
+        name: "Kerala",
+      },
+    ],
+    url: service.url.startsWith("http") ? service.url : `${SITE_URL}${service.url}`,
+    ...(service.image ? { image: service.image } : {}),
+    ...(service.price
+      ? {
+        offers: {
+          "@type": "Offer",
+          price: service.price,
+          priceCurrency: "INR",
+          availability: "https://schema.org/InStock",
+        },
+      }
+      : {}),
+  };
+}
+
+/**
  * Generate LocalBusiness / Florist Schema for Rich Snippets in Google
  */
 export function getLocalBusinessSchema() {

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Funeral Wreath in Calicut | Occasions Florist",
   description:
-    "Order funeral wreath in Calicut with graceful sympathy designs. Condolence wreath in Kozhikode, funeral flowers in Calicut & RIP wreath delivery across Kerala.",
+    "Order a dignified funeral wreath in Calicut. Respectful condolence wreath Kozhikode, sacred funeral flowers Calicut & RIP wreath Calicut delivery across Kerala.",
   keywords: [
     "funeral wreath in Calicut",
     "condolence wreath Kozhikode",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     siteName: "Occasions Calicut",
     title: "Funeral Wreath in Calicut | Occasions Florist",
     description:
-      "Order funeral wreath in Calicut with graceful sympathy designs. Condolence wreath in Kozhikode, funeral flowers in Calicut & RIP wreath delivery across Kerala.",
+      "Order a dignified funeral wreath in Calicut. Respectful condolence wreath Kozhikode, sacred funeral flowers Calicut & RIP wreath Calicut delivery across Kerala.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/wreaths/wreath-sacred-cross-peace.png",
@@ -70,7 +70,7 @@ export default async function WreathsPage() {
       />
       <CategoryPage
         title="Funeral Wreath in Calicut"
-        description={"Handcrafted tribute wreaths, standing easels & sacred cross floral tributes crafted with utmost grace & devotion.\nPrompt and dignified sympathy flower delivery across Calicut and Kerala."}
+        description="Express your deepest condolences with a gracefully handcrafted funeral wreath in Calicut by Occasions. We arrange peaceful condolence wreath Kozhikode tributes, standing easels, and dignified funeral flowers Calicut. Order your RIP wreath Calicut or wreath online Kerala with prompt, compassionate delivery."
         products={wreathProducts}
         filterTabs={WREATH_TABS}
       />

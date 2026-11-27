@@ -3,15 +3,15 @@ import FaqClient from "./FaqClient";
 import { SITE_URL, getBreadcrumbSchema, getFaqSchema } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "FAQ - Gift Delivery in Calicut | Occasions",
+  title: "Same Day Gift Delivery in Calicut - FAQs | Occasions",
   description:
-    "Questions on same day gift delivery in Calicut? Find answers on flower and cake delivery in Calicut, custom gifting & delivery timings from Occasions Calicut.",
+    "Questions on same day gift delivery in Calicut? Find answers on flower and cake delivery Calicut, gift delivery Kozhikode & online florist FAQ Calicut.",
   keywords: [
     "same day gift delivery in Calicut",
     "flower and cake delivery Calicut",
     "gift delivery Kozhikode",
     "online florist FAQ Calicut",
-    "Occasions Calicut FAQ",
+    "Occasions Calicut",
   ],
   alternates: {
     canonical: `${SITE_URL}/faq`,
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/faq`,
     siteName: "Occasions Calicut",
-    title: "FAQ - Gift Delivery in Calicut | Occasions",
+    title: "Same Day Gift Delivery in Calicut - FAQs | Occasions",
     description:
-      "Questions on same day gift delivery in Calicut? Find answers on flower and cake delivery in Calicut, custom gifting & delivery timings from Occasions Calicut.",
+      "Questions on same day gift delivery in Calicut? Find answers on flower and cake delivery Calicut, gift delivery Kozhikode & online florist FAQ Calicut.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
@@ -35,9 +35,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "FAQ - Gift Delivery in Calicut | Occasions",
+    title: "Same Day Gift Delivery in Calicut - FAQs | Occasions",
     description:
-      "Questions on same day gift delivery in Calicut? Answers on flower and cake delivery in Calicut & gifting from Occasions.",
+      "Questions on same day gift delivery in Calicut? Answers on flower and cake delivery Calicut & gift delivery Kozhikode.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
     ],

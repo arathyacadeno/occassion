@@ -6,9 +6,9 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Flower Basket Online in Calicut | Occasions",
+  title: "Flower Basket Online in Calicut | Occasions Florist",
   description:
-    "Flower basket online in Calicut. Fresh flower basket delivery in Kozhikode for gifts, birthdays & inaugurations with express same-day delivery from Occasions.",
+    "Order fresh flower basket online in Calicut. Artisanal flower basket delivery Kozhikode for gift, inauguration & birthday celebrations with express delivery by Occasions.",
   keywords: [
     "flower basket online in Calicut",
     "flower basket delivery Kozhikode",
@@ -26,9 +26,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/flower-baskets`,
     siteName: "Occasions Calicut",
-    title: "Flower Basket Online in Calicut | Occasions",
+    title: "Flower Basket Online in Calicut | Occasions Florist",
     description:
-      "Flower basket online in Calicut. Fresh flower basket delivery in Kozhikode for gifts, birthdays & inaugurations with express same-day delivery from Occasions.",
+      "Order fresh flower basket online in Calicut. Artisanal flower basket delivery Kozhikode for gift, inauguration & birthday celebrations with express delivery by Occasions.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647381/occasions/products/flower-basket/flower-basket-blush-romance.png",
@@ -40,9 +40,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Flower Basket Online in Calicut | Occasions",
+    title: "Flower Basket Online in Calicut | Occasions Florist",
     description:
-      "Flower basket online in Calicut. Handcrafted fresh flower basket delivery in Kozhikode for gifts, birthdays & inaugurations.",
+      "Order fresh flower basket online in Calicut. Artisanal flower basket delivery Kozhikode for gift, inauguration & birthday celebrations.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647381/occasions/products/flower-basket/flower-basket-blush-romance.png",
     ],
@@ -71,7 +71,7 @@ export default async function FlowerBasketsPage() {
       />
       <CategoryPage
         title="Flower Basket Online in Calicut"
-        description={"Artisanal hand-woven cane & bamboo baskets brimming with fresh roses, lilies, orchids & baby's breath.\nPerfect for inauguration gifts, celebrations, and express delivery across Kozhikode."}
+        description="Discover exquisite flower basket online in Calicut crafted by Occasions. We hand-weave each fresh flower basket with Dutch roses, liliums, and carnations, making the perfect flower basket for gift, flower basket for inauguration, or vibrant flower basket for birthday. Order now for swift flower basket delivery Kozhikode."
         products={basketProducts}
         filterTabs={BASKET_TABS}
       />

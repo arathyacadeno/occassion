@@ -6,9 +6,9 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Buy Flower Bouquet Online in Calicut | Occasions",
+  title: "Buy Flower Bouquet Online in Calicut | Occasions Florist",
   description:
-    "Buy flower bouquet online in Calicut. Fresh rose bouquet delivery in Calicut, birthday bouquets & send flowers to Kozhikode with express delivery by Occasions.",
+    "Buy flower bouquet online in Calicut. Handcrafted fresh rose bouquet delivery in Calicut, birthday bouquet Calicut & send flowers to Calicut with flower bouquet delivery Kozhikode.",
   keywords: [
     "buy flower bouquet online in Calicut",
     "Flower bouquet Calicut",
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/flower-bouquets`,
     siteName: "Occasions Calicut",
-    title: "Buy Flower Bouquet Online in Calicut | Occasions",
+    title: "Buy Flower Bouquet Online in Calicut | Occasions Florist",
     description:
-      "Buy flower bouquet online in Calicut from Occasions. Fresh rose bouquet delivery in Calicut, birthday bouquets & send flowers to Kozhikode with same-day delivery.",
+      "Buy flower bouquet online in Calicut from Occasions. Handcrafted fresh rose bouquet delivery in Calicut, birthday bouquet Calicut & send flowers to Calicut with flower bouquet delivery Kozhikode.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
@@ -41,9 +41,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Buy Flower Bouquet Online in Calicut | Occasions",
+    title: "Buy Flower Bouquet Online in Calicut | Occasions Florist",
     description:
-      "Buy flower bouquet online in Calicut. Fresh rose bouquet delivery in Calicut, birthday bouquets & flower delivery in Kozhikode.",
+      "Buy flower bouquet online in Calicut. Handcrafted fresh rose bouquet delivery in Calicut, birthday bouquet Calicut & send flowers to Calicut.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
     ],
@@ -74,7 +74,7 @@ export default async function FlowerBouquetsPage() {
       />
       <CategoryPage
         title="Buy Flower Bouquet Online in Calicut"
-        description={"Handcrafted fresh floral bouquets featuring premium Dutch roses, orchids, sunflowers & seasonal blooms.\nOrder online for same-day flower bouquet delivery in Calicut & Kozhikode."}
+        description="Looking to buy flower bouquet online in Calicut? Occasions brings you handcrafted fresh rose bouquet delivery in Calicut, luxury orchids, and lilies. Whether choosing a radiant birthday bouquet Calicut, planning to send flowers to Calicut for an anniversary, or looking for Valentines day flowers Kozhikode, enjoy express flower bouquet delivery Kozhikode."
         products={bouquetProducts}
         filterTabs={BOUQUET_TABS}
       />

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
-import { getLocalBusinessSchema } from "@/lib/seo";
+import { getLocalBusinessSchema, getOrganizationSchema } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://occasionswithflowers.com"),
@@ -130,6 +130,12 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(getLocalBusinessSchema()),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(getOrganizationSchema()),
           }}
         />
       </head>

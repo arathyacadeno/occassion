@@ -6,9 +6,9 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Online Cake Delivery in Calicut | Occasions",
+  title: "Online Cake Delivery in Calicut | Occasions Cakes",
   description:
-    "Online cake delivery in Calicut by Occasions. Top cake shop in Kozhikode for birthday cake, photo cake & custom cakes with same-day delivery across Calicut.",
+    "Order online cake delivery in Calicut with Occasions. Top cake shop in Kozhikode for birthday cake in Calicut, customizable photo cake Kozhikode & fresh cake delivery Calicut.",
   keywords: [
     "online cake delivery in Calicut",
     "birthday cake in Calicut",
@@ -26,9 +26,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/cakes`,
     siteName: "Occasions Calicut",
-    title: "Online Cake Delivery in Calicut | Occasions",
+    title: "Online Cake Delivery in Calicut | Occasions Cakes",
     description:
-      "Online cake delivery in Calicut by Occasions. Top cake shop in Kozhikode for birthday cake, photo cake & custom cakes with same-day delivery across Calicut.",
+      "Order online cake delivery in Calicut with Occasions. Top cake shop in Kozhikode for birthday cake in Calicut, customizable photo cake Kozhikode & fresh cake delivery Calicut.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647382/occasions/products/cakes/cake-belgian-chocolate-truffle.png",
@@ -40,9 +40,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Online Cake Delivery in Calicut | Occasions",
+    title: "Online Cake Delivery in Calicut | Occasions Cakes",
     description:
-      "Online cake delivery in Calicut by Occasions. Top cake shop in Kozhikode for birthday cake, photo cake & custom cakes with same-day delivery.",
+      "Order online cake delivery in Calicut with Occasions. Top cake shop in Kozhikode for birthday cake in Calicut, photo cake Kozhikode & cake delivery Calicut.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647382/occasions/products/cakes/cake-belgian-chocolate-truffle.png",
     ],
@@ -71,7 +71,7 @@ export default async function CakesCategoryPage() {
       />
       <CategoryPage
         title="Online Cake Delivery in Calicut"
-        description="Freshly baked artisan birthday cakes, decadent chocolate truffles, and customized photo cakes delivered same-day across Calicut."
+        description="Indulge in fresh, artisanal cakes with same-day online cake delivery in Calicut. As a premier customizable cake shop in Calicut and trusted cake shop in Kozhikode, we bake celebratory birthday cake in Calicut, anniversary specials, and photo cake Kozhikode designs with swift cake delivery Calicut."
         products={cakeProducts}
         filterTabs={CAKE_TABS}
       />

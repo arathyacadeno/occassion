@@ -3,9 +3,9 @@ import ServiceShowcaseView from "@/components/ServiceShowcaseView";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Wedding Car Decoration in Calicut | Occasions",
+  title: "Wedding Car Decoration in Calicut | Occasions Florist",
   description:
-    "Wedding car decoration in Calicut. Bridal car decoration in Calicut, flower car decoration in Kozhikode & marriage car styling at best prices by Occasions.",
+    "Bespoke wedding car decoration in Calicut. Bridal car decoration Calicut, flower car decoration Kozhikode & car decoration for marriage Kerala at transparent prices.",
   keywords: [
     "wedding car decoration in Calicut",
     "flower car decoration Kozhikode",
@@ -24,9 +24,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/car-decoration`,
     siteName: "Occasions Calicut",
-    title: "Wedding Car Decoration in Calicut | Occasions",
+    title: "Wedding Car Decoration in Calicut | Occasions Florist",
     description:
-      "Wedding car decoration in Calicut. Bridal car decoration in Calicut, flower car decoration in Kozhikode & marriage car styling at affordable prices by Occasions.",
+      "Bespoke wedding car decoration in Calicut. Bridal car decoration Calicut, flower car decoration Kozhikode & car decoration for marriage Kerala at transparent prices.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-car-decorations.jpg",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Wedding Car Decoration in Calicut | Occasions",
+    title: "Wedding Car Decoration in Calicut | Occasions Florist",
     description:
       "Wedding car decoration in Calicut. Bridal car decoration in Calicut, flower car decoration in Kozhikode & marriage car styling by Occasions.",
     images: [
@@ -116,11 +116,11 @@ export default function CarDecorationPage() {
         ]}
         whatsappText="Hello Occasions Florist Calicut, I would like to inquire about wedding car decoration in Calicut."
         seoH1="Wedding Car Decoration in Calicut"
-        seoH2="Premium Bridal & Groom Car Flower Decoration in Kozhikode"
+        seoH2="Premium Bridal & Groom Flower Car Decoration in Kozhikode"
         seoContent={[
-          "Make your wedding arrival grand and unforgettable with bespoke wedding car decoration in Calicut by Occasions. Whether you are looking for classic red rose bonnets, elegant imported white orchid cascades, or delicate satin ribbon trails, our floral artists handcraft each design with fresh premium blooms.",
-          "We use certified scratch-proof suction mounts and magnetic bases that protect your vehicle's paintwork while ensuring the floral arrangement stays intact throughout your celebration drive across Calicut and Kerala.",
-          "Our wedding car decoration price in Calicut starts from an affordable ₹1,800, with customized groom car decoration and bridal car packages available on-site at your home or wedding venue in Kozhikode.",
+          "Make your wedding arrival grand and unforgettable with bespoke wedding car decoration in Calicut by Occasions. Whether you desire classic red rose bonnets, exotic orchid cascades, or delicate satin ribbon trails, our florists create custom bridal car decoration Calicut and elegant groom car decoration Kozhikode tailored to your wedding theme.",
+          "We use certified scratch-proof suction mounts and magnetic bases that protect your vehicle's paintwork while ensuring every wedding car flower decoration stays intact throughout your celebration drive. From traditional marigold accents to contemporary European florals, our car decoration for marriage Kerala sets the gold standard.",
+          "Looking for transparent wedding car decoration price in Calicut? Our packages start from just ₹1,800 with professional on-site setup anywhere in Kozhikode and North Kerala. Contact us today for top-rated flower car decoration Kozhikode.",
         ]}
         breadcrumbs={breadcrumbs}
       />

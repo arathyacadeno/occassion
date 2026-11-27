@@ -6,9 +6,9 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Gift Delivery in Calicut | Occasions Gifts",
+  title: "Gift Delivery in Calicut | Occasions Gift Shop",
   description:
-    "Same-day gift delivery in Calicut by Occasions. Top gift shop in Calicut for flower and cake combos, luxury hampers & online gift delivery across Kozhikode.",
+    "Express gift delivery in Calicut. Premier gift shop Calicut for flower and cake combo gifts Calicut, same day gift delivery in Calicut & online gift delivery Kozhikode.",
   keywords: [
     "gift delivery in Calicut",
     "gift shop Calicut",
@@ -25,9 +25,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/gift`,
     siteName: "Occasions Calicut",
-    title: "Gift Delivery in Calicut | Occasions Gifts",
+    title: "Gift Delivery in Calicut | Occasions Gift Shop",
     description:
-      "Same-day gift delivery in Calicut by Occasions. Top gift shop in Calicut for flower and cake combos, luxury hampers & online gift delivery across Kozhikode.",
+      "Express gift delivery in Calicut. Premier gift shop Calicut for flower and cake combo gifts Calicut, same day gift delivery in Calicut & online gift delivery Kozhikode.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
@@ -39,9 +39,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Gift Delivery in Calicut | Occasions Gifts",
+    title: "Gift Delivery in Calicut | Occasions Gift Shop",
     description:
-      "Same-day gift delivery in Calicut by Occasions. Top gift shop in Calicut for flower and cake combos & gift delivery in Kozhikode.",
+      "Express gift delivery in Calicut. Premier gift shop Calicut for combo gifts Calicut & online gift delivery Kozhikode.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
     ],
@@ -70,7 +70,7 @@ export default async function GiftPage() {
       />
       <CategoryPage
         title="Gift Delivery in Calicut"
-        description={"Delight your loved ones with express same-day gift delivery in Calicut.\nExplore curated flower and cake combos, premium chocolate boxes, and bespoke celebration hampers across Kozhikode."}
+        description="Celebrate life's precious moments with prompt gift delivery in Calicut by Occasions. As a favorite gift shop Calicut, we offer exquisite combo gifts Calicut, chocolate hampers, and express same day gift delivery in Calicut with seamless online gift delivery Kozhikode."
         products={giftProducts}
         filterTabs={GIFT_TABS}
       />

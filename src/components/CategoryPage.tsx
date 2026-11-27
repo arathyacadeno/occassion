@@ -484,6 +484,69 @@ export default function CategoryPage({
             )}
           </div>
         </section>
+
+        {/* Related Collections Navigation for Enhanced SEO Internal Linking */}
+        <nav
+          aria-label="Related Collections in Calicut"
+          style={{
+            maxWidth: 1200,
+            margin: "32px auto 0",
+            padding: "20px 16px",
+            textAlign: "center",
+          }}
+        >
+          <span
+            style={{
+              display: "block",
+              fontSize: 12,
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.08em",
+              color: "#9CA3AF",
+              marginBottom: 12,
+            }}
+          >
+            Explore More From Occasions Calicut
+          </span>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: 10,
+            }}
+          >
+            {[
+              { href: "/flower-bouquets", label: "Flower Bouquets Calicut" },
+              { href: "/flower-baskets", label: "Flower Baskets Calicut" },
+              { href: "/cakes", label: "Online Cake Delivery Calicut" },
+              { href: "/table-decor", label: "Table Decoration Calicut" },
+              { href: "/wreaths", label: "Funeral Wreath Calicut" },
+              { href: "/gift", label: "Gift Delivery Calicut" },
+              { href: "/car-decoration", label: "Wedding Car Decoration" },
+              { href: "/garlands", label: "Wedding Garlands" },
+              { href: "/stage-decoration", label: "Stage Decoration" },
+            ].map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#DB2777",
+                  backgroundColor: "#FFFFFF",
+                  padding: "7px 16px",
+                  borderRadius: 20,
+                  textDecoration: "none",
+                  border: "1px solid #FCE7F3",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.02)",
+                }}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
       </main>
       <Footer />
     </div>

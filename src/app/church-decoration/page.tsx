@@ -3,9 +3,9 @@ import ServiceShowcaseView from "@/components/ServiceShowcaseView";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Church Decoration in Calicut | Occasions Decor",
+  title: "Church Decoration in Calicut | Occasions Wedding Florals",
   description:
-    "Sacred church decoration in Calicut. Church wedding decoration in Kozhikode, altar flower decoration & christening decor by expert church decorators in Kerala.",
+    "Sacred church decoration in Calicut. Church wedding decoration Kozhikode, altar church flower decoration Calicut & christening church decoration by top church decorators in Kerala.",
   keywords: [
     "church decoration in Calicut",
     "church wedding decoration Kozhikode",
@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/church-decoration`,
     siteName: "Occasions Calicut",
-    title: "Church Decoration in Calicut | Occasions Decor",
+    title: "Church Decoration in Calicut | Occasions Wedding Florals",
     description:
-      "Sacred church decoration in Calicut. Church wedding decoration in Kozhikode, altar flower decoration & christening decor by expert church decorators in Kerala.",
+      "Sacred church decoration in Calicut. Church wedding decoration Kozhikode, altar church flower decoration Calicut & christening church decoration by top church decorators in Kerala.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-church-arrangements.jpg",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Church Decoration in Calicut | Occasions Decor",
+    title: "Church Decoration in Calicut | Occasions Wedding Florals",
     description:
       "Church decoration in Calicut. Church wedding decoration in Kozhikode, altar florals & christening decor by Occasions.",
     images: [
@@ -115,11 +115,11 @@ export default function ChurchDecorationPage() {
         ]}
         whatsappText="Hello Occasions Florist Calicut, I would like to inquire about church decoration in Calicut."
         seoH1="Church Decoration in Calicut"
-        seoH2="Sacred Church Wedding Decoration & Altar Flowers in Kozhikode"
+        seoH2="Sacred Church Wedding Decoration & Altar Florals in Kozhikode"
         seoContent={[
-          "Occasions Calicut crafts dignified, sacred church decoration in Calicut for holy matrimony, christenings, and Christmas celebrations. Our master florists specialize in cathedral altar arches, candlelit pew posies, and aisle floral cascades that honor sacred traditions.",
-          "We work closely with church decorators in Kerala and parish coordinators to ensure all floral setups strictly adhere to cathedral guidelines while creating a breathtaking, divine ambiance for your wedding ceremony.",
-          "From classic white Casablanca lilies and gypsophila to soft pink roses and fragrant orchids, our church flower decoration in Calicut brings serene beauty to churches across Kozhikode and North Kerala.",
+          "Occasions Calicut crafts dignified, sacred church decoration in Calicut for holy matrimony, christening ceremonies, and festival masses. Our master florists specialize in cathedral altar arches, aisle pew posies, and floral cascades that honor solemn traditions with divine elegance.",
+          "As experienced church decorators in Kerala, we work in close harmony with parish coordinators and church wedding decoration Kozhikode protocols, ensuring all altar arches and pew arrangements are installed seamlessly without disturbing holy proceedings.",
+          "From delicate christening church decoration to grand Christmas church decoration Calicut and romantic wedding altar bouquets, our church flower decoration Calicut brings serene beauty to cathedrals and chapels across Kozhikode and Kerala.",
         ]}
         breadcrumbs={breadcrumbs}
       />

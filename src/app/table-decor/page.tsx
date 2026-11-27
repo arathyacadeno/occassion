@@ -6,9 +6,9 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Table Decoration in Calicut | Occasions Decor",
+  title: "Table Decoration in Calicut | Occasions Event Florals",
   description:
-    "Table decoration in Calicut by Occasions. Elegant flower table centrepiece in Calicut, wedding table decoration in Kozhikode & party decor for all celebrations.",
+    "Exquisite table decoration in Calicut. Wedding table decoration Kozhikode, birthday table decoration Calicut, flower table centrepiece Calicut & party table decor.",
   keywords: [
     "table decoration in Calicut",
     "birthday table decoration Calicut",
@@ -26,9 +26,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/table-decor`,
     siteName: "Occasions Calicut",
-    title: "Table Decoration in Calicut | Occasions Decor",
+    title: "Table Decoration in Calicut | Occasions Event Florals",
     description:
-      "Table decoration in Calicut by Occasions. Elegant flower table centrepiece in Calicut, wedding table decoration in Kozhikode & party decor for all celebrations.",
+      "Exquisite table decoration in Calicut. Wedding table decoration Kozhikode, birthday table decoration Calicut, flower table centrepiece Calicut & party table decor.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/table-decor/table-decor-crystal-grandeur.png",
@@ -40,9 +40,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Table Decoration in Calicut | Occasions Decor",
+    title: "Table Decoration in Calicut | Occasions Event Florals",
     description:
-      "Table decoration in Calicut by Occasions. Elegant floral centerpieces, wedding table decoration in Kozhikode & banquet styling.",
+      "Exquisite table decoration in Calicut. Wedding table decoration Kozhikode, flower table centrepiece Calicut & party table decor.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/table-decor/table-decor-crystal-grandeur.png",
     ],
@@ -72,7 +72,7 @@ export default async function TableDecorCategoryPage() {
       />
       <CategoryPage
         title="Table Decoration in Calicut"
-        description={"Stunning floral centerpieces, banquet runners & bespoke table arrangements handcrafted for memorable celebrations.\nAvailable for weddings, reception banquets, and birthday parties in Calicut."}
+        description="Elevate your banquets and celebrations with bespoke table decoration in Calicut by Occasions. From romantic wedding table decoration Kozhikode and grand reception table decor Kozhikode to festive birthday table decoration Calicut, each flower table centrepiece Calicut is custom-styled for unforgettable party table decoration."
         products={tableProducts}
         filterTabs={TABLE_DECOR_TABS}
       />

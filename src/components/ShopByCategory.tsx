@@ -215,6 +215,20 @@ export default function ShopByCategory() {
             </span>
             <span className={styles.dividerLine} />
           </div>
+
+          <p
+            style={{
+              maxWidth: 720,
+              margin: "16px auto 0",
+              fontSize: "15px",
+              lineHeight: 1.7,
+              color: "#4B5563",
+              textAlign: "center",
+              padding: "0 16px",
+            }}
+          >
+            Welcome to Occasions, the premier <strong>Flower shop in Calicut</strong>. We specialize in handcrafted floral bouquets, swift <strong>flower and cake delivery Calicut</strong>, and delightful hampers from our curated <strong>gift shop Calicut</strong>. Whether you seek reliable <strong>online flower delivery Kozhikode</strong> or majestic <strong>event decoration Calicut</strong>, our florists deliver excellence to every doorstep.
+          </p>
         </div>
 
         {/* White Rounded Card Container */}
@@ -250,7 +264,7 @@ function CategoryItem({
             const el = e.currentTarget || e.target;
             if (el) el.src = "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg";
           }}
-          alt={item.name}
+          alt={`${item.name} delivery in Calicut - Occasions`}
           fill
           unoptimized
           sizes="(max-width: 640px) 45vw, (max-width: 960px) 30vw, 220px"

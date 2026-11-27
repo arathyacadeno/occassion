@@ -149,7 +149,7 @@ export default function AboutClient() {
                   d="M40 170C20 140 60 100 110 70C150 40 210 20 260 12C290 8 310 30 300 50C330 42 355 48 365 60C420 30 470 8 520 6C560 4 585 28 565 62C610 40 660 28 700 30C735 32 750 55 745 70C780 62 800 66 810 74C850 50 900 40 940 42C975 44 990 70 975 100L955 135C985 140 995 170 975 195C940 235 880 270 820 285C790 292 770 275 770 250C740 262 700 272 665 268C650 266 640 250 645 238C600 252 560 262 520 258C500 255 490 240 495 225C430 255 360 285 300 290C260 292 245 270 255 245C210 262 170 270 150 265C130 262 120 240 130 225C110 232 80 240 60 235C30 232 25 200 40 170Z"
                 />
               </svg>
-              <h1 className={styles.heroTitle}>About Us</h1>
+              <h1 className={styles.heroTitle}>Occasions Calicut</h1>
             </div>
           </div>
         </section>
@@ -201,12 +201,7 @@ export default function AboutClient() {
                 at a Time&rdquo;
               </h2>
               <p className={styles.storyParagraph}>
-                At Occasions, we believe life&apos;s most beautiful moments deserve
-                something special. From fresh flower bouquets to delicious cakes,
-                we bring together thoughtful gifts that express love, celebrate
-                milestones, and create lasting memories. Whether it&apos;s a
-                birthday, anniversary, wedding, or a simple surprise, we&apos;re
-                here to make every occasion unforgettable.
+                Welcome to Occasions Calicut. As the premier flower shop in Kozhikode and trusted florist and event decorators Calicut, we believe life&apos;s most cherished milestones deserve unmatched artistry. When people discover about Occasions, they find a heritage of passion, fresh blooms, and handcrafted cakes. Today, Occasions flower and cake shop Calicut brings together bespoke bouquets, luxury gifts, and enchanting event styling to make every celebration unforgettable.
               </p>
               <blockquote className={styles.storyItalicQuote}>
                 &ldquo;Every bloom has a feeling. Every occasion has a story.&rdquo;

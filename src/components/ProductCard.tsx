@@ -107,7 +107,7 @@ export default function ProductCard({
           ) : (
             <img
               src={product.image}
-              alt={product.name}
+              alt={`${product.name} - Occasions Calicut`}
               className={`${styles.productImage} ${
                 isFlowerBasket ? styles.basketProductImage : ""
               } ${

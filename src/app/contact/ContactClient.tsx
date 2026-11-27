@@ -156,10 +156,10 @@ export default function ContactClient() {
         {/* ================= PAGE HEADER ================= */}
         <section className={styles.pageHeader} aria-labelledby="contact-heading">
           <h1 id="contact-heading" className={styles.pageTitle}>
-            Connect with us
+            Flower Shop Contact Calicut
           </h1>
           <p className={styles.pageSubtitle}>
-            Fill out the form below and our concierge will respond within 24 hours. For urgent matters, please use our priority phone line.
+            Looking for a premier flower shop near me Calicut? View our address Kozhikode flower shop below, submit your decoration enquiry Calicut, or WhatsApp order flowers Calicut for prompt assistance.
           </p>
         </section>
 

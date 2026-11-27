@@ -3,9 +3,9 @@ import HomeClient from "@/components/HomeClient";
 import { SITE_URL, getLocalBusinessSchema } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Flower Shop in Calicut | Occasions Calicut",
+  title: "Flower Shop in Calicut | Occasions Calicut - Flowers & Cakes",
   description:
-    "Premier flower shop in Calicut. Enjoy online flower and cake delivery in Kozhikode, luxury bouquets, gift shop items & event decoration by Occasions Calicut.",
+    "Premier flower shop in Calicut. Enjoy online flower and cake delivery Calicut, luxury bouquets from our gift shop Calicut & event decoration Calicut by Occasions.",
   keywords: [
     "Flower shop in Calicut",
     "flower and cake delivery Calicut",
@@ -14,7 +14,6 @@ export const metadata: Metadata = {
     "event decoration Calicut",
     "online flower delivery Kozhikode",
     "Occasions Calicut",
-    "florist in Calicut",
   ],
   alternates: {
     canonical: SITE_URL,
@@ -24,9 +23,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: SITE_URL,
     siteName: "Occasions Calicut",
-    title: "Flower Shop in Calicut | Occasions Calicut",
+    title: "Flower Shop in Calicut | Occasions Calicut - Flowers & Cakes",
     description:
-      "Premier flower shop in Calicut. Enjoy online flower and cake delivery in Kozhikode, luxury bouquets, gift shop items & event decoration by Occasions Calicut.",
+      "Premier flower shop in Calicut. Enjoy online flower and cake delivery Calicut, luxury bouquets from our gift shop Calicut & event decoration Calicut by Occasions.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
@@ -38,9 +37,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Flower Shop in Calicut | Occasions Calicut",
+    title: "Flower Shop in Calicut | Occasions Calicut - Flowers & Cakes",
     description:
-      "Premier flower shop in Calicut. Enjoy online flower and cake delivery in Kozhikode, luxury bouquets, gift shop items & event decoration by Occasions Calicut.",
+      "Premier flower shop in Calicut. Enjoy online flower and cake delivery Calicut, luxury bouquets from our gift shop Calicut & event decoration Calicut by Occasions.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
     ],

@@ -5,7 +5,7 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Wedding Garlands in Calicut | Occasions Florist",
   description:
-    "Fresh wedding garlands in Calicut. Handcrafted rose garland in Calicut, jasmine & bridal garland online in Kozhikode at transparent prices by Occasions Calicut.",
+    "Fresh wedding garlands in Calicut. Handcrafted rose garland Calicut, jasmine garland Calicut & bridal garland online in Kozhikode with clear garlands price in Calicut.",
   keywords: [
     "wedding garlands in Calicut",
     "flower garland Kozhikode",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     siteName: "Occasions Calicut",
     title: "Wedding Garlands in Calicut | Occasions Florist",
     description:
-      "Fresh wedding garlands in Calicut. Handcrafted rose garland in Calicut, jasmine & bridal garland online in Kozhikode at transparent prices by Occasions Calicut.",
+      "Fresh wedding garlands in Calicut. Handcrafted rose garland Calicut, jasmine garland Calicut & bridal garland online in Kozhikode with clear garlands price in Calicut.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647414/occasions/products/garlands/garlands-1.webp",
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Wedding Garlands in Calicut | Occasions Florist",
     description:
-      "Fresh wedding garlands in Calicut. Handcrafted rose garland, jasmine & bridal garlands in Kozhikode by Occasions.",
+      "Fresh wedding garlands in Calicut. Handcrafted rose garland Calicut, jasmine garland Calicut & bridal garland online in Kozhikode.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647414/occasions/products/garlands/garlands-1.webp",
     ],
@@ -116,11 +116,11 @@ export default function GarlandsPage() {
         ]}
         whatsappText="Hello Occasions Florist Calicut, I would like to inquire about wedding garlands in Calicut."
         seoH1="Wedding Garlands in Calicut"
-        seoH2="Artisanal Rose & Jasmine Bridal Garlands in Kozhikode"
+        seoH2="Artisanal Rose & Jasmine Wedding Garlands in Kozhikode"
         seoContent={[
-          "Celebrate your sacred wedding vows with handcrafted wedding garlands in Calicut by Occasions. Our master garland stringers weave fresh fragrant Madurai jasmine, exotic lotus blossoms, orchids, and velvety Dutch rose petals into lightweight, breathtaking varmalas.",
-          "Looking for transparent garlands price in Calicut? Our bridal garland pairs start from ₹2,500, offering both traditional South Indian kalyana maalai designs and contemporary pastel rose-petal collections customized to complement your bridal lehenga or silk saree.",
-          "We also craft welcome garlands in Calicut for VIP inaugurations, guest receptions, and felicitation ceremonies, delivered fresh across Kozhikode on the morning of your event.",
+          "Celebrate your sacred wedding vows with handcrafted wedding garlands in Calicut by Occasions. Our master garland stringers weave fresh fragrant jasmine garland Calicut, exotic lotus blossoms, orchids, and velvety rose garland Calicut designs into lightweight, breathtaking varmalas.",
+          "Looking for transparent garlands price in calicut? Our bridal garland online collections start from ₹2,500, offering traditional South Indian kalyana maalai designs and contemporary pastel rose-petal varmalas customized to complement your wedding attire.",
+          "In addition to wedding varmalas, we handcraft prestigious welcome garland Calicut creations for VIP inaugurations, guest receptions, and felicitations. Order your customized flower garland Kozhikode with guaranteed morning freshness across Kerala.",
         ]}
         breadcrumbs={breadcrumbs}
       />
