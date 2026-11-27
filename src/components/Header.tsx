@@ -742,6 +742,29 @@ export default function Header({
     }
   };
 
+  const handleHighlightModalNav = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    modalEvent: "open-car-decor-modal" | "open-stage-decor-modal" | "open-church-decor-modal" | "open-garlands-modal",
+    closeDrawer = false
+  ) => {
+    const isHomePage = pathname === "/";
+    if (isHomePage) {
+      e.preventDefault();
+    }
+
+    setHighlightsHovered(false);
+    if (closeDrawer) {
+      setDrawerOpen(false);
+    }
+
+    if (typeof window !== "undefined") {
+      window.setTimeout(
+        () => window.dispatchEvent(new CustomEvent(modalEvent)),
+        isHomePage ? 0 : 350
+      );
+    }
+  };
+
   // Smooth scroll and center occasion card in ShopByOccasion
   const handleOccasionNav = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -1279,15 +1302,7 @@ export default function Header({
                         <Link
                           href="/#highlights"
                           className={styles.dropdownItemLink}
-                          onClick={(e) => {
-                            handleSectionNav(e, "highlights", "highlights");
-                            setHighlightsHovered(false);
-                            if (typeof window !== "undefined") {
-                              setTimeout(() => {
-                                window.dispatchEvent(new CustomEvent("open-car-decor-modal"));
-                              }, 350);
-                            }
-                          }}
+                          onClick={(e) => handleHighlightModalNav(e, "open-car-decor-modal")}
                         >
                           Car Decor
                         </Link>
@@ -1296,15 +1311,7 @@ export default function Header({
                         <Link
                           href="/#highlights"
                           className={styles.dropdownItemLink}
-                          onClick={(e) => {
-                            handleSectionNav(e, "highlights", "highlights");
-                            setHighlightsHovered(false);
-                            if (typeof window !== "undefined") {
-                              setTimeout(() => {
-                                window.dispatchEvent(new CustomEvent("open-stage-decor-modal"));
-                              }, 350);
-                            }
-                          }}
+                          onClick={(e) => handleHighlightModalNav(e, "open-stage-decor-modal")}
                         >
                           Stage Decor
                         </Link>
@@ -1313,15 +1320,7 @@ export default function Header({
                         <Link
                           href="/#highlights"
                           className={styles.dropdownItemLink}
-                          onClick={(e) => {
-                            handleSectionNav(e, "highlights", "highlights");
-                            setHighlightsHovered(false);
-                            if (typeof window !== "undefined") {
-                              setTimeout(() => {
-                                window.dispatchEvent(new CustomEvent("open-church-decor-modal"));
-                              }, 350);
-                            }
-                          }}
+                          onClick={(e) => handleHighlightModalNav(e, "open-church-decor-modal")}
                         >
                           Church Decor
                         </Link>
@@ -1330,15 +1329,7 @@ export default function Header({
                         <Link
                           href="/#highlights"
                           className={styles.dropdownItemLink}
-                          onClick={(e) => {
-                            handleSectionNav(e, "highlights", "highlights");
-                            setHighlightsHovered(false);
-                            if (typeof window !== "undefined") {
-                              setTimeout(() => {
-                                window.dispatchEvent(new CustomEvent("open-garlands-modal"));
-                              }, 350);
-                            }
-                          }}
+                          onClick={(e) => handleHighlightModalNav(e, "open-garlands-modal")}
                         >
                           Garlands
                         </Link>
@@ -2276,15 +2267,7 @@ export default function Header({
             </Link>
             <Link
               href="/#highlights"
-              onClick={(e) => {
-                handleSectionNav(e, "highlights", "highlights");
-                setDrawerOpen(false);
-                if (typeof window !== "undefined") {
-                  setTimeout(() => {
-                    window.dispatchEvent(new CustomEvent("open-garlands-modal"));
-                  }, 350);
-                }
-              }}
+              onClick={(e) => handleHighlightModalNav(e, "open-garlands-modal", true)}
               style={{ color: "inherit", textDecoration: "none" }}
             >
               ▶ Garlands &amp; Baskets

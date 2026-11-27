@@ -1,9 +1,11 @@
+
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 let lockCount = 0;
 let savedScrollY = 0;
+
 let originalBodyStyles: {
   position: string;
   top: string;
@@ -13,33 +15,50 @@ let originalBodyStyles: {
   paddingRight: string;
 } | null = null;
 
+let originalHtmlScrollBehavior = "";
+
 /**
- * Locks the background document scroll cleanly without layout jumps.
- * Uses position: fixed at the exact scrollY offset and compensates for the scrollbar width.
+ * Lock background scrolling while preserving the exact page position.
  */
 export function lockBackgroundScroll() {
-  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
 
+  // Only save the scroll position on the first lock.
   if (lockCount === 0) {
-    savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-    const scrollBarWidth = window.innerWidth - document.documentElement.clientWidth;
+    savedScrollY =
+      window.scrollY || document.documentElement.scrollTop || 0;
+
+    const body = document.body;
+    const html = document.documentElement;
+
+    const scrollbarWidth =
+      window.innerWidth - html.clientWidth;
 
     originalBodyStyles = {
-      position: document.body.style.position,
-      top: document.body.style.top,
-      left: document.body.style.left,
-      width: document.body.style.width,
-      overflow: document.body.style.overflow,
-      paddingRight: document.body.style.paddingRight,
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      paddingRight: body.style.paddingRight,
     };
 
-    document.body.style.position = "fixed";
-    document.body.style.top = `-${savedScrollY}px`;
-    document.body.style.left = "0";
-    document.body.style.width = "100%";
-    document.body.style.overflow = "hidden";
-    if (scrollBarWidth > 0) {
-      document.body.style.paddingRight = `${scrollBarWidth}px`;
+    originalHtmlScrollBehavior = html.style.scrollBehavior;
+
+    // Prevent smooth scrolling from interfering with restoration.
+    html.style.scrollBehavior = "auto";
+
+    // Freeze the page at its current position.
+    body.style.position = "fixed";
+    body.style.top = `-${savedScrollY}px`;
+    body.style.left = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
     }
   }
 
@@ -47,33 +66,59 @@ export function lockBackgroundScroll() {
 }
 
 /**
- * Unlocks the background document scroll and seamlessly restores the scroll position.
+ * Restore the exact background page position after closing the modal.
  */
 export function unlockBackgroundScroll() {
-  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
 
-  lockCount = Math.max(0, lockCount - 1);
+  if (lockCount === 0) return;
+
+  lockCount--;
+
+  // Restore only after the final modal has closed.
   if (lockCount === 0 && originalBodyStyles) {
-    const { position, top, left, width, overflow, paddingRight } = originalBodyStyles;
-    document.body.style.position = position;
-    document.body.style.top = top;
-    document.body.style.left = left;
-    document.body.style.width = width;
-    document.body.style.overflow = overflow;
-    document.body.style.paddingRight = paddingRight;
-    originalBodyStyles = null;
+    const body = document.body;
+    const html = document.documentElement;
 
+    const {
+      position,
+      top,
+      left,
+      width,
+      overflow,
+      paddingRight,
+    } = originalBodyStyles;
+
+    // Restore original body styles.
+    body.style.position = position;
+    body.style.top = top;
+    body.style.left = left;
+    body.style.width = width;
+    body.style.overflow = overflow;
+    body.style.paddingRight = paddingRight;
+
+    // Restore scroll position immediately, without smooth animation.
+    html.style.scrollBehavior = "auto";
     window.scrollTo(0, savedScrollY);
+
+    // Restore original scroll behaviour.
+    html.style.scrollBehavior = originalHtmlScrollBehavior;
+
+    originalBodyStyles = null;
   }
 }
 
 /**
- * React hook to lock background scroll while a modal is open.
+ * React hook for modal background scroll locking.
  */
 export function useScrollLock(isLocked: boolean) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isLocked) return;
+
     lockBackgroundScroll();
+
     return () => {
       unlockBackgroundScroll();
     };
