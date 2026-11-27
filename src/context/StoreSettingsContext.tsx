@@ -28,7 +28,7 @@ const defaultSettings: StoreSettings = {
   header_logo: "/images/occasions-logo.png",
   footer_logo: "/images/occasions-logo.png",
   store_favicon: "/favicon.ico",
-  brand_description: "Bespoke floral arrangements, fresh bouquets, luxury cakes, and festive decor crafted in Calicut with love and precision.",
+  brand_description: "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
   primary_color: "#be185d",
   secondary_color: "#831843",
   store_phone: "+91 8606464700",
@@ -116,19 +116,8 @@ export function StoreSettingsProvider({ children }: { children: React.ReactNode 
           console.warn("Could not update dynamic favicon:", e);
         }
       }
-      // Dynamic meta description
-      if (settings.brand_description) {
-        try {
-          const metaDesc = document.querySelector("meta[name='description']");
-          if (metaDesc) {
-            metaDesc.setAttribute("content", settings.brand_description);
-          }
-        } catch (e) {
-          console.warn("Could not update meta description:", e);
-        }
-      }
     }
-  }, [settings.primary_color, settings.secondary_color, settings.store_favicon, settings.brand_description]);
+  }, [settings.primary_color, settings.secondary_color, settings.store_favicon]);
 
   const updateLocalSettings = useCallback((newSettings: Partial<StoreSettings>) => {
     setSettings((prev) => ({

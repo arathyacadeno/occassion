@@ -6,11 +6,11 @@ import { getLocalBusinessSchema, getOrganizationSchema } from "@/lib/seo";
 export const metadata: Metadata = {
   metadataBase: new URL("https://occasionswithflowers.com"),
   title: {
-    default: "Flower Shop in Calicut | Occasions Calicut",
+    default: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
     template: "%s | Occasions Calicut",
   },
   description:
-    "Premier flower shop in Calicut. Enjoy online flower and cake delivery in Kozhikode, luxury bouquets, gift shop items & event decoration by Occasions Calicut.",
+    "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
   keywords: [
     "Flower shop in Calicut",
     "flower and cake delivery Calicut",
@@ -44,9 +44,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "https://occasionswithflowers.com",
     siteName: "Occasions Calicut",
-    title: "Flower Shop in Calicut | Occasions Calicut",
+    title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
     description:
-      "Premier flower shop in Calicut. Fresh flowers, online cake delivery, wedding car, stage & church decorations across Kozhikode.",
+      "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
@@ -58,9 +58,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Flower Shop in Calicut | Occasions Calicut",
+    title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
     description:
-      "Premier flower shop in Calicut. Fresh flowers, online cake delivery, wedding car & stage decorations in Kozhikode.",
+      "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
     ],

@@ -15,7 +15,7 @@ export async function GET() {
       header_logo: "/images/occasions-logo.png",
       footer_logo: "/images/occasions-logo.png",
       store_favicon: "/favicon.ico",
-      brand_description: "Bespoke floral arrangements, fresh bouquets, luxury cakes, and festive decor crafted in Calicut with love and precision.",
+      brand_description: "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
       primary_color: "#be185d",
       secondary_color: "#831843",
       store_phone: "+91 8606464700",

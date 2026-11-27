@@ -227,7 +227,7 @@ export default function ShopByCategory() {
               padding: "0 16px",
             }}
           >
-            Welcome to Occasions, the premier <strong>Flower shop in Calicut</strong>. We specialize in handcrafted floral bouquets, swift <strong>flower and cake delivery Calicut</strong>, and delightful hampers from our curated <strong>gift shop Calicut</strong>. Whether you seek reliable <strong>online flower delivery Kozhikode</strong> or majestic <strong>event decoration Calicut</strong>, our florists deliver excellence to every doorstep.
+            Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions with reliable same-day delivery across Kozhikode.
           </p>
         </div>
 

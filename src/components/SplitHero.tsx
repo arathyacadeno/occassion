@@ -134,7 +134,7 @@ export default function SplitHero({
           border: 0,
         }}
       >
-        Flower Shop in Calicut | Occasions Calicut
+        Flower Shop in Calicut | Bouquets, Cakes &amp; Gifts – Occasions
       </h1>
       <div className={styles.videoContainer}>
         <video
