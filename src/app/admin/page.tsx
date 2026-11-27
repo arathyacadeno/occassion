@@ -37,6 +37,7 @@ import {
 import ProductFormModal from "@/components/admin/ProductFormModal";
 import DeleteConfirmModal from "@/components/admin/DeleteConfirmModal";
 import ProductQuickViewModal from "@/components/admin/ProductQuickViewModal";
+import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
 import CategoryManager from "@/components/admin/CategoryManager";
 import CategoryOrderManager from "@/components/admin/CategoryOrderManager";
 import MediaLibrary from "@/components/admin/MediaLibrary";
@@ -108,6 +109,15 @@ export default function AdminPage() {
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const [selectedProductForQuickView, setSelectedProductForQuickView] = useState<any | null>(null);
   const [productActionMsg, setProductActionMsg] = useState<string | null>(null);
+
+  // Order Details Modal state
+  const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
+  const [selectedOrderIdForDetails, setSelectedOrderIdForDetails] = useState<string | null>(null);
+
+  const handleOpenOrderDetails = (orderId: string) => {
+    setSelectedOrderIdForDetails(orderId);
+    setIsOrderDetailsOpen(true);
+  };
 
   // Coupon form
   const [newCoupon, setNewCoupon] = useState({
@@ -1208,14 +1218,37 @@ export default function AdminPage() {
                           })()}
                         </td>
                         <td>
-                          <a
-                            href={`/track-order`}
-                            className={styles.actionBtn}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Track
-                          </a>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <button
+                              type="button"
+                              className={styles.actionBtn}
+                              style={{
+                                backgroundColor: "#831843",
+                                color: "#ffffff",
+                                border: "1px solid #831843",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                padding: "6px 12px",
+                                borderRadius: 6,
+                                fontSize: "0.80rem",
+                                fontWeight: 600,
+                              }}
+                              onClick={() => handleOpenOrderDetails(o.id)}
+                            >
+                              <Eye size={13} />
+                              View Details
+                            </button>
+                            <a
+                              href={`/track-order`}
+                              className={styles.actionBtn}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Track
+                            </a>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -2171,6 +2204,14 @@ export default function AdminPage() {
           product={selectedProductForQuickView}
           onEdit={handleOpenEditProduct}
           onDuplicate={handleDuplicateProduct}
+        />
+
+        <OrderDetailsModal
+          isOpen={isOrderDetailsOpen}
+          onClose={() => setIsOrderDetailsOpen(false)}
+          orderId={selectedOrderIdForDetails}
+          initialOrderData={orders.find((o) => o.id === selectedOrderIdForDetails)}
+          onUpdateStatus={handleUpdateOrderStatus}
         />
 
         {/* Delete Confirmation Modal for Coupon */}

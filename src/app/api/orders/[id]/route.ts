@@ -23,17 +23,27 @@ export async function GET(
     }
 
     const order = neonOrders[0];
-    const items = await sql`SELECT * FROM order_items WHERE order_id = ${order.id}`;
+    const items = await sql`
+      SELECT 
+        oi.*,
+        COALESCE(c.name, p.category, p.category_id, 'Floral & Gifts') as category
+      FROM order_items oi
+      LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE oi.order_id = ${order.id}
+    `;
 
     // Security / Ownership check:
-    if (order.user_id) {
+    if (auth?.role === "admin") {
+      // Authorized administrator - full access to view order details
+    } else if (order.user_id) {
       if (!auth) {
         return NextResponse.json(
           { success: false, error: "Please sign in to view this order", requiresAuth: true },
           { status: 401 }
         );
       }
-      if (auth.role !== "admin" && String(auth.userId) !== String(order.user_id)) {
+      if (String(auth.userId) !== String(order.user_id)) {
         return NextResponse.json(
           { success: false, error: "Access denied. You do not have permission to view this order." },
           { status: 403 }
@@ -44,22 +54,42 @@ export async function GET(
     const deliveryAddress =
       typeof order.delivery_address === "string"
         ? JSON.parse(order.delivery_address || "{}")
-        : order.delivery_address;
+        : order.delivery_address || {};
     const paymentMethod =
       typeof order.payment_method === "string"
         ? JSON.parse(order.payment_method || "{}")
-        : order.payment_method;
+        : order.payment_method || {};
     const trackingTimeline =
       typeof order.tracking_timeline === "string"
         ? JSON.parse(order.tracking_timeline || "[]")
-        : order.tracking_timeline;
+        : order.tracking_timeline || [];
+
+    // Extract Razorpay payment reference if recorded in notes
+    let rzpPaymentId = paymentMethod.razorpay_payment_id || null;
+    let rzpOrderId = paymentMethod.razorpay_order_id || null;
+    if (!rzpPaymentId && typeof order.notes === "string") {
+      const match = order.notes.match(/Razorpay:\s*(pay_[A-Za-z0-9]+)/i);
+      if (match) {
+        rzpPaymentId = match[1];
+      }
+    }
+    if (!rzpOrderId && typeof order.notes === "string") {
+      const match = order.notes.match(/(order_[A-Za-z0-9]+)/i);
+      if (match) {
+        rzpOrderId = match[1];
+      }
+    }
 
     return NextResponse.json({
       success: true,
       order: {
         ...order,
         deliveryAddress,
-        paymentMethod,
+        paymentMethod: {
+          ...paymentMethod,
+          razorpay_payment_id: rzpPaymentId || paymentMethod.razorpay_payment_id || null,
+          razorpay_order_id: rzpOrderId || paymentMethod.razorpay_order_id || null,
+        },
         trackingTimeline,
         items,
       },
