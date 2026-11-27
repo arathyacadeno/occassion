@@ -28,7 +28,7 @@ const ADDITIONAL_REVIEWS: DisplayReview[] = [
     text: "Professional, timely and the arrangement was beautiful and fresh. Second time I am using them. Highly recommended.",
   },
   {
-    author_name: "Google User",
+    author_name: "Sky K",
     rating: 5,
     text: "I want to express my sincere gratitude for the timely delivery of the wreath. The wreath was beautifully arranged. I am truly grateful for your efforts. Thank you once again for your excellent service.",
   },
