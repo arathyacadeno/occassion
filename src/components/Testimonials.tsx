@@ -1,12 +1,51 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import styles from "./Testimonials.module.css";
-import { Star, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
-import type { GoogleReview, GoogleReviewsApiResponse } from "@/app/api/google-reviews/route";
+import { Star, ChevronLeft, ChevronRight } from "lucide-react";
+import type { GoogleReviewsApiResponse } from "@/app/api/google-reviews/route";
 
 const GOOGLE_REVIEW_URL =
   "https://www.google.com/search?q=occasions+calicut#lrd=0x3ba65930d81cc1ef:0xc1726494649efc9d,1";
+
+interface DisplayReview {
+  author_name: string;
+  rating: number;
+  text: string;
+  profile_photo_url?: string | null;
+  relative_time_description?: string | null;
+}
+
+const ADDITIONAL_REVIEWS: DisplayReview[] = [
+  {
+    author_name: "MOHAMMED JINSIL VP",
+    rating: 5,
+    text: "Beautiful flowers and excellent service! They made a custom peach colour arrangement for me and it turned out absolutely perfect. The flowers were fresh, elegant, and exactly how we wanted. Highly recommended for anyone looking for unique and beautiful flower arrangements.",
+  },
+  {
+    author_name: "Rajesh Ram",
+    rating: 5,
+    text: "Professional, timely and the arrangement was beautiful and fresh. Second time I am using them. Highly recommended.",
+  },
+  {
+    author_name: "Google User",
+    rating: 5,
+    text: "I want to express my sincere gratitude for the timely delivery of the wreath. The wreath was beautifully arranged. I am truly grateful for your efforts. Thank you once again for your excellent service.",
+  },
+  {
+    author_name: "Rohini Krishnan",
+    rating: 5,
+    text: "In a very short notice did a perfect job delivering flowers with idol on my mother's 80th birthday. Thank you.",
+  },
+  {
+    author_name: "Ranjith",
+    rating: 5,
+    text: "For our son's first birthday, we asked Sreejesh and team to help with the flower decorations. He was extremely professional, courteous and helpful in staging our home exactly as planned. We are extremely happy with the work he did and it made our son's day as special as we hoped it would be. Thank you very much and we wish you the best.",
+  },
+];
+
+const reviewKey = (r: { author_name: string; text: string }) =>
+  `${r.author_name.trim().toLowerCase()}|${r.text.trim().toLowerCase().slice(0, 40)}`;
 
 function GoogleIcon({ size = 20 }: { size?: number }) {
   return (
@@ -28,6 +67,51 @@ function GoogleIcon({ size = 20 }: { size?: number }) {
         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.27 2.57 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
       />
     </svg>
+  );
+}
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <div className={styles.starsRow} aria-label={`${rating} out of 5 stars`}>
+      {[...Array(5)].map((_, i) => (
+        <Star
+          key={i}
+          size={20}
+          className={i < rating ? styles.starFilled : styles.starEmpty}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface ReviewCardProps {
+  review: DisplayReview;
+  variant: "center" | "side";
+  quote: "open" | "close";
+  onClick?: () => void;
+}
+
+function ReviewCard({ review, variant, quote, onClick }: ReviewCardProps) {
+  const isCenter = variant === "center";
+  return (
+    <div
+      className={`${styles.reviewCard} ${isCenter ? styles.centerCard : styles.sideCard}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      aria-hidden={isCenter ? undefined : true}
+    >
+      <Stars rating={review.rating} />
+      <p className={styles.reviewText}>
+        {isCenter ? `\u201C${review.text}\u201D` : review.text}
+      </p>
+      <span className={styles.authorName}>{review.author_name}</span>
+      <span
+        className={`${styles.quoteMark} ${quote === "open" ? styles.quoteOpen : styles.quoteClose}`}
+        aria-hidden="true"
+      >
+        {quote === "open" ? "\u201C" : "\u201D"}
+      </span>
+    </div>
   );
 }
 
@@ -81,133 +165,93 @@ export default function Testimonials() {
     };
   }, []);
 
-  const reviews = data?.reviews || [];
+  /* API reviews first, then the added reviews (de-duplicated).
+     The added reviews always show, even if the API returns nothing. */
+  const reviews: DisplayReview[] = useMemo(() => {
+    const apiReviews: DisplayReview[] = data?.reviews || [];
+    const seen = new Set(apiReviews.map(reviewKey));
+    const extras = ADDITIONAL_REVIEWS.filter((r) => {
+      const key = reviewKey(r);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return [...apiReviews, ...extras];
+  }, [data]);
+
   const hasReviews = reviews.length > 0;
   const reviewUrl = data?.googleReviewUrl || GOOGLE_REVIEW_URL;
+  const total = reviews.length;
+  const showSides = total >= 3;
 
   const handlePrev = () => {
-    if (reviews.length === 0) return;
-    setCurrentIndex((prev) => (prev === 0 ? reviews.length - 1 : prev - 1));
+    if (total === 0) return;
+    setCurrentIndex((prev) => (prev === 0 ? total - 1 : prev - 1));
   };
 
   const handleNext = () => {
-    if (reviews.length === 0) return;
-    setCurrentIndex((prev) => (prev === reviews.length - 1 ? 0 : prev + 1));
+    if (total === 0) return;
+    setCurrentIndex((prev) => (prev === total - 1 ? 0 : prev + 1));
   };
 
-  const renderStars = (rating: number) => (
-    <div className={styles.starsRow} aria-label={`${rating} out of 5 stars`}>
-      {[...Array(5)].map((_, i) => (
-        <Star
-          key={i}
-          size={16}
-          className={i < rating ? styles.starFilled : styles.starEmpty}
-        />
-      ))}
-    </div>
-  );
+  const prevReview = hasReviews ? reviews[(currentIndex - 1 + total) % total] : null;
+  const nextReview = hasReviews ? reviews[(currentIndex + 1) % total] : null;
 
   return (
     <section className={styles.sectionWrapper} id="testimonials" aria-label="Google Customer Reviews">
       <div className={styles.container}>
         {/* Section Header */}
         <div className={styles.sectionHeader}>
-          <div className={styles.googleBadgeRow}>
-            <GoogleIcon size={22} />
-            <span className={styles.googleBadgeText}>Google Reviews</span>
-            {data?.rating !== null && data?.rating !== undefined && (
-              <span className={styles.ratingBadge}>
-                ★ {data.rating.toFixed(1)}
-                {data.userRatingsTotal ? ` (${data.userRatingsTotal}+)` : ""}
-              </span>
-            )}
-          </div>
-
           <h2 className={styles.mainTitle}>Loved in Every Bloom</h2>
           <p className={styles.subtitle}>
-            Genuine reviews and experiences from Occasions Calicut customers.
+            Real words from the people who received a little more happiness through our flowers.
           </p>
         </div>
 
         {/* Reviews Container Card */}
         <div className={styles.whiteCardWrapper}>
           {loading ? (
-            /* Loading State */
             <div className={styles.loadingContainer}>
               <div className={styles.spinner} />
               <p className={styles.loadingText}>Loading genuine Google reviews...</p>
             </div>
           ) : hasReviews ? (
-            /* Genuine Reviews Display */
             <div className={styles.reviewsDisplay}>
-              {/* Carousel Controls */}
-              {reviews.length > 1 && (
-                <div className={styles.controlsBar}>
+              <div className={styles.carouselArea}>
+                {total > 1 && (
                   <button
                     type="button"
                     onClick={handlePrev}
-                    className={styles.navBtn}
+                    className={`${styles.navBtn} ${styles.navPrev}`}
                     aria-label="Previous review"
                   >
-                    <ChevronLeft size={20} />
+                    <ChevronLeft size={18} />
                   </button>
-                  <span className={styles.counterText}>
-                    {currentIndex + 1} of {reviews.length}
-                  </span>
+                )}
+
+                <div className={`${styles.cardsRow} ${showSides ? "" : styles.cardsRowSingle}`}>
+                  {showSides && prevReview && (
+                    <ReviewCard review={prevReview} variant="side" quote="open" onClick={handlePrev} />
+                  )}
+                  <ReviewCard review={reviews[currentIndex]} variant="center" quote="close" />
+                  {showSides && nextReview && (
+                    <ReviewCard review={nextReview} variant="side" quote="close" onClick={handleNext} />
+                  )}
+                </div>
+
+                {total > 1 && (
                   <button
                     type="button"
                     onClick={handleNext}
-                    className={styles.navBtn}
+                    className={`${styles.navBtn} ${styles.navNext}`}
                     aria-label="Next review"
                   >
-                    <ChevronRight size={20} />
+                    <ChevronRight size={18} />
                   </button>
-                </div>
-              )}
-
-              {/* Active Review Card */}
-              <div className={styles.singleReviewCard}>
-                <div className={styles.cardHeader}>
-                  <div className={styles.authorMeta}>
-                    {reviews[currentIndex].profile_photo_url ? (
-                      <img
-                        src={reviews[currentIndex].profile_photo_url}
-                        alt={reviews[currentIndex].author_name}
-                        className={styles.authorPhoto}
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className={styles.authorAvatar}>
-                        {reviews[currentIndex].author_name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    <div>
-                      <h3 className={styles.authorName}>
-                        {reviews[currentIndex].author_name}
-                      </h3>
-                      <span className={styles.reviewTime}>
-                        {reviews[currentIndex].relative_time_description}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.reviewCardRating}>
-                    {renderStars(reviews[currentIndex].rating)}
-                    <span className={styles.verifiedTag}>
-                      <GoogleIcon size={14} />
-                      Verified
-                    </span>
-                  </div>
-                </div>
-
-                {/* Original Review Text */}
-                <p className={styles.reviewText}>
-                  &ldquo;{reviews[currentIndex].text}&rdquo;
-                </p>
+                )}
               </div>
 
-              {/* Grid / Dots indicator if multiple reviews */}
-              {reviews.length > 1 && (
+              {total > 1 && (
                 <div className={styles.dotsRow}>
                   {reviews.map((_, idx) => (
                     <button
@@ -222,7 +266,6 @@ export default function Testimonials() {
               )}
             </div>
           ) : (
-            /* Clean Unavailable State (NO FAKE DATA) */
             <div className={styles.unavailableContainer}>
               <div className={styles.unavailableIconCircle}>
                 <GoogleIcon size={32} />
@@ -231,25 +274,14 @@ export default function Testimonials() {
                 Google reviews are temporarily unavailable.
               </h3>
               <p className={styles.unavailableSubtitle}>
-                Read genuine customer ratings and reviews directly on our verified Google Business Profile.
+                Read genuine customer ratings and reviews directly on our{" "}
+                <a href={reviewUrl} target="_blank" rel="noopener noreferrer">
+                  Google Business Profile
+                </a>
+                .
               </p>
             </div>
           )}
-
-          {/* Authoritative "View All Reviews on Google" Button */}
-          <div className={styles.actionRow}>
-            <a
-              href={reviewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.viewGoogleBtn}
-              aria-label="View All Reviews on Google (opens in a new tab)"
-            >
-              <GoogleIcon size={18} />
-              <span>View All Reviews on Google</span>
-              <ExternalLink size={15} />
-            </a>
-          </div>
         </div>
       </div>
     </section>
