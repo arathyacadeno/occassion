@@ -1,8 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
+
+function revalidateCategoryPages(catSlug?: string) {
+  try {
+    if (catSlug) {
+      revalidatePath(`/${catSlug}`);
+      const singular = catSlug.replace(/s$/, "");
+      const plural = catSlug.endsWith("s") ? catSlug : `${catSlug}s`;
+      revalidatePath(`/${singular}`);
+      revalidatePath(`/${plural}`);
+    }
+    revalidatePath("/(storefront)", "layout");
+  } catch {}
+}
 
 // GET /api/admin/category-tabs?category=cakes
 export async function GET(req: NextRequest) {
@@ -96,6 +110,8 @@ export async function POST(req: NextRequest) {
       RETURNING *
     `;
 
+    revalidateCategoryPages(catSlug);
+
     return NextResponse.json({
       success: true,
       message: `Filter tab "${cleanLabel}" added successfully!`,
@@ -128,6 +144,7 @@ export async function PUT(req: NextRequest) {
           `;
         }
       }
+      revalidateCategoryPages(body.category_slug);
       return NextResponse.json({ success: true, message: "Filter tabs reordered successfully" });
     }
 
@@ -167,6 +184,8 @@ export async function PUT(req: NextRequest) {
       RETURNING *
     `;
 
+    revalidateCategoryPages(existing[0]?.category_slug);
+
     return NextResponse.json({
       success: true,
       message: "Filter tab updated successfully",
@@ -194,12 +213,14 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Prevent deleting the primary 'all' tab
-    const target = await sql`SELECT tab_id, label FROM category_filter_tabs WHERE id = ${id}`;
+    const target = await sql`SELECT tab_id, label, category_slug FROM category_filter_tabs WHERE id = ${id}`;
     if (target[0]?.tab_id === "all") {
       return NextResponse.json({ success: false, error: 'Cannot delete the default "All Items" tab' }, { status: 400 });
     }
 
     await sql`DELETE FROM category_filter_tabs WHERE id = ${id}`;
+
+    revalidateCategoryPages(target[0]?.category_slug);
 
     return NextResponse.json({
       success: true,

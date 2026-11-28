@@ -58,6 +58,19 @@ export default function FilterTabsModal({
     setTimeout(() => setToast(null), 3500);
   };
 
+  const notifyStorefrontSync = () => {
+    if (typeof window !== "undefined") {
+      try {
+        window.dispatchEvent(
+          new CustomEvent("occasions:category-tabs-updated", {
+            detail: { categorySlug: category?.slug },
+          })
+        );
+        localStorage.setItem("occasions_tabs_updated", Date.now().toString());
+      } catch {}
+    }
+  };
+
   const fetchTabs = useCallback(async () => {
     if (!category) return;
     setLoading(true);
@@ -134,6 +147,7 @@ export default function FilterTabsModal({
           setFormLabel("");
           setFormKeywords("");
           fetchTabs();
+          notifyStorefrontSync();
         } else {
           showToast(data.error || "Failed to update tab", true);
         }
@@ -156,6 +170,7 @@ export default function FilterTabsModal({
           setFormLabel("");
           setFormKeywords("");
           fetchTabs();
+          notifyStorefrontSync();
         } else {
           showToast(data.error || "Failed to add tab", true);
         }
@@ -184,6 +199,7 @@ export default function FilterTabsModal({
       if (data.success) {
         showToast(`Tab "${tab.label}" deleted`);
         fetchTabs();
+        notifyStorefrontSync();
       } else {
         showToast(data.error || "Failed to delete tab", true);
       }
@@ -212,9 +228,11 @@ export default function FilterTabsModal({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          category_slug: category.slug,
           tabs: updated.map((t) => ({ id: t.id, display_order: t.display_order })),
         }),
       });
+      notifyStorefrontSync();
     } catch {
       showToast("Failed to save reordering", true);
       fetchTabs();

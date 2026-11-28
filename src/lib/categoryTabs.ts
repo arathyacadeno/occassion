@@ -62,11 +62,27 @@ function normalizeCategorySlug(rawSlug: string): string {
  */
 export async function getCategoryFilterTabs(rawSlug: string) {
   const cleanSlug = normalizeCategorySlug(rawSlug);
+  const singularSlug = cleanSlug.replace(/s$/, "");
+  const pluralSlug = cleanSlug.endsWith("s") ? cleanSlug : `${cleanSlug}s`;
+  const catId = `cat-${cleanSlug}`;
+  const catIdSingular = `cat-${singularSlug}`;
+  const catIdPlural = `cat-${pluralSlug}`;
+
   try {
     const rows = await sql`
       SELECT id, tab_id, label, keywords, display_order, active 
       FROM category_filter_tabs 
-      WHERE (category_slug = ${cleanSlug} OR category_slug = ${rawSlug})
+      WHERE (
+        category_slug = ${cleanSlug} OR
+        category_slug = ${singularSlug} OR
+        category_slug = ${pluralSlug} OR
+        category_slug = ${rawSlug} OR
+        category_id = ${cleanSlug} OR
+        category_id = ${catId} OR
+        category_id = ${catIdSingular} OR
+        category_id = ${catIdPlural} OR
+        category_id = ${rawSlug}
+      )
         AND active = 1
       ORDER BY display_order ASC, created_at ASC
     `;

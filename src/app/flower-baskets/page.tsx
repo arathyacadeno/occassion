@@ -5,6 +5,7 @@ import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Flower Basket Online in Calicut | Occasions Florist",

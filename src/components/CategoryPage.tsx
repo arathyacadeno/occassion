@@ -55,18 +55,44 @@ export default function CategoryPage({
     }
   }, [filterTabs]);
 
-  useEffect(() => {
-    if (categorySlug) {
-      fetch(`/api/category-tabs?category=${encodeURIComponent(categorySlug)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.success && Array.isArray(data.tabs) && data.tabs.length > 0) {
-            setTabs(data.tabs);
-          }
-        })
-        .catch(() => {});
-    }
+  const fetchClientTabs = React.useCallback(() => {
+    if (!categorySlug) return;
+    fetch(`/api/category-tabs?category=${encodeURIComponent(categorySlug)}&_t=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.tabs) && data.tabs.length > 0) {
+          setTabs(data.tabs);
+        }
+      })
+      .catch(() => {});
   }, [categorySlug]);
+
+  useEffect(() => {
+    fetchClientTabs();
+  }, [fetchClientTabs]);
+
+  // Synchronize immediately if tabs are updated in the admin panel
+  useEffect(() => {
+    const handleTabsUpdated = () => {
+      fetchClientTabs();
+    };
+
+    window.addEventListener("occasions:category-tabs-updated", handleTabsUpdated);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "occasions_tabs_updated") {
+        fetchClientTabs();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener("occasions:category-tabs-updated", handleTabsUpdated);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [fetchClientTabs]);
 
   const [activeFilterId, setActiveFilterId] = useState<string>(
     initialFilterId || tabs[0].id
@@ -173,8 +199,37 @@ export default function CategoryPage({
       if (f === "customize") {
         return list.filter((p) => p.customizable !== false);
       }
+
+      // Match current tab configuration to extract match keywords
+      const currentTab = tabs.find(
+        (t) =>
+          t.id.toLowerCase() === f ||
+          t.label.toLowerCase() === f ||
+          t.id.toLowerCase().replace(/s$/, "") === f.replace(/s$/, "")
+      );
+
+      const tabKeywords = currentTab?.keywords;
+      const kwList: string[] = [];
+      if (Array.isArray(tabKeywords)) {
+        kwList.push(...tabKeywords);
+      } else if (typeof tabKeywords === "string" && tabKeywords.trim()) {
+        kwList.push(
+          ...tabKeywords
+            .split(",")
+            .map((k) => k.trim().toLowerCase())
+            .filter(Boolean)
+        );
+      }
+
       return products.filter((p) => {
         const text = `${p.name} ${p.description ?? ""} ${p.slug ?? ""} ${p.badge ?? ""}`.toLowerCase();
+
+        // 1. Dynamic Match Keywords: products matching any tab keyword display automatically
+        if (kwList.length > 0) {
+          const matchesKeyword = kwList.some((kw) => text.includes(kw));
+          if (matchesKeyword) return true;
+        }
+
         if (f === "birthday")
           return (
             p.id !== "bouquet-sunshine-orchids" &&
@@ -268,7 +323,12 @@ export default function CategoryPage({
             p.id.startsWith("flower-basket-")
           );
         }
-        if (f === "flowers-in-boxes" || f === "flowers in boxes")
+        if (
+          f === "flowers-in-boxes" ||
+          f === "flowers in boxes" ||
+          f.includes("box") ||
+          (currentTab && currentTab.label.toLowerCase().includes("box"))
+        )
           return (
             text.includes("basket") ||
             text.includes("box") ||
@@ -278,7 +338,9 @@ export default function CategoryPage({
           f === "cane" ||
           f === "cane-basket" ||
           f === "flowers in cane basket" ||
-          f.includes("cane")
+          f === "flowers in cane baskets" ||
+          f.includes("cane") ||
+          (currentTab && currentTab.label.toLowerCase().includes("cane"))
         ) {
           if (p.basketType) return p.basketType === "cane";
           return (text.includes("cane") || text.includes("wicker")) && !text.includes("container") && p.id !== "flower-basket-9";
@@ -287,7 +349,9 @@ export default function CategoryPage({
           f === "bamboo" ||
           f === "bamboo-basket" ||
           f === "flowers in bamboo basket" ||
-          f.includes("bamboo")
+          f === "flowers in bamboo baskets" ||
+          f.includes("bamboo") ||
+          (currentTab && currentTab.label.toLowerCase().includes("bamboo"))
         ) {
           if (p.basketType) return p.basketType === "bamboo";
           return text.includes("bamboo") && !text.includes("cane") && !text.includes("wicker");
@@ -298,7 +362,8 @@ export default function CategoryPage({
           f === "flowers in container" ||
           f === "flowers in conatiner" ||
           f.includes("container") ||
-          f.includes("conatiner")
+          f.includes("conatiner") ||
+          (currentTab && (currentTab.label.toLowerCase().includes("container") || currentTab.label.toLowerCase().includes("conatiner")))
         ) {
           if (p.basketType) return p.basketType === "container";
           return text.includes("container") || text.includes("conatiner") || p.id === "flower-basket-9";

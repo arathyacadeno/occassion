@@ -41,15 +41,24 @@ export async function GET(req: NextRequest) {
       ORDER BY display_order ASC, created_at ASC
     `;
 
-    return NextResponse.json({
-      success: true,
-      tabs: (rows || []).map((r: any) => ({
-        id: r.tab_id || r.id,
-        label: r.label,
-        keywords: r.keywords || "",
-        display_order: r.display_order,
-      })),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        tabs: (rows || []).map((r: any) => ({
+          id: r.tab_id || r.id,
+          label: r.label,
+          keywords: r.keywords || "",
+          display_order: r.display_order,
+        })),
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+          Pragma: "no-cache",
+          Expires: "0",
+        },
+      }
+    );
   } catch (error: any) {
     console.error("GET /api/category-tabs error:", error);
     return NextResponse.json(
