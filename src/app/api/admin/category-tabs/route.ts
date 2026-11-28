@@ -137,25 +137,35 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing tab id" }, { status: 400 });
     }
 
-    const cleanLabel = label?.trim();
-    const tabId = cleanLabel ? cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") : undefined;
+    const existing = await sql`SELECT * FROM category_filter_tabs WHERE id = ${id} LIMIT 1`;
+    if (!existing || existing.length === 0) {
+      return NextResponse.json({ success: false, error: "Tab not found" }, { status: 404 });
+    }
+
+    const cleanLabel = label !== undefined && label !== null ? label.trim() : existing[0].label;
+    const tabId = existing[0].tab_id === "all"
+      ? "all"
+      : (label ? cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") : existing[0].tab_id);
+    const cleanKeywords = keywords !== undefined ? (keywords ? keywords.trim() : null) : existing[0].keywords;
+    const finalOrder = display_order !== undefined && !isNaN(Number(display_order))
+      ? Number(display_order)
+      : existing[0].display_order;
+    const finalActive = active !== undefined
+      ? (active ? 1 : 0)
+      : existing[0].active;
 
     const updated = await sql`
       UPDATE category_filter_tabs
       SET 
-        label = COALESCE(${cleanLabel}, label),
-        tab_id = CASE WHEN ${cleanLabel} IS NOT NULL AND tab_id != 'all' THEN ${tabId} ELSE tab_id END,
-        keywords = ${keywords !== undefined ? (keywords ? keywords.trim() : null) : sql`keywords`},
-        display_order = COALESCE(${display_order !== undefined ? Number(display_order) : null}, display_order),
-        active = COALESCE(${active !== undefined ? (active ? 1 : 0) : null}, active),
+        label = ${cleanLabel},
+        tab_id = ${tabId},
+        keywords = ${cleanKeywords},
+        display_order = ${finalOrder},
+        active = ${finalActive},
         updated_at = NOW()
       WHERE id = ${id}
       RETURNING *
     `;
-
-    if (!updated || updated.length === 0) {
-      return NextResponse.json({ success: false, error: "Tab not found" }, { status: 404 });
-    }
 
     return NextResponse.json({
       success: true,
