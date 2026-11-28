@@ -17,6 +17,7 @@ import {
   ShoppingBag,
   Tag,
 } from "lucide-react";
+import FilterTabsModal from "@/components/admin/FilterTabsModal";
 
 interface Category {
   id: string;
@@ -38,6 +39,7 @@ interface CategoryManagerProps {
 export default function CategoryManager({ categories, onRefresh, onManageOrder }: CategoryManagerProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [filterTabsModalCategory, setFilterTabsModalCategory] = useState<Category | null>(null);
 
   // Form State
   const [name, setName] = useState("");
@@ -396,7 +398,29 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
                 </td>
 
                 <td style={{ padding: 14 }}>
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => setFilterTabsModalCategory(c)}
+                      title={`Manage filter tabs for ${c.name}`}
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: 6,
+                        border: "1px solid #fbcfe8",
+                        background: "#fdf2f8",
+                        color: "#be185d",
+                        fontSize: "0.8rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <Layers size={13} />
+                      <span>Filter Tabs</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => handleOpenEdit(c)}
@@ -730,6 +754,13 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
           </div>
         </div>
       )}
+
+      {/* Filter Tabs Management Modal */}
+      <FilterTabsModal
+        category={filterTabsModalCategory}
+        isOpen={!!filterTabsModalCategory}
+        onClose={() => setFilterTabsModalCategory(null)}
+      />
     </div>
   );
 }

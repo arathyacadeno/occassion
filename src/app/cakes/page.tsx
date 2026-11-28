@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CategoryPage from "@/components/CategoryPage";
 import { getStorefrontCategoryProducts } from "@/lib/getProduct";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,7 @@ const CAKE_TABS = [
 
 export default async function CakesCategoryPage() {
   const cakeProducts = await getStorefrontCategoryProducts("cakes");
+  const cakeTabs = await getCategoryFilterTabs("cakes");
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Cakes", url: "/cakes" },
@@ -73,7 +75,8 @@ export default async function CakesCategoryPage() {
         title="Online Cake Delivery in Calicut"
         description="Indulge in fresh, artisanal cakes with same-day online cake delivery in Calicut. As a premier customizable cake shop in Calicut and trusted cake shop in Kozhikode, we bake celebratory birthday cake in Calicut, anniversary specials, and photo cake Kozhikode designs with swift cake delivery Calicut."
         products={cakeProducts}
-        filterTabs={CAKE_TABS}
+        filterTabs={cakeTabs}
+        categorySlug="cakes"
       />
     </>
   );

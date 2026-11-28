@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CategoryPage from "@/components/CategoryPage";
 import { getStorefrontCategoryProducts } from "@/lib/getProduct";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ const WREATH_TABS = [
 
 export default async function WreathsPage() {
   const wreathProducts = await getStorefrontCategoryProducts("wreaths");
+  const wreathTabs = await getCategoryFilterTabs("wreaths");
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Funeral Wreaths", url: "/wreaths" },
@@ -72,7 +74,8 @@ export default async function WreathsPage() {
         title="Funeral Wreath in Calicut"
         description="Express your deepest condolences with a gracefully handcrafted funeral wreath in Calicut by Occasions. We arrange peaceful condolence wreath Kozhikode tributes, standing easels, and dignified funeral flowers Calicut. Order your RIP wreath Calicut or wreath online Kerala with prompt, compassionate delivery."
         products={wreathProducts}
-        filterTabs={WREATH_TABS}
+        filterTabs={wreathTabs}
+        categorySlug="wreaths"
       />
     </>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CategoryPage from "@/components/CategoryPage";
 import { getStorefrontCategoryProducts } from "@/lib/getProduct";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,7 @@ const TABLE_DECOR_TABS = [
 
 export default async function TableDecorCategoryPage() {
   const tableProducts = await getStorefrontCategoryProducts("table-decor");
+  const tableTabs = await getCategoryFilterTabs("table-decor");
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Table Decoration", url: "/table-decor" },
@@ -74,7 +76,8 @@ export default async function TableDecorCategoryPage() {
         title="Table Decoration in Calicut"
         description="Elevate your banquets and celebrations with bespoke table decoration in Calicut by Occasions. From romantic wedding table decoration Kozhikode and grand reception table decor Kozhikode to festive birthday table decoration Calicut, each flower table centrepiece Calicut is custom-styled for unforgettable party table decoration."
         products={tableProducts}
-        filterTabs={TABLE_DECOR_TABS}
+        filterTabs={tableTabs}
+        categorySlug="table-decor"
       />
     </>
   );

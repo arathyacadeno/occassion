@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CategoryPage from "@/components/CategoryPage";
 import { getStorefrontCategoryProducts } from "@/lib/getProduct";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ const BOUQUET_TABS = [
 
 export default async function FlowerBouquetsPage() {
   const bouquetProducts = await getStorefrontCategoryProducts("flower-bouquets");
+  const bouquetTabs = await getCategoryFilterTabs("flower-bouquets");
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Flower Bouquets", url: "/flower-bouquets" },
@@ -76,7 +78,8 @@ export default async function FlowerBouquetsPage() {
         title="Buy Flower Bouquet Online in Calicut"
         description="Looking to buy flower bouquet online in Calicut? Occasions brings you handcrafted fresh rose bouquet delivery in Calicut, luxury orchids, and lilies. Whether choosing a radiant birthday bouquet Calicut, planning to send flowers to Calicut for an anniversary, or looking for Valentines day flowers Kozhikode, enjoy express flower bouquet delivery Kozhikode."
         products={bouquetProducts}
-        filterTabs={BOUQUET_TABS}
+        filterTabs={bouquetTabs}
+        categorySlug="flower-bouquets"
       />
     </>
   );

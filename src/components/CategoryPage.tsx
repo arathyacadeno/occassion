@@ -16,11 +16,18 @@ const DEFAULT_FILTER_TABS = [
   { id: "handcrafted-baskets", label: "Handcrafted Baskets" },
 ];
 
+export interface FilterTabItem {
+  id: string;
+  label: string;
+  keywords?: string | string[];
+}
+
 interface CategoryPageProps {
   title?: string;
   description?: string;
   products: Product[];
-  filterTabs?: { id: string; label: string }[];
+  filterTabs?: FilterTabItem[];
+  categorySlug?: string;
   initialFilterId?: string;
   initialSearch?: string;
   flowerCategory?: string;
@@ -32,12 +39,35 @@ export default function CategoryPage({
   description,
   products,
   filterTabs,
+  categorySlug,
   initialFilterId,
   initialSearch,
   flowerCategory,
   isError = false,
 }: CategoryPageProps) {
-  const tabs = filterTabs && filterTabs.length > 0 ? filterTabs : DEFAULT_FILTER_TABS;
+  const [tabs, setTabs] = useState<FilterTabItem[]>(
+    filterTabs && filterTabs.length > 0 ? filterTabs : DEFAULT_FILTER_TABS
+  );
+
+  useEffect(() => {
+    if (filterTabs && filterTabs.length > 0) {
+      setTabs(filterTabs);
+    }
+  }, [filterTabs]);
+
+  useEffect(() => {
+    if (categorySlug) {
+      fetch(`/api/category-tabs?category=${encodeURIComponent(categorySlug)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.success && Array.isArray(data.tabs) && data.tabs.length > 0) {
+            setTabs(data.tabs);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [categorySlug]);
+
   const [activeFilterId, setActiveFilterId] = useState<string>(
     initialFilterId || tabs[0].id
   );
@@ -318,6 +348,26 @@ export default function CategoryPage({
             desc.includes("spherical dome")
           );
         }
+        // Check custom tab keywords if configured
+        const currentTab = tabs.find((t: any) => t.id === activeFilterId || t.id?.toLowerCase() === f);
+        if (currentTab && (currentTab as any).keywords) {
+          const rawKeywords = (currentTab as any).keywords;
+          const kwList = (Array.isArray(rawKeywords) ? rawKeywords : String(rawKeywords).split(","))
+            .map((k: string) => k.trim().toLowerCase())
+            .filter(Boolean);
+          if (kwList.length > 0) {
+            return kwList.some((kw: string) => text.includes(kw));
+          }
+        }
+
+        // Check tab label if not matched by id
+        if (currentTab && currentTab.label) {
+          const cleanLabel = currentTab.label.toLowerCase().replace(/ cakes?| flowers?| arrangements?/i, "").trim();
+          if (cleanLabel && text.includes(cleanLabel)) {
+            return true;
+          }
+        }
+
         return text.includes(f);
       });
     })();

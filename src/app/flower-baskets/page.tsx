@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import CategoryPage from "@/components/CategoryPage";
 import { getStorefrontCategoryProducts } from "@/lib/getProduct";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,7 @@ const BASKET_TABS = [
 
 export default async function FlowerBasketsPage() {
   const basketProducts = await getStorefrontCategoryProducts("flower-baskets");
+  const basketTabs = await getCategoryFilterTabs("flower-baskets");
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Flower Baskets", url: "/flower-baskets" },
@@ -73,7 +75,8 @@ export default async function FlowerBasketsPage() {
         title="Flower Basket Online in Calicut"
         description="Discover exquisite flower basket online in Calicut crafted by Occasions. We hand-weave each fresh flower basket with Dutch roses, liliums, and carnations, making the perfect flower basket for gift, flower basket for inauguration, or vibrant flower basket for birthday. Order now for swift flower basket delivery Kozhikode."
         products={basketProducts}
-        filterTabs={BASKET_TABS}
+        filterTabs={basketTabs}
+        categorySlug="flower-baskets"
       />
     </>
   );

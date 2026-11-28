@@ -1,0 +1,185 @@
+import { NextRequest, NextResponse } from "next/server";
+import { sql } from "@/lib/db/neon";
+import { getAuthenticatedUser } from "@/lib/auth/jwt";
+
+export const dynamic = "force-dynamic";
+
+// GET /api/admin/category-tabs?category=cakes
+export async function GET(req: NextRequest) {
+  try {
+    const auth = getAuthenticatedUser(req);
+    if (!auth || auth.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const category = searchParams.get("category");
+
+    let rows;
+    if (category) {
+      const cleanSlug = category.toLowerCase().replace(/^cat-/, "");
+      rows = await sql`
+        SELECT * FROM category_filter_tabs 
+        WHERE (category_slug = ${cleanSlug} OR category_slug = ${category} OR category_id = ${category})
+        ORDER BY display_order ASC, created_at ASC
+      `;
+    } else {
+      rows = await sql`
+        SELECT * FROM category_filter_tabs 
+        ORDER BY category_slug ASC, display_order ASC, created_at ASC
+      `;
+    }
+
+    return NextResponse.json({
+      success: true,
+      tabs: rows || [],
+    });
+  } catch (error: any) {
+    console.error("GET /api/admin/category-tabs error:", error);
+    return NextResponse.json({ success: false, error: error.message || "Failed to fetch tabs" }, { status: 500 });
+  }
+}
+
+// POST /api/admin/category-tabs - Add a new tab
+export async function POST(req: NextRequest) {
+  try {
+    const auth = getAuthenticatedUser(req);
+    if (!auth || auth.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { category_id, category_slug, label, keywords, display_order } = body;
+
+    if (!label || !label.trim()) {
+      return NextResponse.json({ success: false, error: "Tab label is required" }, { status: 400 });
+    }
+
+    const catSlug = (category_slug || category_id || "").toLowerCase().replace(/^cat-/, "");
+    const catId = category_id || `cat-${catSlug}`;
+    const cleanLabel = label.trim();
+    const tabId = cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    const id = `tab-${catSlug}-${tabId}-${Date.now().toString().slice(-4)}`;
+
+    // Determine display order
+    let order = Number(display_order);
+    if (isNaN(order) || order < 1) {
+      const existing = await sql`
+        SELECT MAX(display_order) as max_order FROM category_filter_tabs WHERE category_slug = ${catSlug}
+      `;
+      order = (Number(existing[0]?.max_order) || 0) + 1;
+    }
+
+    const inserted = await sql`
+      INSERT INTO category_filter_tabs (
+        id, category_id, category_slug, label, tab_id, keywords, display_order, active
+      ) VALUES (
+        ${id}, ${catId}, ${catSlug}, ${cleanLabel}, ${tabId}, ${keywords ? keywords.trim() : null}, ${order}, 1
+      )
+      RETURNING *
+    `;
+
+    return NextResponse.json({
+      success: true,
+      message: `Filter tab "${cleanLabel}" added successfully!`,
+      tab: inserted[0],
+    });
+  } catch (error: any) {
+    console.error("POST /api/admin/category-tabs error:", error);
+    return NextResponse.json({ success: false, error: error.message || "Failed to create tab" }, { status: 500 });
+  }
+}
+
+// PUT /api/admin/category-tabs - Update tab or batch reorder
+export async function PUT(req: NextRequest) {
+  try {
+    const auth = getAuthenticatedUser(req);
+    if (!auth || auth.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+
+    // Check for batch reorder
+    if (Array.isArray(body.tabs)) {
+      for (const item of body.tabs) {
+        if (item.id && typeof item.display_order === "number") {
+          await sql`
+            UPDATE category_filter_tabs 
+            SET display_order = ${item.display_order}, updated_at = NOW() 
+            WHERE id = ${item.id}
+          `;
+        }
+      }
+      return NextResponse.json({ success: true, message: "Filter tabs reordered successfully" });
+    }
+
+    // Single tab update
+    const { id, label, keywords, display_order, active } = body;
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Missing tab id" }, { status: 400 });
+    }
+
+    const cleanLabel = label?.trim();
+    const tabId = cleanLabel ? cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") : undefined;
+
+    const updated = await sql`
+      UPDATE category_filter_tabs
+      SET 
+        label = COALESCE(${cleanLabel}, label),
+        tab_id = CASE WHEN ${cleanLabel} IS NOT NULL AND tab_id != 'all' THEN ${tabId} ELSE tab_id END,
+        keywords = ${keywords !== undefined ? (keywords ? keywords.trim() : null) : sql`keywords`},
+        display_order = COALESCE(${display_order !== undefined ? Number(display_order) : null}, display_order),
+        active = COALESCE(${active !== undefined ? (active ? 1 : 0) : null}, active),
+        updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING *
+    `;
+
+    if (!updated || updated.length === 0) {
+      return NextResponse.json({ success: false, error: "Tab not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Filter tab updated successfully",
+      tab: updated[0],
+    });
+  } catch (error: any) {
+    console.error("PUT /api/admin/category-tabs error:", error);
+    return NextResponse.json({ success: false, error: error.message || "Failed to update tab" }, { status: 500 });
+  }
+}
+
+// DELETE /api/admin/category-tabs?id=...
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = getAuthenticatedUser(req);
+    if (!auth || auth.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Missing tab id" }, { status: 400 });
+    }
+
+    // Prevent deleting the primary 'all' tab
+    const target = await sql`SELECT tab_id, label FROM category_filter_tabs WHERE id = ${id}`;
+    if (target[0]?.tab_id === "all") {
+      return NextResponse.json({ success: false, error: 'Cannot delete the default "All Items" tab' }, { status: 400 });
+    }
+
+    await sql`DELETE FROM category_filter_tabs WHERE id = ${id}`;
+
+    return NextResponse.json({
+      success: true,
+      message: "Filter tab deleted successfully",
+    });
+  } catch (error: any) {
+    console.error("DELETE /api/admin/category-tabs error:", error);
+    return NextResponse.json({ success: false, error: error.message || "Failed to delete tab" }, { status: 500 });
+  }
+}
