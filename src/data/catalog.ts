@@ -232,7 +232,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-5",
     slug: "20-white-pink-roses-gypsophilla-bamboo-basket",
-    name: "20 white pink roses with gypsophilla arranged in bamboo basket",
+    name: "White pink roses with gypsophilla arranged in bamboo basket",
     price: 1100,
     category: "flower",
     categoryLabel: "Flowers",
@@ -505,7 +505,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "bouquet-black-velvet-roses",
     slug: "black-velvet-roses-bouquet",
-    name: "Black Velvet Roses - 20 roses with gypsophilla",
+    name: "Black Velvet Roses - Roses with Gypsophilla",
     price: 1300,
     category: "flower",
     categoryLabel: "Flowers",

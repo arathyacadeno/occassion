@@ -362,6 +362,7 @@ export default function ProductFormModal({
       const finalSlug = formatSlug(slug.trim() || name.trim()) || `item-${Date.now().toString().slice(-6)}`;
 
       const payload = {
+        id: isEditing ? product?.id : undefined,
         name: name.trim(),
         slug: finalSlug,
         sku: sku.trim(),

@@ -46,7 +46,7 @@ export default function DeleteConfirmModal({
     setDeleting(true);
     setError(null);
     try {
-      const ok = await onConfirm(product.slug || product.id);
+      const ok = await onConfirm(product.id || product.slug);
       if (ok) {
         onClose();
       }

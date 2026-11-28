@@ -77,18 +77,7 @@ export function mapDbToProduct(dbProduct: any): Product {
 export async function getProduct(category: string, slug: string): Promise<Product | null> {
   const decodedSlug = decodeURIComponent(slug).trim();
 
-  // 1. Try static catalog
-  const catalogProduct =
-    getProductBySlug(category, decodedSlug) ||
-    getProductBySlug("flower", decodedSlug) ||
-    getProductBySlug("special-occasions", decodedSlug) ||
-    getProductBySlug("cakes", decodedSlug) ||
-    getProductBySlug("table-decor", decodedSlug) ||
-    getProductBySlug("wreaths", decodedSlug);
-
-  if (catalogProduct) return catalogProduct;
-
-  // 2. Query Neon PostgreSQL as single source of truth
+  // 1. Query Neon PostgreSQL as single source of truth
   try {
     const rows = await sql`
       SELECT p.*, c.name as category_name, c.slug as category_slug
@@ -103,6 +92,17 @@ export async function getProduct(category: string, slug: string): Promise<Produc
   } catch (e) {
     console.error("Neon product lookup error:", e);
   }
+
+  // 2. Fall back to static catalog
+  const catalogProduct =
+    getProductBySlug(category, decodedSlug) ||
+    getProductBySlug("flower", decodedSlug) ||
+    getProductBySlug("special-occasions", decodedSlug) ||
+    getProductBySlug("cakes", decodedSlug) ||
+    getProductBySlug("table-decor", decodedSlug) ||
+    getProductBySlug("wreaths", decodedSlug);
+
+  if (catalogProduct) return catalogProduct;
 
   return null;
 }

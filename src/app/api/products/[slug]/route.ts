@@ -11,7 +11,7 @@ export async function GET(
     const { slug } = await params;
 
     let product: any = null;
-    const rows = await sql`
+    let rows = await sql`
       SELECT
         p.id, p.name, p.slug, p.description, p.short_description, p.images, p.price, p.discount_price,
         p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
@@ -26,9 +26,30 @@ export async function GET(
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
       LEFT JOIN occasions o ON p.occasion_id = o.id
-      WHERE p.slug = ${slug} OR p.id = ${slug}
+      WHERE p.id = ${slug}
       LIMIT 1
     `;
+
+    if (!rows || rows.length === 0) {
+      rows = await sql`
+        SELECT
+          p.id, p.name, p.slug, p.description, p.short_description, p.images, p.price, p.discount_price,
+          p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
+          p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
+          p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
+          p.category_id, p.flower_type_id, p.occasion_id,
+          p.display_order,
+          c.name as category_name, c.slug as category_slug,
+          ft.name as flower_type_name, ft.slug as flower_type_slug,
+          o.name as occasion_name, o.slug as occasion_slug
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+        LEFT JOIN occasions o ON p.occasion_id = o.id
+        WHERE p.slug = ${slug}
+        LIMIT 1
+      `;
+    }
 
     if (rows && rows.length > 0) {
       product = rows[0];
@@ -217,7 +238,11 @@ export async function PUT(
     const body = await request.json();
     const now = new Date().toISOString();
 
-    const existingProducts = await sql`SELECT * FROM products WHERE slug = ${slug} OR id = ${slug} LIMIT 1`;
+    const targetId = body.id || slug;
+    let existingProducts = await sql`SELECT * FROM products WHERE id = ${targetId} LIMIT 1`;
+    if (!existingProducts || existingProducts.length === 0) {
+      existingProducts = await sql`SELECT * FROM products WHERE slug = ${slug} LIMIT 1`;
+    }
     if (!existingProducts || existingProducts.length === 0) {
       return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
     }
@@ -343,7 +368,10 @@ export async function DELETE(
     }
 
     const { slug } = await params;
-    const existingProducts = await sql`SELECT id, name FROM products WHERE slug = ${slug} OR id = ${slug} LIMIT 1`;
+    let existingProducts = await sql`SELECT id, name FROM products WHERE id = ${slug} LIMIT 1`;
+    if (!existingProducts || existingProducts.length === 0) {
+      existingProducts = await sql`SELECT id, name FROM products WHERE slug = ${slug} LIMIT 1`;
+    }
     if (!existingProducts || existingProducts.length === 0) {
       return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
     }

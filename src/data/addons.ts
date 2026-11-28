@@ -306,7 +306,7 @@ export const ADDON_PRODUCTS: AddonProduct[] = [
   },
   {
     id: "addon-bouquet-black-velvet-roses",
-    name: "Black Velvet Roses - 20 Roses with Gypsophila",
+    name: "Black Velvet Roses - Roses with Gypsophilla",
     price: 1300,
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647373/occasions/products/flower-bouquet/flower-bouquet-black-velvet-roses.png",
     category: "Flower Bouquets",

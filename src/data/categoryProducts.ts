@@ -67,7 +67,7 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
   },
   {
     id: "basket-5",
-    title: "20 white pink roses with gypsophilla arranged in bamboo basket",
+    title: "White pink roses with gypsophilla arranged in bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -260,7 +260,7 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
   },
   {
     id: "bouquet-black-velvet-roses",
-    title: "Black Velvet Roses - 20 roses with gypsophilla",
+    title: "Black Velvet Roses - Roses with Gypsophilla",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647373/occasions/products/flower-bouquet/flower-bouquet-black-velvet-roses.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647388/occasions/products/flower-bouquet/flower-bouquet-side-view-22-01_front_view.png",

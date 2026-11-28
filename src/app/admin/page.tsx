@@ -216,7 +216,11 @@ export default function AdminPage() {
             .catch(() => null),
 
           // Products
-          fetch("/api/products?limit=500", { credentials: "include" })
+          fetch(`/api/products?limit=500&_t=${Date.now()}`, {
+            credentials: "include",
+            cache: "no-store",
+            headers: { "Cache-Control": "no-cache" },
+          })
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => d?.success && Array.isArray(d.products) && setProducts(d.products))
             .catch(() => null),
@@ -467,21 +471,35 @@ export default function AdminPage() {
   };
 
   const handleCreateOrUpdateProduct = async (productData: any): Promise<boolean> => {
-    const isEdit = Boolean(selectedProductForEdit?.slug || selectedProductForEdit?.id);
-    const targetSlug = selectedProductForEdit?.slug || selectedProductForEdit?.id;
-    const url = isEdit ? `/api/products/${encodeURIComponent(targetSlug)}` : `/api/products`;
+    const isEdit = Boolean(selectedProductForEdit?.id || selectedProductForEdit?.slug);
+    const targetId = selectedProductForEdit?.id || selectedProductForEdit?.slug;
+    const url = isEdit ? `/api/products/${encodeURIComponent(targetId)}` : `/api/products`;
     const method = isEdit ? "PUT" : "POST";
+
+    const payload = isEdit && selectedProductForEdit?.id
+      ? { ...productData, id: selectedProductForEdit.id }
+      : productData;
 
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(productData),
+      body: JSON.stringify(payload),
       credentials: "include",
     });
 
     const data = await res.json();
     if (!data.success) {
       throw new Error(data.error || "Failed to save product");
+    }
+
+    if (isEdit && selectedProductForEdit?.id) {
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === selectedProductForEdit.id
+            ? { ...item, ...productData, name: productData.name }
+            : item
+        )
+      );
     }
 
     setProductActionMsg(`✓ Product '${productData.name}' ${isEdit ? "updated" : "published"} successfully`);
@@ -507,7 +525,7 @@ export default function AdminPage() {
     const newActive = !p.active;
     const newStatus = newActive ? "published" : "draft";
 
-    const res = await fetch(`/api/products/${encodeURIComponent(p.slug || p.id)}`, {
+    const res = await fetch(`/api/products/${encodeURIComponent(p.id || p.slug)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: newActive, status: newStatus }),
@@ -547,13 +565,14 @@ export default function AdminPage() {
   };
 
   const handleConfirmDelete = async (slug: string, force?: boolean): Promise<boolean> => {
-    const res = await fetch(`/api/products/${encodeURIComponent(slug)}?force=${force ? "true" : "false"}`, {
+    const targetId = selectedProductForDelete?.id || slug;
+    const res = await fetch(`/api/products/${encodeURIComponent(targetId)}?force=${force ? "true" : "false"}`, {
       method: "DELETE",
       credentials: "include",
     });
     const data = await res.json();
     if (data.success) {
-      setProducts((prev) => prev.filter((item) => item.slug !== slug && item.id !== slug));
+      setProducts((prev) => prev.filter((item) => item.id !== targetId && item.slug !== targetId && item.slug !== slug));
       setProductActionMsg(`✓ ${data.message || "Product removed successfully"}`);
       setTimeout(() => setProductActionMsg(null), 5000);
       await fetchAdminData();
@@ -1578,7 +1597,7 @@ export default function AdminPage() {
                               <button
                                 type="button"
                                 className={styles.iconActionBtn}
-                                onClick={() => handleDuplicateProduct(p.slug || p.id)}
+                                onClick={() => handleDuplicateProduct(p.id || p.slug)}
                                 title="Duplicate as Draft"
                               >
                                 <Copy size={14} />

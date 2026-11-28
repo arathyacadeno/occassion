@@ -16,7 +16,10 @@ export async function POST(
     }
 
     const { slug } = await params;
-    const existing = await sql`SELECT * FROM products WHERE slug = ${slug} OR id = ${slug} LIMIT 1`;
+    let existing = await sql`SELECT * FROM products WHERE id = ${slug} LIMIT 1`;
+    if (!existing || existing.length === 0) {
+      existing = await sql`SELECT * FROM products WHERE slug = ${slug} LIMIT 1`;
+    }
     if (!existing || existing.length === 0) {
       return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
     }
