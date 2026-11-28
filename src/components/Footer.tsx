@@ -12,6 +12,8 @@ export default function Footer() {
   const { settings } = useStoreSettings();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [newsletterMsg, setNewsletterMsg] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const handleScrollTo = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -27,13 +29,40 @@ export default function Footer() {
     }
   };
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail || subscribing) return;
 
-    setSubscribed(true);
-    setEmail("");
-    setTimeout(() => setSubscribed(false), 3500);
+    setSubscribing(true);
+    setNewsletterMsg(null);
+
+    try {
+      const res = await fetch("/api/newsletter/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, source: "footer" }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setSubscribed(true);
+        setEmail("");
+        setNewsletterMsg({ text: data.message || "Subscribed successfully!" });
+        setTimeout(() => {
+          setSubscribed(false);
+          setNewsletterMsg(null);
+        }, 5000);
+      } else {
+        setNewsletterMsg({ text: data.error || "Subscription failed.", isError: true });
+        setTimeout(() => setNewsletterMsg(null), 4000);
+      }
+    } catch {
+      setNewsletterMsg({ text: "Network error. Please try again later.", isError: true });
+      setTimeout(() => setNewsletterMsg(null), 4000);
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   return (
@@ -53,25 +82,6 @@ export default function Footer() {
                 className={styles.logoImg}
               />
             </Link>
-
-            {/* IFA Membership Highlight Badge */}
-            {settings.show_ifa_membership !== "false" && (
-              <div className={styles.ifaBadgeWrapper}>
-                <a
-                  href="https://ifaflorist.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.ifaBadgeCard}
-                  title="Occasions is an Official Member of India Florist Association"
-                >
-                  <img
-                    src="/images/ifa-member-logo.png"
-                    alt="India Florist Association Member"
-                    className={styles.ifaLogoImg}
-                  />
-                </a>
-              </div>
-            )}
           </div>
 
           {/* Services */}
@@ -160,7 +170,7 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Newsletter + socials */}
+          {/* Newsletter + IFA badge + socials */}
           <div className={styles.newsletterCol}>
             <h4 className={styles.colTitle}>Newsletter</h4>
 
@@ -182,6 +192,25 @@ export default function Footer() {
                 <Send size={16} strokeWidth={2.2} />
               </button>
             </form>
+
+            {/* IFA Membership Badge - under the email box */}
+            {settings.show_ifa_membership !== "false" && (
+              <div className={styles.ifaBadgeWrapper}>
+                <a
+                  href="https://ifaflorist.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.ifaBadgeCard}
+                  title="Occasions is an Official Member of India Florist Association"
+                >
+                  <img
+                    src="/images/ifa-member-logo.png"
+                    alt="India Florist Association Member"
+                    className={styles.ifaLogoImg}
+                  />
+                </a>
+              </div>
+            )}
 
             <div className={styles.socialRow}>
               {/* Facebook */}
