@@ -67,11 +67,6 @@ const nextConfig = {
         destination: "/church-decoration",
         permanent: true,
       },
-      {
-        source: "/gifts",
-        destination: "/gift",
-        permanent: true,
-      },
     ];
   },
 };
