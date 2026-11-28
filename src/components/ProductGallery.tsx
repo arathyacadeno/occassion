@@ -15,7 +15,7 @@ interface ProductGalleryProps {
 }
 
 const FALLBACK_IMAGE = "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg";
-const ZOOM_SCALE = 2.2;
+const ZOOM_SCALE = 2.4;
 
 export default function ProductGallery({
   images,
@@ -46,11 +46,15 @@ export default function ProductGallery({
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [isModalZoomed, setIsModalZoomed] = useState(false);
   const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
   const touchStartX = useRef<number | null>(null);
 
   const goTo = useCallback(
-    (index: number) => setSelectedIndex((index + total) % total),
+    (index: number) => {
+      setSelectedIndex((index + total) % total);
+      setIsModalZoomed(false);
+    },
     [total]
   );
   const goPrev = useCallback(() => goTo(selectedIndex - 1), [goTo, selectedIndex]);
@@ -211,11 +215,11 @@ export default function ProductGallery({
           <img
             src={currentImage}
             alt={productName}
-            className={`${styles.mainImage} ${isFlowerBasket ? styles.basketMainImage : ""}`}
+            className={`${styles.mainImage} ${isBouquet ? styles.bouquetMainImage : ""} ${isFlowerBasket ? styles.basketMainImage : ""}`}
             draggable={false}
             style={{
               transformOrigin: `${zoom.x}% ${zoom.y}%`,
-              transform: zoom.active ? `scale(${ZOOM_SCALE})` : "scale(1)",
+              transform: zoom.active ? `scale(${ZOOM_SCALE})` : `scale(${isBouquet ? 1.22 : 1.05})`,
             }}
           />
 
@@ -330,7 +334,13 @@ export default function ProductGallery({
               <img
                 src={currentImage}
                 alt={productName}
-                className={styles.modalImage}
+                className={`${styles.modalImage} ${isModalZoomed ? styles.modalImageZoomed : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsModalZoomed((z) => !z);
+                }}
+                style={{ cursor: isModalZoomed ? "zoom-out" : "zoom-in" }}
+                title="Click to zoom in / out"
               />
 
               <button

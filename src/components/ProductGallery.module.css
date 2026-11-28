@@ -457,6 +457,18 @@
   box-sizing: border-box !important;
 }
 
+/* Flower bouquet presentation: remove excess padding to zoom in cleanly */
+.bouquetMainImage {
+  padding: 0 !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+.modalImageZoomed {
+  transform: scale(1.6) !important;
+  cursor: zoom-out !important;
+}
+
 .basketThumbnailImg {
   object-fit: cover !important;
   object-position: center !important;
