@@ -46,6 +46,7 @@ import HomepageManager from "@/components/admin/HomepageManager";
 import DeliveryManager from "@/components/admin/DeliveryManager";
 import HighlightManager from "@/components/admin/HighlightManager";
 import FlowerTypeManager from "@/components/admin/FlowerTypeManager";
+import FestiveCampaignManager from "@/components/admin/FestiveCampaignManager";
 import { Layers, Palette, LayoutTemplate, Image as ImageIcon, Flower2, ArrowUpDown } from "lucide-react";
 import styles from "./admin.module.css";
 
@@ -68,7 +69,7 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   // Tab
-  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
 
   // Admin stats & data
   const [stats, setStats] = useState<{
@@ -970,6 +971,17 @@ export default function AdminPage() {
                 <div className={styles.sidebarBtnLeft}>
                   <Tag size={17} />
                   <span>Coupons</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "festive-campaigns" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("festive-campaigns")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <Sparkles size={17} />
+                  <span>Festive Email Campaigns</span>
                 </div>
               </button>
             </div>
@@ -2091,6 +2103,11 @@ export default function AdminPage() {
         {/* TAB: Highlights & Service Galleries */}
         {activeTab === "highlights" && (
           <HighlightManager onRefresh={fetchAdminData} />
+        )}
+
+        {/* TAB: Festive Email Campaigns */}
+        {activeTab === "festive-campaigns" && (
+          <FestiveCampaignManager />
         )}
 
         {/* TAB 5: Users */}

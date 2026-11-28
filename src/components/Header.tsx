@@ -39,6 +39,19 @@ export interface NavOccasionItem {
   display_order?: number;
 }
 
+export interface NavHighlightItem {
+  id: string;
+  slug: string;
+  title: string;
+}
+
+const DEFAULT_NAV_HIGHLIGHTS: NavHighlightItem[] = [
+  { id: "car-decor", slug: "car-decor", title: "Car Decors" },
+  { id: "stage-decor", slug: "stage-decor", title: "Stage Decors" },
+  { id: "church-decor", slug: "church-decor", title: "Church Decor" },
+  { id: "garlands", slug: "garlands", title: "Garlands" },
+];
+
 const DEFAULT_NAV_OCCASIONS: NavOccasionItem[] = [
   { id: "occ-birthday", name: "Birthday Surprises", slug: "birthday", href: "/flower-bouquets?occasion=birthday" },
   { id: "occ-anniversary", name: "Anniversary", slug: "anniversary", href: "/flower-bouquets?occasion=anniversary" },
@@ -75,6 +88,53 @@ export default function Header({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [animatedPlaceholder, setAnimatedPlaceholder] = useState("Search flowers, cakes...");
   const [navOccasions, setNavOccasions] = useState<NavOccasionItem[]>(DEFAULT_NAV_OCCASIONS);
+  const [navHighlights, setNavHighlights] = useState<NavHighlightItem[]>(DEFAULT_NAV_HIGHLIGHTS);
+
+  const fetchNavHighlights = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/highlights?_t=${Date.now()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.highlights) && data.highlights.length > 0) {
+        const activeHighlights = data.highlights
+          .filter((h: any) => h.active !== 0 && h.active !== false)
+          .map((h: any) => ({
+            id: h.id || h.slug,
+            slug: h.slug || h.id,
+            title: h.title,
+          }));
+        if (activeHighlights.length > 0) {
+          setNavHighlights(activeHighlights);
+        }
+      }
+    } catch (err) {
+      console.warn("Could not fetch nav highlights:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNavHighlights();
+
+    const handleHighlightsUpdated = () => {
+      fetchNavHighlights();
+    };
+
+    window.addEventListener("occasions:highlights-changed", handleHighlightsUpdated);
+    window.addEventListener("highlightsUpdated", handleHighlightsUpdated);
+    window.addEventListener("focus", handleHighlightsUpdated);
+    const handleHighlightStorage = (e: StorageEvent) => {
+      if (e.key === "highlights_last_updated") {
+        fetchNavHighlights();
+      }
+    };
+    window.addEventListener("storage", handleHighlightStorage);
+
+    return () => {
+      window.removeEventListener("occasions:highlights-changed", handleHighlightsUpdated);
+      window.removeEventListener("highlightsUpdated", handleHighlightsUpdated);
+      window.removeEventListener("focus", handleHighlightsUpdated);
+      window.removeEventListener("storage", handleHighlightStorage);
+    };
+  }, [fetchNavHighlights]);
 
   const fetchNavOccasions = useCallback(async () => {
     try {
@@ -744,7 +804,7 @@ export default function Header({
 
   const handleHighlightModalNav = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    modalEvent: "open-car-decor-modal" | "open-stage-decor-modal" | "open-church-decor-modal" | "open-garlands-modal",
+    highlightIdOrSlug: string,
     closeDrawer = false
   ) => {
     const isHomePage = pathname === "/";
@@ -759,7 +819,16 @@ export default function Header({
 
     if (typeof window !== "undefined") {
       window.setTimeout(
-        () => window.dispatchEvent(new CustomEvent(modalEvent)),
+        () => {
+          const raw = highlightIdOrSlug.toLowerCase().trim();
+          const clean = raw.replace(/^open-/, "").replace(/-modal$/, "");
+          // Dispatch standard events for legacy listeners
+          window.dispatchEvent(new CustomEvent(`open-${clean}-modal`));
+          // Universal event for dynamic highlights
+          window.dispatchEvent(
+            new CustomEvent("open-highlight-modal", { detail: { id: clean, slug: clean } })
+          );
+        },
         isHomePage ? 0 : 350
       );
     }
@@ -1298,42 +1367,17 @@ export default function Header({
                     <h3 className={styles.dropdownColHeading}>Featured Services</h3>
                     <hr className={styles.dropdownDivider} />
                     <ul className={styles.dropdownList}>
-                      <li>
-                        <Link
-                          href="/#highlights"
-                          className={styles.dropdownItemLink}
-                          onClick={(e) => handleHighlightModalNav(e, "open-car-decor-modal")}
-                        >
-                          Car Decor
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          href="/#highlights"
-                          className={styles.dropdownItemLink}
-                          onClick={(e) => handleHighlightModalNav(e, "open-stage-decor-modal")}
-                        >
-                          Stage Decor
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          href="/#highlights"
-                          className={styles.dropdownItemLink}
-                          onClick={(e) => handleHighlightModalNav(e, "open-church-decor-modal")}
-                        >
-                          Church Decor
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
-                          href="/#highlights"
-                          className={styles.dropdownItemLink}
-                          onClick={(e) => handleHighlightModalNav(e, "open-garlands-modal")}
-                        >
-                          Garlands
-                        </Link>
-                      </li>
+                      {navHighlights.map((hl) => (
+                        <li key={hl.id}>
+                          <Link
+                            href="/#highlights"
+                            className={styles.dropdownItemLink}
+                            onClick={(e) => handleHighlightModalNav(e, hl.id)}
+                          >
+                            {hl.title}
+                          </Link>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 </div>

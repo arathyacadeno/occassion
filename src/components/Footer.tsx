@@ -177,21 +177,41 @@ export default function Footer() {
             <form className={styles.newsletterForm} onSubmit={handleSubscribe}>
               <input
                 type="email"
-                placeholder={subscribed ? "Thank you!" : "Your email..."}
+                placeholder={subscribing ? "Subscribing..." : subscribed ? "Thank you!" : "Your email..."}
                 className={styles.newsletterInput}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
+                disabled={subscribing}
                 aria-label="Email address for newsletter"
               />
               <button
                 type="submit"
                 className={styles.sendBtn}
                 aria-label="Subscribe to newsletter"
+                disabled={subscribing}
               >
                 <Send size={16} strokeWidth={2.2} />
               </button>
             </form>
+
+            {newsletterMsg && (
+              <p
+                style={{
+                  fontSize: 12,
+                  marginTop: 6,
+                  color: newsletterMsg.isError ? "#EF4444" : "#10B981",
+                  fontWeight: 600,
+                  transition: "all 0.2s ease",
+                }}
+              >
+                {newsletterMsg.text}
+              </p>
+            )}
+
+            <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 6, lineHeight: 1.4 }}>
+              Subscribe for exclusive festive offers, special discounts &amp; blooms.
+            </p>
 
             {/* IFA Membership Badge - under the email box */}
             {settings.show_ifa_membership !== "false" && (

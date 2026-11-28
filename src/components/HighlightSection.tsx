@@ -13,7 +13,7 @@ const DEFAULT_HIGHLIGHTS: Highlight[] = [
     id: "car-decor",
     slug: "car-decor",
     tag: "VIP Floristry",
-    title: "Car Decor",
+    title: "Car Decors",
     subtitle: "VIP Bonnet Florals and Satin Posies",
     cover_image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-car-decorations.jpg",
     description: "Transform your wedding arrival into an unforgettable spectacle with bespoke scratch-proof floral bonnets, door handle posies, and satin ribbons crafted with imported orchids and roses.",
@@ -37,7 +37,7 @@ const DEFAULT_HIGHLIGHTS: Highlight[] = [
     id: "stage-decor",
     slug: "stage-decor",
     tag: "Celebration",
-    title: "Stage Decor",
+    title: "Stage Decors",
     subtitle: "Opulent Banquet & Centerpiece Styling",
     cover_image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647424/occasions/products/stage-decor/stage-decor-7.jpg",
     description: "Elevate your stage and banquet reception with opulent floral backdrops, elevated crystal centerpieces, blush roses, cascading hydrangeas, and glowing candlelight ambiance.",
@@ -189,11 +189,16 @@ export default function HighlightSection() {
     const handleStageOpen = () => openBySlug("stage-decor");
     const handleGarlandsOpen = () => openBySlug("garlands");
     const handleChurchOpen = () => openBySlug("church-decor");
+    const handleUniversalOpen = (e: any) => {
+      const target = e.detail?.id || e.detail?.slug;
+      if (target) openBySlug(target);
+    };
 
     window.addEventListener("open-car-decor-modal", handleCarOpen);
     window.addEventListener("open-stage-decor-modal", handleStageOpen);
     window.addEventListener("open-garlands-modal", handleGarlandsOpen);
     window.addEventListener("open-church-decor-modal", handleChurchOpen);
+    window.addEventListener("open-highlight-modal", handleUniversalOpen);
 
     return () => {
       window.removeEventListener("hashchange", checkHash);
@@ -201,6 +206,7 @@ export default function HighlightSection() {
       window.removeEventListener("open-stage-decor-modal", handleStageOpen);
       window.removeEventListener("open-garlands-modal", handleGarlandsOpen);
       window.removeEventListener("open-church-decor-modal", handleChurchOpen);
+      window.removeEventListener("open-highlight-modal", handleUniversalOpen);
     };
   }, [highlights]);
 

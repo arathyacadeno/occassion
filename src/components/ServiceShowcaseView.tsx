@@ -335,42 +335,6 @@ export default function ServiceShowcaseView({
               <ArrowRight size={16} />
             </Link>
           </div>
-
-          {/* Related Event Decor Services Cross-Linking */}
-          <div style={{ marginTop: 28, paddingTop: 24, borderTop: "1px solid #F3F4F6" }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: 12 }}>
-              Explore Related Event &amp; Floristry Services in Calicut
-            </span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              {[
-                { s: "car-decoration", label: "Wedding Car Decoration in Calicut", href: "/car-decoration" },
-                { s: "stage-decoration", label: "Stage Decoration in Calicut", href: "/stage-decoration" },
-                { s: "church-decoration", label: "Church Decoration in Calicut", href: "/church-decoration" },
-                { s: "garlands", label: "Wedding Garlands in Calicut", href: "/garlands" },
-                { s: "table-decor", label: "Table Decoration in Calicut", href: "/table-decor" },
-              ]
-                .filter((item) => item.s !== slug)
-                .map((item) => (
-                  <Link
-                    key={item.s}
-                    href={item.href}
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: "#DB2777",
-                      backgroundColor: "#FDF2F8",
-                      padding: "6px 14px",
-                      borderRadius: 20,
-                      textDecoration: "none",
-                      border: "1px solid #FCE7F3",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-            </div>
-          </div>
         </section>
       </main>
 

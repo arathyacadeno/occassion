@@ -651,6 +651,9 @@ export default function HighlightManager({ onRefresh }: HighlightManagerProps) {
 
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("occasions:highlights-changed"));
+          try {
+            localStorage.setItem("highlights_last_updated", String(Date.now()));
+          } catch {}
         }
       } else {
         setModalError(data.error || "Failed to save. Please try again.");
@@ -679,6 +682,12 @@ export default function HighlightManager({ onRefresh }: HighlightManagerProps) {
         setHighlightToDelete(null);
         await fetchHighlights();
         if (onRefresh) await onRefresh();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("occasions:highlights-changed"));
+          try {
+            localStorage.setItem("highlights_last_updated", String(Date.now()));
+          } catch {}
+        }
       } else {
         alert(data.error || "Failed to delete.");
       }
