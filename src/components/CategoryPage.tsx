@@ -201,14 +201,14 @@ export default function CategoryPage({
       }
 
       // Match current tab configuration to extract match keywords
-      const currentTab = tabs.find(
+      const matchedTab = tabs.find(
         (t) =>
           t.id.toLowerCase() === f ||
           t.label.toLowerCase() === f ||
           t.id.toLowerCase().replace(/s$/, "") === f.replace(/s$/, "")
       );
 
-      const tabKeywords = currentTab?.keywords;
+      const tabKeywords = matchedTab?.keywords;
       const kwList: string[] = [];
       if (Array.isArray(tabKeywords)) {
         kwList.push(...tabKeywords);
@@ -327,7 +327,7 @@ export default function CategoryPage({
           f === "flowers-in-boxes" ||
           f === "flowers in boxes" ||
           f.includes("box") ||
-          (currentTab && currentTab.label.toLowerCase().includes("box"))
+          (matchedTab && matchedTab.label.toLowerCase().includes("box"))
         )
           return (
             text.includes("basket") ||
@@ -340,7 +340,7 @@ export default function CategoryPage({
           f === "flowers in cane basket" ||
           f === "flowers in cane baskets" ||
           f.includes("cane") ||
-          (currentTab && currentTab.label.toLowerCase().includes("cane"))
+          (matchedTab && matchedTab.label.toLowerCase().includes("cane"))
         ) {
           if (p.basketType) return p.basketType === "cane";
           return (text.includes("cane") || text.includes("wicker")) && !text.includes("container") && p.id !== "flower-basket-9";
@@ -351,7 +351,7 @@ export default function CategoryPage({
           f === "flowers in bamboo basket" ||
           f === "flowers in bamboo baskets" ||
           f.includes("bamboo") ||
-          (currentTab && currentTab.label.toLowerCase().includes("bamboo"))
+          (matchedTab && matchedTab.label.toLowerCase().includes("bamboo"))
         ) {
           if (p.basketType) return p.basketType === "bamboo";
           return text.includes("bamboo") && !text.includes("cane") && !text.includes("wicker");
@@ -363,7 +363,7 @@ export default function CategoryPage({
           f === "flowers in conatiner" ||
           f.includes("container") ||
           f.includes("conatiner") ||
-          (currentTab && (currentTab.label.toLowerCase().includes("container") || currentTab.label.toLowerCase().includes("conatiner")))
+          (matchedTab && (matchedTab.label.toLowerCase().includes("container") || matchedTab.label.toLowerCase().includes("conatiner")))
         ) {
           if (p.basketType) return p.basketType === "container";
           return text.includes("container") || text.includes("conatiner") || p.id === "flower-basket-9";
@@ -413,21 +413,9 @@ export default function CategoryPage({
             desc.includes("spherical dome")
           );
         }
-        // Check custom tab keywords if configured
-        const currentTab = tabs.find((t: any) => t.id === activeFilterId || t.id?.toLowerCase() === f);
-        if (currentTab && (currentTab as any).keywords) {
-          const rawKeywords = (currentTab as any).keywords;
-          const kwList = (Array.isArray(rawKeywords) ? rawKeywords : String(rawKeywords).split(","))
-            .map((k: string) => k.trim().toLowerCase())
-            .filter(Boolean);
-          if (kwList.length > 0) {
-            return kwList.some((kw: string) => text.includes(kw));
-          }
-        }
-
         // Check tab label if not matched by id
-        if (currentTab && currentTab.label) {
-          const cleanLabel = currentTab.label.toLowerCase().replace(/ cakes?| flowers?| arrangements?/i, "").trim();
+        if (matchedTab && matchedTab.label) {
+          const cleanLabel = matchedTab.label.toLowerCase().replace(/ cakes?| flowers?| arrangements?/i, "").trim();
           if (cleanLabel && text.includes(cleanLabel)) {
             return true;
           }

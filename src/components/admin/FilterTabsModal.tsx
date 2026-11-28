@@ -228,7 +228,7 @@ export default function FilterTabsModal({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          category_slug: category.slug,
+          category_slug: category?.slug,
           tabs: updated.map((t) => ({ id: t.id, display_order: t.display_order })),
         }),
       });
