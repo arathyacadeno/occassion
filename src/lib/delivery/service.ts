@@ -143,6 +143,29 @@ function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
 
+/**
+ * Accurately estimates road distance from shop coordinates using Kerala regional highway geometry.
+ * - City Center (< 3.5 km straight-line): 0–5 km FREE band.
+ * - NH 66 Coastal Corridor (North/South towards Koyilandy, Vadakara, Thalassery, Kannur): 1.10x circuity.
+ * - Eastern Ghats / Hill routes (Thamarassery, Wayanad): 1.28x circuity.
+ * - Other regional routes: 1.18x circuity.
+ */
+export function computeRoadDistanceEstimate(
+  shopLat: number,
+  shopLng: number,
+  destLat: number,
+  destLng: number
+): number {
+  const straightKm = haversineKm(shopLat, shopLng, destLat, destLng);
+  if (straightKm < 3.5) {
+    return parseFloat(Math.min(straightKm * 1.15, 4.8).toFixed(1));
+  }
+  const isCoastalCorridor = destLng <= 75.75 && Math.abs(destLat - shopLat) > 0.15;
+  const isEasternGhats = destLng > 75.88;
+  const circuity = isCoastalCorridor ? 1.10 : isEasternGhats ? 1.28 : 1.18;
+  return parseFloat((straightKm * circuity).toFixed(1));
+}
+
 // ---------------------------------------------------------------------------
 // PIN & Address validation helpers
 // ---------------------------------------------------------------------------
@@ -416,14 +439,14 @@ export async function checkDeliveryAsync(
     }
   }
 
-  // Option C: Safe Mathematical Fallback (Haversine * Kerala Urban Road Circuity 1.25)
+  // Option C: Safe Mathematical Fallback with Kerala Road Geometry
   if (roadDistanceKm === null) {
-    const straightKm = haversineKm(shop.lat, shop.lng, customerCoords.lat, customerCoords.lng);
-    if (straightKm < 3.5) {
-      roadDistanceKm = parseFloat(Math.min(straightKm * 1.2, 4.5).toFixed(1));
-    } else {
-      roadDistanceKm = parseFloat((straightKm * 1.25).toFixed(1));
-    }
+    roadDistanceKm = computeRoadDistanceEstimate(
+      shop.lat,
+      shop.lng,
+      customerCoords.lat,
+      customerCoords.lng
+    );
     calculationMethod = "haversine_circuity";
   }
 
@@ -519,12 +542,12 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
   if (pin === "673001" || pin === shop.pinCode) {
     distanceKm = 0.0;
   } else {
-    const straightLineKm = haversineKm(shop.lat, shop.lng, customerCoords.lat, customerCoords.lng);
-    if (straightLineKm < 3.5) {
-      distanceKm = parseFloat(Math.min(straightLineKm * 1.2, 4.5).toFixed(1));
-    } else {
-      distanceKm = parseFloat((straightLineKm * 1.25).toFixed(1));
-    }
+    distanceKm = computeRoadDistanceEstimate(
+      shop.lat,
+      shop.lng,
+      customerCoords.lat,
+      customerCoords.lng
+    );
   }
 
   const tierResult = calculateDeliveryChargeFromDistance(
