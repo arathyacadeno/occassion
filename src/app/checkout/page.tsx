@@ -27,6 +27,8 @@ export default function CheckoutPage() {
   } = useCheckout();
 
   const [mounted, setMounted] = useState(false);
+  const [deliveryPin, setDeliveryPin] = useState<string>("");
+  const [deliveryCharge, setDeliveryCharge] = useState<number | null>(null);
 
   const displayItems =
     checkoutItems.length > 0
@@ -37,6 +39,20 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const storedPin = localStorage.getItem("occassions_delivery_pincode");
+      if (storedPin && /^\d{6}$/.test(storedPin)) {
+        setDeliveryPin(storedPin);
+        fetch(`/api/delivery/check?pinCode=${storedPin}`)
+          .then((res) => res.json())
+          .then((data) => {
+            if (data && data.serviceable) {
+              setDeliveryCharge(typeof data.delivery_charge === "number" ? data.delivery_charge : 0);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {}
   }, []);
 
   const handleProceedToPayment = () => {
@@ -73,13 +89,13 @@ export default function CheckoutPage() {
     );
   }
 
-  const finalTotal =
-    totalAmount > 0
-      ? totalAmount
-      : displayItems.reduce(
-          (acc, item) => acc + item.price * (item.quantity || 1),
-          0
-        );
+  const subtotal = displayItems.reduce(
+    (acc, item) => acc + item.price * (item.quantity || 1),
+    0
+  );
+
+  const appliedDeliveryFee = deliveryCharge !== null ? deliveryCharge : 0;
+  const finalTotal = subtotal + appliedDeliveryFee;
 
   return (
     <div className={styles.pageWrapper}>
@@ -160,10 +176,20 @@ export default function CheckoutPage() {
 
               <div className={styles.summaryMetaList}>
                 <div className={styles.metaRow}>
-                  <span className={styles.metaTitle}>Delivery</span>
-                  <span className={styles.freeDeliveryTag}>
-                    <Truck size={14} /> Free Delivery
+                  <span className={styles.metaTitle}>
+                    Delivery {deliveryPin ? `(PIN: ${deliveryPin})` : ""}
                   </span>
+                  {deliveryCharge === 0 ? (
+                    <span className={styles.freeDeliveryTag}>
+                      <Truck size={14} /> Free Delivery
+                    </span>
+                  ) : deliveryCharge !== null && deliveryCharge > 0 ? (
+                    <span className={styles.metaValue}>
+                      ₹{deliveryCharge.toLocaleString("en-IN")}
+                    </span>
+                  ) : (
+                    <span className={styles.metaValue}>Calculated at payment</span>
+                  )}
                 </div>
               </div>
 
@@ -212,11 +238,17 @@ export default function CheckoutPage() {
 
               <div className={styles.sideCostRow}>
                 <span>Subtotal</span>
-                <span>₹{finalTotal.toLocaleString("en-IN")}</span>
+                <span>₹{subtotal.toLocaleString("en-IN")}</span>
               </div>
               <div className={styles.sideCostRow}>
                 <span>Delivery</span>
-                <span className={styles.greenText}>FREE</span>
+                {deliveryCharge === 0 ? (
+                  <span className={styles.greenText}>FREE</span>
+                ) : deliveryCharge !== null && deliveryCharge > 0 ? (
+                  <span>₹{deliveryCharge.toLocaleString("en-IN")}</span>
+                ) : (
+                  <span>At payment</span>
+                )}
               </div>
 
               <div className={styles.sideDivider} />

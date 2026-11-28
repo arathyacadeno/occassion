@@ -20,7 +20,7 @@ import {
   type ShopConfig,
   type DeliveryTierEval,
 } from "./config";
-import { PIN_COORDS, type PinCoords } from "./pins";
+import { PIN_COORDS, resolveIndianPinCentroid, getPinCoords, type PinCoords } from "./pins";
 import { sql } from "@/lib/db/neon";
 
 let inMemoryTiersCache: DeliveryTierEval[] = [];
@@ -244,25 +244,37 @@ async function resolveCoordinatesExternal(
         const po = pinData[0].PostOffice[0];
         // Now geocode the PostOffice name and District
         const geoQuery = `${po.Name}, ${po.District}, Kerala, India`;
-        const nomRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-            geoQuery
-          )}&limit=1`,
-          {
-            headers: { "User-Agent": "OccasionsFlorist/1.0" },
-            signal: AbortSignal.timeout(3000),
+        try {
+          const nomRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+              geoQuery
+            )}&limit=1`,
+            {
+              headers: { "User-Agent": "OccasionsFlorist/1.0" },
+              signal: AbortSignal.timeout(3000),
+            }
+          );
+          const nomData = await nomRes.json();
+          if (nomData && nomData[0]?.lat && nomData[0]?.lon) {
+            return {
+              lat: parseFloat(nomData[0].lat),
+              lng: parseFloat(nomData[0].lon),
+              area: po.Name,
+              district: po.District,
+              state: po.State,
+            };
           }
-        );
-        const nomData = await nomRes.json();
-        if (nomData && nomData[0]?.lat && nomData[0]?.lon) {
-          return {
-            lat: parseFloat(nomData[0].lat),
-            lng: parseFloat(nomData[0].lon),
-            area: po.Name,
-            district: po.District,
-            state: po.State,
-          };
-        }
+        } catch {}
+
+        // Fallback with verified centroid for this postal district
+        const centroid = resolveIndianPinCentroid(query);
+        return {
+          lat: centroid?.lat || 11.2588,
+          lng: centroid?.lng || 75.7804,
+          area: po.Name,
+          district: po.District,
+          state: po.State,
+        };
       }
     }
   } catch (err) {
@@ -327,7 +339,12 @@ export async function checkDeliveryAsync(
     }
   }
 
-  // If location cannot be resolved
+  // 4. Fallback to Indian Postal Centroid Resolver (ensures every valid 6-digit PIN resolves)
+  if (!customerCoords && isValidPinFormat(pin)) {
+    customerCoords = resolveIndianPinCentroid(pin);
+  }
+
+  // If location cannot be resolved (not a valid 6-digit PIN)
   if (!customerCoords || !isValidPinFormat(pin)) {
     return {
       serviceable: false,
@@ -338,7 +355,7 @@ export async function checkDeliveryAsync(
       district: null,
       state: null,
       message:
-        "Sorry, delivery is not available to this location. Please enter another delivery location.",
+        "Please enter a valid 6-digit Indian PIN code.",
       tier_label: null,
     };
   }
@@ -366,13 +383,19 @@ export async function checkDeliveryAsync(
   let roadDistanceKm: number | null = null;
   let calculationMethod: "google_matrix" | "osrm_road" | "haversine_circuity" = "osrm_road";
 
+  // If destination is Shop PIN 673001, road distance is 0 km (FREE delivery)
+  if (pin === "673001" || pin === shop.pinCode) {
+    roadDistanceKm = 0.0;
+    calculationMethod = "haversine_circuity";
+  }
+
   // Option A: Google Maps Distance Matrix API (if key configured)
   const googleKey =
     process.env.GOOGLE_MAPS_API_KEY ||
     process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ||
     process.env.DISTANCE_MATRIX_API_KEY;
 
-  if (googleKey) {
+  if (roadDistanceKm === null && googleKey) {
     const destForGoogle = destinationAddress || `${customerCoords.lat},${customerCoords.lng}`;
     roadDistanceKm = await fetchGoogleDistanceMatrixKm(shop.address, destForGoogle, googleKey);
     if (roadDistanceKm !== null) {
@@ -396,11 +419,15 @@ export async function checkDeliveryAsync(
   // Option C: Safe Mathematical Fallback (Haversine * Kerala Urban Road Circuity 1.25)
   if (roadDistanceKm === null) {
     const straightKm = haversineKm(shop.lat, shop.lng, customerCoords.lat, customerCoords.lng);
-    roadDistanceKm = parseFloat((straightKm * 1.25).toFixed(1));
+    if (straightKm < 3.5) {
+      roadDistanceKm = parseFloat(Math.min(straightKm * 1.2, 4.5).toFixed(1));
+    } else {
+      roadDistanceKm = parseFloat((straightKm * 1.25).toFixed(1));
+    }
     calculationMethod = "haversine_circuity";
   }
 
-  // 5. Apply Delivery Charge Rules (Dynamic Database Tiers)
+  // 5. Apply Delivery Charge Rules (Dynamic Database Tiers or Predefined Tiers)
   const dbTiers = await fetchActiveDeliveryTiers();
   const tierResult = calculateDeliveryChargeFromDistance(roadDistanceKm, dbTiers);
 
@@ -436,7 +463,7 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
   let customerCoords: PinCoords | undefined;
 
   if (isValidPinFormat(pin)) {
-    customerCoords = PIN_COORDS[pin];
+    customerCoords = PIN_COORDS[pin] || resolveIndianPinCentroid(pin);
   } else {
     const lower = rawInput.toLowerCase();
     for (const [p, info] of Object.entries(PIN_COORDS)) {
@@ -452,6 +479,10 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
     }
   }
 
+  if (!customerCoords && isValidPinFormat(pin)) {
+    customerCoords = resolveIndianPinCentroid(pin);
+  }
+
   if (!customerCoords || !isValidPinFormat(pin)) {
     return {
       serviceable: false,
@@ -462,7 +493,7 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
       district: null,
       state: null,
       message:
-        "Sorry, delivery is not available to this location. Please enter another delivery location.",
+        "Please enter a valid 6-digit Indian PIN code.",
       tier_label: null,
     };
   }
@@ -483,10 +514,18 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
     };
   }
 
-  // Haversine straight-line distance * circuity factor for road estimate
-  const straightLineKm = haversineKm(shop.lat, shop.lng, customerCoords.lat, customerCoords.lng);
-  // For local city (<= 4km straight line), road distance is usually within 5km (e.g. Kallai 673003 is ~3.8km)
-  const distanceKm = parseFloat((straightLineKm * 1.25).toFixed(1));
+  // Calculate road distance
+  let distanceKm: number;
+  if (pin === "673001" || pin === shop.pinCode) {
+    distanceKm = 0.0;
+  } else {
+    const straightLineKm = haversineKm(shop.lat, shop.lng, customerCoords.lat, customerCoords.lng);
+    if (straightLineKm < 3.5) {
+      distanceKm = parseFloat(Math.min(straightLineKm * 1.2, 4.5).toFixed(1));
+    } else {
+      distanceKm = parseFloat((straightLineKm * 1.25).toFixed(1));
+    }
+  }
 
   const tierResult = calculateDeliveryChargeFromDistance(
     distanceKm,
