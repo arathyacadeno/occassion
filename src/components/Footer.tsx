@@ -208,29 +208,7 @@ export default function Footer() {
                 {newsletterMsg.text}
               </p>
             )}
-
-            <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 6, lineHeight: 1.4 }}>
-              Subscribe for exclusive festive offers, special discounts &amp; blooms.
-            </p>
-
             {/* IFA Membership Badge - under the email box */}
-            {settings.show_ifa_membership !== "false" && (
-              <div className={styles.ifaBadgeWrapper}>
-                <a
-                  href="https://ifaflorist.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.ifaBadgeCard}
-                  title="Occasions is an Official Member of India Florist Association"
-                >
-                  <img
-                    src="/images/ifa-member-logo.png"
-                    alt="India Florist Association Member"
-                    className={styles.ifaLogoImg}
-                  />
-                </a>
-              </div>
-            )}
 
             <div className={styles.socialRow}>
               {/* Facebook */}

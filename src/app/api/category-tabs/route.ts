@@ -7,19 +7,36 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const category = searchParams.get("category");
+    const categoryId = searchParams.get("category_id");
 
-    if (!category) {
+    if (!category && !categoryId) {
       return NextResponse.json(
         { success: false, error: "Missing category parameter" },
         { status: 400 }
       );
     }
 
-    const cleanSlug = category.toLowerCase().replace(/^cat-/, "");
+    const cleanSlug = (category || "").toLowerCase().replace(/^cat-/, "").trim();
+    const singularSlug = cleanSlug.replace(/s$/, "");
+    const pluralSlug = cleanSlug.endsWith("s") ? cleanSlug : `${cleanSlug}s`;
+    const catId = categoryId || `cat-${cleanSlug}`;
+    const catIdSingular = `cat-${singularSlug}`;
+    const catIdPlural = `cat-${pluralSlug}`;
+
     const rows = await sql`
       SELECT id, tab_id, label, keywords, display_order, active 
       FROM category_filter_tabs 
-      WHERE (category_slug = ${cleanSlug} OR category_slug = ${category} OR category_id = ${category})
+      WHERE (
+        category_slug = ${cleanSlug} OR
+        category_slug = ${singularSlug} OR
+        category_slug = ${pluralSlug} OR
+        category_id = ${cleanSlug} OR
+        category_id = ${catId} OR
+        category_id = ${catIdSingular} OR
+        category_id = ${catIdPlural} OR
+        category_id = ${category || ""} OR
+        category_id = ${categoryId || ""}
+      )
         AND active = 1
       ORDER BY display_order ASC, created_at ASC
     `;

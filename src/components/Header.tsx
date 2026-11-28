@@ -430,8 +430,8 @@ export default function Header({
       return;
     }
     const validProviders = [
-      "gmail.com", "yahoo.com", "yahoo.in", "yahoo.co.in", 
-      "outlook.com", "hotmail.com", "live.com", "icloud.com", 
+      "gmail.com", "yahoo.com", "yahoo.in", "yahoo.co.in",
+      "outlook.com", "hotmail.com", "live.com", "icloud.com",
       "occasions.in"
     ];
     if (domain && !validProviders.includes(domain)) {
@@ -467,8 +467,8 @@ export default function Header({
     }
 
     const validProviders = [
-      "gmail.com", "yahoo.com", "yahoo.in", "yahoo.co.in", 
-      "outlook.com", "hotmail.com", "live.com", "icloud.com", 
+      "gmail.com", "yahoo.com", "yahoo.in", "yahoo.co.in",
+      "outlook.com", "hotmail.com", "live.com", "icloud.com",
       "occasions.in"
     ];
     if (!validProviders.includes(domain)) {
@@ -1461,7 +1461,19 @@ export default function Header({
                 </button>
               )}
             </form>
-
+            {/* IFA badge */}
+            <div className={styles.ifaBadge} aria-label="India Florist Association member">
+              <img
+                src="/images/ifa-logo.png"
+                alt="IFA"
+                className={styles.ifaLogo}
+              />
+              <span className={styles.ifaText}>
+                India Florist
+                <br />
+                Association
+              </span>
+            </div>
             <div className={styles.actionsGroup}>
 
 

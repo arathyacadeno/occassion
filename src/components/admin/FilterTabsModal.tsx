@@ -62,7 +62,13 @@ export default function FilterTabsModal({
     if (!category) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/category-tabs?category=${encodeURIComponent(category.slug)}`);
+      const res = await fetch(
+        `/api/admin/category-tabs?category=${encodeURIComponent(category.slug)}&category_id=${encodeURIComponent(category.id)}&_t=${Date.now()}`,
+        {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" },
+        }
+      );
       const data = await res.json();
       if (data.success) {
         setTabs(data.tabs || []);
@@ -217,6 +223,15 @@ export default function FilterTabsModal({
 
   if (!isOpen || !category) return null;
 
+  const storefrontSlug =
+    category.slug === "flower-bouquet"
+      ? "flower-bouquets"
+      : category.slug === "flower-basket"
+      ? "flower-baskets"
+      : category.slug === "wreath"
+      ? "wreaths"
+      : category.slug;
+
   return (
     <div
       style={{
@@ -287,7 +302,17 @@ export default function FilterTabsModal({
               </h3>
             </div>
             <p style={{ fontSize: 13, color: "#6B7280", margin: "4px 0 0" }}>
-              Add, edit, or reorder the pill buttons shown on the <strong>/{category.slug}</strong> page.
+              Add, edit, or reorder the pill buttons shown on the{" "}
+              <a
+                href={`/${storefrontSlug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#DB2777", fontWeight: 700, textDecoration: "none" }}
+                title="Open storefront page in new tab"
+              >
+                /{storefrontSlug} ↗
+              </a>{" "}
+              page.
             </p>
           </div>
 
@@ -332,23 +357,29 @@ export default function FilterTabsModal({
               alignItems: "center",
             }}
           >
-            {tabs.map((tab, idx) => (
-              <span
-                key={tab.id}
-                style={{
-                  display: "inline-block",
-                  padding: "6px 16px",
-                  borderRadius: 20,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  backgroundColor: idx === 0 ? "#DB2777" : "#FFFFFF",
-                  color: idx === 0 ? "#FFFFFF" : "#374151",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-                }}
-              >
-                {tab.label}
+            {tabs.length > 0 ? (
+              tabs.map((tab, idx) => (
+                <span
+                  key={tab.id}
+                  style={{
+                    display: "inline-block",
+                    padding: "6px 16px",
+                    borderRadius: 20,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    backgroundColor: idx === 0 ? "#DB2777" : "#FFFFFF",
+                    color: idx === 0 ? "#FFFFFF" : "#374151",
+                    boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                  }}
+                >
+                  {tab.label}
+                </span>
+              ))
+            ) : (
+              <span style={{ fontSize: 12, color: "#9CA3AF", fontStyle: "italic" }}>
+                No filter tabs to preview. Add tabs below to preview them live.
               </span>
-            ))}
+            )}
           </div>
         </div>
 

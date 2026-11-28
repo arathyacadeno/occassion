@@ -1629,3 +1629,43 @@
   font-size: 0.78rem;
   color: #94a3b8;
 }
+
+/* ==================== IFA badge (new) ==================== */
+.ifaBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  margin: 0 4px;
+  height: 40px;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.ifaLogo {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.ifaText {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+@media (max-width: 1360px) {
+  .ifaText {
+    display: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  .ifaBadge {
+    display: none;
+  }
+}
