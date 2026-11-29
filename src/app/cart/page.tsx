@@ -265,26 +265,39 @@ export default function CartPage() {
     }
   }, []);
 
-  // Initialize PIN from savedAddress if available, or localStorage
+  // Initialize PIN from items, savedAddress if available, or localStorage
   useEffect(() => {
-    if (savedAddress?.pinCode) {
+    let initialPin = "";
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("occassions_delivery_pincode");
+      if (stored && /^\d{6}$/.test(stored)) {
+        initialPin = stored;
+      }
+    }
+    if (!initialPin) {
+      const itemWithPin = items.find((i) => i.deliveryPin && /^\d{6}$/.test(i.deliveryPin));
+      if (itemWithPin?.deliveryPin) {
+        initialPin = itemWithPin.deliveryPin;
+      }
+    }
+    if (!initialPin && savedAddress?.pinCode) {
       const addrPin = String(savedAddress.pinCode).replace(/\D/g, "");
       if (addrPin.length === 6) {
-        setPinCode(addrPin);
-        setTempPin(addrPin);
-        checkDeliveryPin(addrPin);
+        initialPin = addrPin;
       }
-    } else if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("occassions_delivery_pincode");
-        if (stored && /^\d{6}$/.test(stored)) {
-          setPinCode(stored);
-          setTempPin(stored);
-          checkDeliveryPin(stored);
-        }
-      } catch {}
     }
-  }, [savedAddress, checkDeliveryPin]);
+
+    if (initialPin) {
+      setPinCode(initialPin);
+      setTempPin(initialPin);
+      checkDeliveryPin(initialPin);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("occassions_delivery_pincode", initialPin);
+        } catch {}
+      }
+    }
+  }, [savedAddress, items, checkDeliveryPin]);
 
   const handleApplyPin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -436,6 +449,20 @@ export default function CartPage() {
       } catch {}
     }
 
+    const effectiveDeliveryPin =
+      pinCode ||
+      displayItems.find((i) => i.deliveryPin)?.deliveryPin ||
+      (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_pincode") || "" : "");
+
+    if (effectiveDeliveryPin && typeof window !== "undefined") {
+      try {
+        localStorage.setItem("occassions_delivery_pincode", effectiveDeliveryPin);
+        if (deliveryStatus?.area) {
+          localStorage.setItem("occassions_delivery_area", deliveryStatus.area);
+        }
+      } catch {}
+    }
+
     const checkoutPayload = displayItems.map((item) => ({
       id: item.bouquet.id,
       slug: item.bouquet.id,
@@ -447,6 +474,8 @@ export default function CartPage() {
       image: item.bouquet.image,
       quantity: item.quantity,
       customization: item.customization,
+      deliveryPin: item.deliveryPin || effectiveDeliveryPin || undefined,
+      deliveryArea: item.deliveryArea || (deliveryStatus?.area ? deliveryStatus.area : undefined),
     }));
 
     startCartCheckout(checkoutPayload);

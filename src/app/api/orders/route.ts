@@ -152,13 +152,13 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!deliveryCheck.serviceable || deliveryCheck.delivery_charge === null) {
+    if (!deliveryCheck.serviceable || deliveryCheck.delivery_charge === null || deliveryCheck.distance_km === null) {
       return NextResponse.json(
         {
           success: false,
           error:
             deliveryCheck.message ||
-            "Sorry, delivery is not available to this location. Please enter another delivery location.",
+            "Sorry, delivery distance could not be verified for this PIN code. Please enter another delivery location.",
           deliveryCheck,
         },
         { status: 400 }

@@ -10,7 +10,9 @@ interface CartContextType {
     vaseOption?: boolean,
     customNote?: string,
     qty?: number,
-    customization?: ItemCustomization
+    customization?: ItemCustomization,
+    deliveryPin?: string,
+    deliveryArea?: string
   ) => void;
   updateQty: (index: number, newQty: number) => void;
   removeItem: (index: number) => void;
@@ -128,9 +130,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     vaseOption: boolean = false,
     customNote?: string,
     qty: number = 1,
-    customization?: ItemCustomization
+    customization?: ItemCustomization,
+    deliveryPin?: string,
+    deliveryArea?: string
   ) => {
     const addQuantity = Math.max(1, qty);
+    const resolvedPin = deliveryPin || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_pincode") || undefined : undefined);
+    const resolvedArea = deliveryArea || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_area") || undefined : undefined);
+
+    if (resolvedPin && typeof window !== "undefined") {
+      try {
+        localStorage.setItem("occassions_delivery_pincode", resolvedPin);
+        if (resolvedArea) {
+          localStorage.setItem("occassions_delivery_area", resolvedArea);
+        }
+      } catch {}
+    }
+
     setItems((prev) => {
       const existingIdx = prev.findIndex((i) => {
         if (customization || i.customization) {
@@ -149,6 +165,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (existingIdx > -1) {
         const next = [...prev];
         next[existingIdx].quantity += addQuantity;
+        if (resolvedPin) next[existingIdx].deliveryPin = resolvedPin;
+        if (resolvedArea) next[existingIdx].deliveryArea = resolvedArea;
         return next;
       }
       return [
@@ -160,6 +178,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           vaseOption,
           customNote: customNote || customization?.customNote,
           customization,
+          deliveryPin: resolvedPin,
+          deliveryArea: resolvedArea,
         },
       ];
     });

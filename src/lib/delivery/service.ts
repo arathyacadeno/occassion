@@ -175,7 +175,7 @@ export function normalisePin(pin: string): string {
 }
 
 export function isValidPinFormat(pin: string): boolean {
-  return /^\d{6}$/.test(normalisePin(pin));
+  return /^[1-9]\d{5}$/.test(normalisePin(pin));
 }
 
 export function formatFullAddress(
@@ -291,13 +291,15 @@ async function resolveCoordinatesExternal(
 
         // Fallback with verified centroid for this postal district
         const centroid = resolveIndianPinCentroid(query);
-        return {
-          lat: centroid?.lat || 11.2588,
-          lng: centroid?.lng || 75.7804,
-          area: po.Name,
-          district: po.District,
-          state: po.State,
-        };
+        if (centroid) {
+          return {
+            lat: centroid.lat,
+            lng: centroid.lng,
+            area: po.Name || centroid.area,
+            district: po.District || centroid.district,
+            state: po.State || centroid.state,
+          };
+        }
       }
     }
   } catch (err) {

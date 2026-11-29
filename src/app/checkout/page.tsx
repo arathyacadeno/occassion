@@ -39,21 +39,38 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     setMounted(true);
+    let activePin = "";
     try {
       const storedPin = localStorage.getItem("occassions_delivery_pincode");
       if (storedPin && /^\d{6}$/.test(storedPin)) {
-        setDeliveryPin(storedPin);
-        fetch(`/api/delivery/check?pinCode=${storedPin}`)
-          .then((res) => res.json())
-          .then((data) => {
-            if (data && data.serviceable) {
-              setDeliveryCharge(typeof data.delivery_charge === "number" ? data.delivery_charge : 0);
-            }
-          })
-          .catch(() => {});
+        activePin = storedPin;
       }
     } catch {}
-  }, []);
+
+    if (!activePin) {
+      const itemWithPin = displayItems.find((i: any) => i.deliveryPin && /^\d{6}$/.test(i.deliveryPin));
+      if (itemWithPin?.deliveryPin) {
+        activePin = itemWithPin.deliveryPin;
+      }
+    }
+
+    if (activePin) {
+      setDeliveryPin(activePin);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("occassions_delivery_pincode", activePin);
+        } catch {}
+      }
+      fetch(`/api/delivery/check?pinCode=${activePin}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data && data.serviceable) {
+            setDeliveryCharge(typeof data.delivery_charge === "number" ? data.delivery_charge : 0);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [displayItems]);
 
   const handleProceedToPayment = () => {
     if (displayItems.length === 0) return;

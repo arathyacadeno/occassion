@@ -295,6 +295,14 @@ export default function ProductInfo({
         const data = await res.json();
         if (data.pinCode) {
           setPinCode(data.pinCode);
+          if (data.serviceable && typeof window !== "undefined") {
+            try {
+              localStorage.setItem("occassions_delivery_pincode", data.pinCode);
+              if (data.area) {
+                localStorage.setItem("occassions_delivery_area", data.area);
+              }
+            } catch {}
+          }
         }
         setDeliveryStatus({
           loading: false,
@@ -433,13 +441,56 @@ export default function ProductInfo({
       district: item.district,
       state: item.state,
     }));
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("occassions_delivery_pincode", item.pinCode);
+        if (item.area) {
+          localStorage.setItem("occassions_delivery_area", item.area);
+        }
+        localStorage.setItem("occassions_delivery_location_text", formatted);
+        window.dispatchEvent(
+          new CustomEvent("occasions:delivery-pin-updated", {
+            detail: { pinCode: item.pinCode, area: item.area },
+          })
+        );
+      } catch {}
+    }
+
     checkDelivery(item.pinCode);
   };
 
-  // Automatically fetch location on mount if PIN is set
+  // Restore saved delivery PIN on mount and sync across navigations
   useEffect(() => {
-    if (pinCode) {
-      checkDelivery(pinCode);
+    if (typeof window !== "undefined") {
+      try {
+        const storedPin = localStorage.getItem("occassions_delivery_pincode");
+        if (storedPin && /^\d{6}$/.test(storedPin)) {
+          setPinCode(storedPin);
+          const storedText = localStorage.getItem("occassions_delivery_location_text");
+          if (storedText) {
+            setTypedInput(storedText);
+          }
+          checkDelivery(storedPin);
+        }
+      } catch {}
+
+      const handlePinUpdated = (e: any) => {
+        const newPin = e?.detail?.pinCode || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_pincode") : null);
+        if (newPin && /^\d{6}$/.test(newPin)) {
+          setPinCode(newPin);
+          const storedText = localStorage.getItem("occassions_delivery_location_text");
+          if (storedText) {
+            setTypedInput(storedText);
+          }
+          checkDelivery(newPin);
+        }
+      };
+
+      window.addEventListener("occasions:delivery-pin-updated", handlePinUpdated);
+      return () => {
+        window.removeEventListener("occasions:delivery-pin-updated", handlePinUpdated);
+      };
     }
   }, [checkDelivery]);
 
@@ -510,7 +561,10 @@ export default function ProductInfo({
         "Signature",
         false,
         cardMessage ? `Message on Card: ${cardMessage}` : undefined,
-        quantity
+        quantity,
+        undefined,
+        pinCode,
+        deliveryStatus.area || undefined
       );
     } else {
       addItem(
@@ -543,8 +597,20 @@ export default function ProductInfo({
         "Signature",
         false,
         isCake && cakeMessage ? `Message on Cake: ${cakeMessage}` : (isFlower && cardMessage ? `Message on Card: ${cardMessage}` : undefined),
-        quantity
+        quantity,
+        undefined,
+        pinCode,
+        deliveryStatus.area || undefined
       );
+    }
+
+    if (typeof window !== "undefined" && pinCode) {
+      try {
+        localStorage.setItem("occassions_delivery_pincode", pinCode);
+        if (deliveryStatus.area) {
+          localStorage.setItem("occassions_delivery_area", deliveryStatus.area);
+        }
+      } catch {}
     }
 
     // Add selected addons
@@ -615,7 +681,18 @@ export default function ProductInfo({
       image: selectedVariant ? selectedVariant.image : product.image,
       quantity: quantity,
       subtitle: isCake && cakeMessage ? `Message on Cake: ${cakeMessage}` : (isFlower && cardMessage ? `Message on Card: ${cardMessage}` : undefined),
+      deliveryPin: pinCode,
+      deliveryArea: deliveryStatus.area || undefined,
     };
+
+    if (typeof window !== "undefined" && pinCode) {
+      try {
+        localStorage.setItem("occassions_delivery_pincode", pinCode);
+        if (deliveryStatus.area) {
+          localStorage.setItem("occassions_delivery_area", deliveryStatus.area);
+        }
+      } catch {}
+    }
 
     const addonItems: CheckoutItem[] = [];
     Object.entries(activeAddonsMap).forEach(([addonId, qty]) => {
@@ -870,6 +947,13 @@ export default function ProductInfo({
                   setPinCode("");
                   setSuggestions([]);
                   setShowSuggestions(false);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.removeItem("occassions_delivery_pincode");
+                      localStorage.removeItem("occassions_delivery_area");
+                      localStorage.removeItem("occassions_delivery_location_text");
+                    } catch {}
+                  }
                   return;
                 }
 
@@ -877,6 +961,12 @@ export default function ProductInfo({
 
                 if (/^\d{6}$/.test(cleanDigits)) {
                   setPinCode(cleanDigits);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.setItem("occassions_delivery_pincode", cleanDigits);
+                      localStorage.setItem("occassions_delivery_location_text", val);
+                    } catch {}
+                  }
                   checkDelivery(cleanDigits);
                 } else if (pinCode) {
                   setPinCode("");
@@ -950,6 +1040,13 @@ export default function ProductInfo({
                   setActiveIndex(-1);
                   setValidationErrors((prev) => ({ ...prev, location: undefined }));
                   setDeliveryStatus(EMPTY_DELIVERY_STATUS);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.removeItem("occassions_delivery_pincode");
+                      localStorage.removeItem("occassions_delivery_area");
+                      localStorage.removeItem("occassions_delivery_location_text");
+                    } catch {}
+                  }
                 }}
                 className={styles.clearCircleBtn}
                 aria-label="Clear location"

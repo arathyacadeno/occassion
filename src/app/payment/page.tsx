@@ -121,6 +121,11 @@ export default function SinglePageCheckoutPayment() {
     const addrPin = addr.pinCode || "";
     setPinCode(addrPin);
     if (addrPin && addrPin.length === 6) {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("occassions_delivery_pincode", addrPin);
+        } catch {}
+      }
       checkDeliveryPin(addrPin, {
         houseBuilding: addr.house,
         street: addr.street,
@@ -153,6 +158,12 @@ export default function SinglePageCheckoutPayment() {
       tier_label: null,
       message: null,
     });
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("occassions_delivery_pincode");
+        localStorage.removeItem("occassions_delivery_area");
+      } catch {}
+    }
   };
 
   const [deliveryDate, setDeliveryDate] = useState("");
@@ -350,18 +361,33 @@ export default function SinglePageCheckoutPayment() {
         }
       }
     } catch {}
+    let activePin = "";
     try {
       const storedPin = localStorage.getItem("occassions_delivery_pincode");
-      if (storedPin && storedPin.length === 6) {
-        setPinCode(storedPin);
-        checkDeliveryPin(storedPin);
-        return;
+      if (storedPin && /^\d{6}$/.test(storedPin)) {
+        activePin = storedPin;
       }
     } catch {}
+    if (!activePin) {
+      const itemWithPin = checkoutItems.find((i) => i.deliveryPin && /^\d{6}$/.test(i.deliveryPin)) || (checkoutItem?.deliveryPin && /^\d{6}$/.test(checkoutItem.deliveryPin) ? checkoutItem : null);
+      if (itemWithPin?.deliveryPin) {
+        activePin = itemWithPin.deliveryPin;
+      }
+    }
+    if (activePin) {
+      setPinCode(activePin);
+      checkDeliveryPin(activePin);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("occassions_delivery_pincode", activePin);
+        } catch {}
+      }
+      return;
+    }
     if (pinCode && pinCode.length === 6) {
       checkDeliveryPin(pinCode);
     }
-  }, [checkDeliveryPin]);
+  }, [checkDeliveryPin, checkoutItems, checkoutItem]);
 
   // Auto-populate sender details from authenticated user profile
   useEffect(() => {
@@ -389,26 +415,79 @@ export default function SinglePageCheckoutPayment() {
         .then((data) => {
           if (data && data.success && Array.isArray(data.addresses) && data.addresses.length > 0) {
             setSavedAddresses(data.addresses);
-            const defaultAddr = data.addresses.find((a: any) => a.isDefault) || data.addresses[0];
-            if (defaultAddr) {
-              setSelectedAddressId(defaultAddr.id);
-              setReceiverName(defaultAddr.fullName || "");
-              setReceiverMobile((defaultAddr.phone || "").replace(/^\+91\s*/, ""));
-              setHouseBuilding(defaultAddr.house || "");
-              setStreet(defaultAddr.street || "");
-              setLandmark(defaultAddr.area || "");
-              setCity(defaultAddr.city || "Kozhikode (Calicut)");
-              setState(defaultAddr.state || "Kerala");
-              setPinCode(defaultAddr.pinCode || "");
-              if (defaultAddr.pinCode) {
-                checkDeliveryPin(defaultAddr.pinCode, {
-                  houseBuilding: defaultAddr.house,
-                  street: defaultAddr.street,
-                  landmark: defaultAddr.area,
-                  city: defaultAddr.city,
-                  state: defaultAddr.state,
-                  pinCode: defaultAddr.pinCode,
+
+            // Check if there is already a customer-selected delivery PIN (from product page, cart, or localStorage)
+            let existingDeliveryPin = "";
+            try {
+              const stored = localStorage.getItem("occassions_delivery_pincode");
+              if (stored && /^\d{6}$/.test(stored)) {
+                existingDeliveryPin = stored;
+              }
+            } catch {}
+            if (!existingDeliveryPin) {
+              const itemPin = checkoutItems.find((i) => i.deliveryPin)?.deliveryPin || checkoutItem?.deliveryPin;
+              if (itemPin && /^\d{6}$/.test(itemPin)) {
+                existingDeliveryPin = itemPin;
+              }
+            }
+
+            // If customer has a chosen PIN:
+            if (existingDeliveryPin) {
+              // 1. Check if one of their saved addresses matches this PIN
+              const matchingAddr = data.addresses.find((a: any) => String(a.pinCode).replace(/\D/g, "") === existingDeliveryPin);
+              if (matchingAddr) {
+                setSelectedAddressId(matchingAddr.id);
+                setReceiverName(matchingAddr.fullName || "");
+                setReceiverMobile((matchingAddr.phone || "").replace(/^\+91\s*/, ""));
+                setHouseBuilding(matchingAddr.house || "");
+                setStreet(matchingAddr.street || "");
+                setLandmark(matchingAddr.area || "");
+                setCity(matchingAddr.city || "Kozhikode (Calicut)");
+                setState(matchingAddr.state || "Kerala");
+                setPinCode(existingDeliveryPin);
+                checkDeliveryPin(existingDeliveryPin, {
+                  houseBuilding: matchingAddr.house,
+                  street: matchingAddr.street,
+                  landmark: matchingAddr.area,
+                  city: matchingAddr.city,
+                  state: matchingAddr.state,
+                  pinCode: existingDeliveryPin,
                 });
+              } else {
+                // 2. PIN was chosen for a different location/recipient: Keep the chosen PIN and delivery calculation!
+                setSelectedAddressId(null);
+                setPinCode(existingDeliveryPin);
+                const defaultAddr = data.addresses.find((a: any) => a.isDefault) || data.addresses[0];
+                if (defaultAddr) {
+                  // Pre-fill receiver name and phone if empty for convenience, but NOT address/pin
+                  setReceiverName((prev) => prev || defaultAddr.fullName || "");
+                  setReceiverMobile((prev) => prev || (defaultAddr.phone || "").replace(/^\+91\s*/, ""));
+                }
+                checkDeliveryPin(existingDeliveryPin);
+              }
+            } else {
+              // No pre-selected PIN: use default address
+              const defaultAddr = data.addresses.find((a: any) => a.isDefault) || data.addresses[0];
+              if (defaultAddr) {
+                setSelectedAddressId(defaultAddr.id);
+                setReceiverName(defaultAddr.fullName || "");
+                setReceiverMobile((defaultAddr.phone || "").replace(/^\+91\s*/, ""));
+                setHouseBuilding(defaultAddr.house || "");
+                setStreet(defaultAddr.street || "");
+                setLandmark(defaultAddr.area || "");
+                setCity(defaultAddr.city || "Kozhikode (Calicut)");
+                setState(defaultAddr.state || "Kerala");
+                setPinCode(defaultAddr.pinCode || "");
+                if (defaultAddr.pinCode) {
+                  checkDeliveryPin(defaultAddr.pinCode, {
+                    houseBuilding: defaultAddr.house,
+                    street: defaultAddr.street,
+                    landmark: defaultAddr.area,
+                    city: defaultAddr.city,
+                    state: defaultAddr.state,
+                    pinCode: defaultAddr.pinCode,
+                  });
+                }
               }
             }
           }
@@ -416,7 +495,7 @@ export default function SinglePageCheckoutPayment() {
         .catch((err) => console.warn("Failed to load saved addresses in payment:", err))
         .finally(() => setLoadingAddresses(false));
     }
-  }, [isAuthenticated, checkDeliveryPin]);
+  }, [isAuthenticated, checkDeliveryPin, checkoutItems, checkoutItem]);
 
   // Handle "Same as Sender" toggle
   const handleToggleSameAsSender = (checked: boolean) => {
@@ -449,17 +528,26 @@ export default function SinglePageCheckoutPayment() {
       setLandmark("");
       setCity("Kozhikode (Calicut)");
       setState("Kerala");
-      setPinCode("");
-      setDeliveryStatus({
-        loading: false,
-        serviceable: null,
-        distance_km: null,
-        delivery_charge: null,
-        area: null,
-        district: null,
-        tier_label: null,
-        message: null,
-      });
+      let restoredPin = "";
+      try {
+        const stored = localStorage.getItem("occassions_delivery_pincode");
+        if (stored && /^\d{6}$/.test(stored)) restoredPin = stored;
+      } catch {}
+      setPinCode(restoredPin);
+      if (restoredPin) {
+        checkDeliveryPin(restoredPin);
+      } else {
+        setDeliveryStatus({
+          loading: false,
+          serviceable: null,
+          distance_km: null,
+          delivery_charge: null,
+          area: null,
+          district: null,
+          tier_label: null,
+          message: null,
+        });
+      }
     }
   };
 
@@ -619,10 +707,10 @@ export default function SinglePageCheckoutPayment() {
       return;
     }
 
-    if (deliveryStatus.serviceable === false) {
+    if (deliveryStatus.serviceable !== true || deliveryStatus.delivery_charge === null || deliveryStatus.distance_km === null) {
       alert(
         deliveryStatus.message ||
-        "Sorry, delivery is not available to this location. Please enter another delivery location."
+        "Sorry, delivery distance could not be verified for this PIN code. Please enter a valid delivery PIN code."
       );
       return;
     }
@@ -1329,6 +1417,16 @@ export default function SinglePageCheckoutPayment() {
                     onChange={(e) => {
                       const val = e.target.value.replace(/\D/g, "").slice(0, 6);
                       setPinCode(val);
+                      if (typeof window !== "undefined") {
+                        try {
+                          if (val.length === 6) {
+                            localStorage.setItem("occassions_delivery_pincode", val);
+                          } else if (!val) {
+                            localStorage.removeItem("occassions_delivery_pincode");
+                            localStorage.removeItem("occassions_delivery_area");
+                          }
+                        } catch {}
+                      }
                       checkDeliveryPin(val);
                     }}
                     className={`${styles.inputField} ${deliveryStatus.serviceable === true
@@ -1365,7 +1463,7 @@ export default function SinglePageCheckoutPayment() {
                     <AlertCircle size={14} className={styles.feedbackIcon} />
                     <span>
                       {deliveryStatus.message ||
-                        "Sorry, delivery is not available beyond 50 km. Please enter another delivery location."}
+                        "Sorry, delivery is not available to this location. Please enter another delivery location."}
                     </span>
                   </div>
                 )}
@@ -1851,7 +1949,8 @@ export default function SinglePageCheckoutPayment() {
               type="submit"
               disabled={
                 isSubmitting ||
-                deliveryStatus.serviceable === false ||
+                deliveryStatus.serviceable !== true ||
+                deliveryStatus.delivery_charge === null ||
                 deliveryStatus.loading ||
                 !pinCode ||
                 pinCode.length !== 6
@@ -1860,8 +1959,8 @@ export default function SinglePageCheckoutPayment() {
               title={
                 !pinCode || pinCode.length !== 6
                   ? "Please enter a valid 6-digit delivery PIN code."
-                  : deliveryStatus.serviceable === false
-                  ? "Sorry, delivery is not available to this location. Please enter another delivery location."
+                  : deliveryStatus.serviceable !== true
+                  ? "Please enter a valid delivery PIN code with verified serviceability."
                   : undefined
               }
             >

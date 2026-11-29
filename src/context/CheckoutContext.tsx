@@ -14,6 +14,8 @@ export interface CheckoutItem {
   quantity: number;
   subtitle?: string;
   customization?: any;
+  deliveryPin?: string;
+  deliveryArea?: string;
 }
 
 export interface CompletedOrder {
@@ -175,6 +177,12 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("occassions_checkout_items", JSON.stringify(allItems));
       localStorage.setItem("occassions_checkout_item", JSON.stringify(item));
+      if (item.deliveryPin) {
+        localStorage.setItem("occassions_delivery_pincode", item.deliveryPin);
+        if (item.deliveryArea) {
+          localStorage.setItem("occassions_delivery_area", item.deliveryArea);
+        }
+      }
     } catch (e) {
       console.error(e);
     }
@@ -187,6 +195,10 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("occassions_checkout_items", JSON.stringify(items));
       localStorage.setItem("occassions_checkout_item", JSON.stringify(items[0]));
+      const activePin = items.find((i) => i.deliveryPin)?.deliveryPin;
+      if (activePin) {
+        localStorage.setItem("occassions_delivery_pincode", activePin);
+      }
     } catch (e) {
       console.error(e);
     }

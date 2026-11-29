@@ -202,20 +202,20 @@ export const PIN_COORDS: Record<string, PinCoords> = {
  */
 export function resolveIndianPinCentroid(pin: string): PinCoords | undefined {
   const clean = pin.trim().replace(/\D/g, "");
-  if (clean.length !== 6) return undefined;
+  if (clean.length !== 6 || !/^[1-9]\d{5}$/.test(clean)) return undefined;
 
   // 1. Check exact 6-digit dictionary
   if (PIN_COORDS[clean]) {
     return PIN_COORDS[clean];
   }
 
-  // 2. Resolve by 3-digit sorting district prefix
+  // 2. Resolve by postal prefix hierarchy
   const p3 = clean.substring(0, 3);
   const p2 = clean.substring(0, 2);
+  const p1 = clean.substring(0, 1);
 
-  // Kozhikode District prefixes
+  // ── Kerala & Lakshadweep (67xxxx - 69xxxx) ─────────────────────────
   if (p3 === "673") {
-    const sub = parseInt(clean.substring(3, 6), 10);
     // Vadakara sub-division (6731xx)
     if (clean.startsWith("6731")) {
       return { lat: 11.6050, lng: 75.5920, area: "Vadakara Sub-division", district: "Kozhikode", state: "Kerala" };
@@ -232,91 +232,157 @@ export function resolveIndianPinCentroid(pin: string): PinCoords | undefined {
     if (clean.startsWith("6736")) {
       return { lat: 11.1850, lng: 75.8370, area: "Feroke / Ramanattukara Sub-division", district: "Kozhikode", state: "Kerala" };
     }
-    // Default Kozhikode
-    return { lat: 11.2588, lng: 75.7804, area: "Kozhikode District", district: "Kozhikode", state: "Kerala" };
+    // Calicut City (6730xx)
+    if (clean.startsWith("6730")) {
+      return { lat: 11.2700, lng: 75.7900, area: "Kozhikode City Region", district: "Kozhikode", state: "Kerala" };
+    }
+    return { lat: 11.3000, lng: 75.8200, area: "Kozhikode District", district: "Kozhikode", state: "Kerala" };
   }
 
-  // Kannur
+  // Kannur (670xxx)
   if (p3 === "670") {
     return { lat: 11.8745, lng: 75.3704, area: "Kannur District", district: "Kannur", state: "Kerala" };
   }
-  // Kasaragod
+  // Kasaragod (671xxx)
   if (p3 === "671") {
     return { lat: 12.5000, lng: 74.9900, area: "Kasaragod District", district: "Kasaragod", state: "Kerala" };
   }
-  // Wayanad
+  // Wayanad (67312x, 67359x, 67064x)
   if (clean.startsWith("67312") || clean.startsWith("67359") || clean.startsWith("67064")) {
     return { lat: 11.6080, lng: 76.0830, area: "Wayanad District", district: "Wayanad", state: "Kerala" };
   }
-  // Malappuram
+  // Malappuram (676xxx, 679xxx)
   if (p3 === "676" || p3 === "679") {
     return { lat: 11.0730, lng: 76.0740, area: "Malappuram District", district: "Malappuram", state: "Kerala" };
   }
-  // Palakkad
+  // Palakkad (678xxx)
   if (p3 === "678") {
     return { lat: 10.7867, lng: 76.6548, area: "Palakkad District", district: "Palakkad", state: "Kerala" };
   }
-  // Thrissur
+  // Thrissur (680xxx)
   if (p3 === "680") {
     return { lat: 10.5276, lng: 76.2144, area: "Thrissur District", district: "Thrissur", state: "Kerala" };
   }
-  // Ernakulam / Kochi
+  // Ernakulam / Kochi (682xxx, 683xxx)
   if (p3 === "682" || p3 === "683") {
     return { lat: 9.9816, lng: 76.2999, area: "Ernakulam District", district: "Ernakulam", state: "Kerala" };
   }
-  // Idukki
+  // Idukki (685xxx)
   if (p3 === "685") {
     return { lat: 9.9850, lng: 76.7150, area: "Idukki District", district: "Idukki", state: "Kerala" };
   }
-  // Kottayam
+  // Kottayam (686xxx)
   if (p3 === "686") {
     return { lat: 9.5916, lng: 76.5222, area: "Kottayam District", district: "Kottayam", state: "Kerala" };
   }
-  // Alappuzha
+  // Alappuzha (688xxx)
   if (p3 === "688") {
     return { lat: 9.4981, lng: 76.3388, area: "Alappuzha District", district: "Alappuzha", state: "Kerala" };
   }
-  // Pathanamthitta
+  // Pathanamthitta (689xxx)
   if (p3 === "689") {
     return { lat: 9.2648, lng: 76.7870, area: "Pathanamthitta District", district: "Pathanamthitta", state: "Kerala" };
   }
-  // Kollam
+  // Kollam (690xxx, 691xxx)
   if (p3 === "690" || p3 === "691") {
     return { lat: 8.8932, lng: 76.6141, area: "Kollam District", district: "Kollam", state: "Kerala" };
   }
-  // Thiruvananthapuram
+  // Thiruvananthapuram (695xxx)
   if (p3 === "695") {
     return { lat: 8.5241, lng: 76.9366, area: "Thiruvananthapuram District", district: "Thiruvananthapuram", state: "Kerala" };
   }
 
-  // Other Southern States (Tamil Nadu, Karnataka, AP, Telangana)
+  // ── Tamil Nadu & Puducherry (60xxxx - 64xxxx) ──────────────────────
   if (clean.startsWith("641")) {
     return { lat: 11.0168, lng: 76.9558, area: "Coimbatore Region", district: "Coimbatore", state: "Tamil Nadu" };
   }
-  if (p2 === "60" || p2 === "61" || p2 === "62" || p2 === "63" || p2 === "64") {
+  if (["60", "61", "62", "63", "64"].includes(p2)) {
     return { lat: 11.1271, lng: 78.6569, area: "Tamil Nadu Region", district: "Tamil Nadu", state: "Tamil Nadu" };
   }
-  if (p2 === "56" || p2 === "57" || p2 === "58" || p2 === "59") {
+
+  // ── Karnataka (56xxxx - 59xxxx) ────────────────────────────────────
+  if (["56", "57", "58", "59"].includes(p2)) {
     return { lat: 12.9716, lng: 77.5946, area: "Karnataka Region", district: "Karnataka", state: "Karnataka" };
   }
-  if (p2 === "50" || p2 === "51" || p2 === "52" || p2 === "53") {
-    return { lat: 16.5062, lng: 80.6480, area: "Andhra / Telangana", district: "Andhra Pradesh", state: "Andhra Pradesh" };
+
+  // ── Andhra Pradesh & Telangana (50xxxx - 53xxxx) ───────────────────
+  if (["50", "51", "52", "53"].includes(p2)) {
+    return { lat: 17.3850, lng: 78.4867, area: "Andhra / Telangana Region", district: "Telangana / AP", state: "Andhra Pradesh" };
   }
-  if (p2 === "40" || p2 === "41" || p2 === "42" || p2 === "43" || p2 === "44") {
+
+  // ── Maharashtra & Goa (40xxxx - 44xxxx) ───────────────────────────
+  if (clean.startsWith("403")) {
+    return { lat: 15.2993, lng: 74.1240, area: "Goa Region", district: "Goa", state: "Goa" };
+  }
+  if (["40", "41", "42", "43", "44"].includes(p2)) {
     return { lat: 19.0760, lng: 72.8777, area: "Maharashtra Region", district: "Maharashtra", state: "Maharashtra" };
   }
+
+  // ── Madhya Pradesh & Chhattisgarh (45xxxx - 49xxxx) ───────────────
+  if (["45", "46", "47", "48"].includes(p2)) {
+    return { lat: 23.2599, lng: 77.4126, area: "Madhya Pradesh Region", district: "Madhya Pradesh", state: "Madhya Pradesh" };
+  }
+  if (p2 === "49") {
+    return { lat: 21.2514, lng: 81.6296, area: "Chhattisgarh Region", district: "Chhattisgarh", state: "Chhattisgarh" };
+  }
+
+  // ── Rajasthan & Gujarat (30xxxx - 39xxxx) ──────────────────────────
+  if (["30", "31", "32", "33", "34"].includes(p2)) {
+    return { lat: 26.9124, lng: 75.7873, area: "Rajasthan Region", district: "Rajasthan", state: "Rajasthan" };
+  }
+  if (["36", "37", "38", "39"].includes(p2)) {
+    return { lat: 23.0225, lng: 72.5714, area: "Gujarat Region", district: "Gujarat", state: "Gujarat" };
+  }
+
+  // ── Uttar Pradesh & Uttarakhand (20xxxx - 28xxxx) ──────────────────
+  if (clean.startsWith("248") || clean.startsWith("249") || clean.startsWith("263")) {
+    return { lat: 30.3165, lng: 78.0322, area: "Uttarakhand Region", district: "Uttarakhand", state: "Uttarakhand" };
+  }
+  if (p1 === "2") {
+    return { lat: 26.8467, lng: 80.9462, area: "Uttar Pradesh Region", district: "Uttar Pradesh", state: "Uttar Pradesh" };
+  }
+
+  // ── Delhi, Haryana, Punjab, HP, J&K (11xxxx - 19xxxx) ──────────────
   if (p2 === "11") {
     return { lat: 28.6139, lng: 77.2090, area: "Delhi NCR Region", district: "New Delhi", state: "Delhi" };
   }
+  if (p2 === "12" || p2 === "13") {
+    return { lat: 29.0588, lng: 76.0856, area: "Haryana Region", district: "Haryana", state: "Haryana" };
+  }
+  if (["14", "15", "16"].includes(p2)) {
+    return { lat: 31.1471, lng: 75.3412, area: "Punjab / Chandigarh Region", district: "Punjab", state: "Punjab" };
+  }
+  if (p2 === "17") {
+    return { lat: 31.1048, lng: 77.1734, area: "Himachal Pradesh Region", district: "Himachal Pradesh", state: "Himachal Pradesh" };
+  }
+  if (p2 === "18" || p2 === "19") {
+    return { lat: 34.0837, lng: 74.7973, area: "Jammu & Kashmir Region", district: "J&K", state: "Jammu and Kashmir" };
+  }
 
-  // General India fallback centroid
-  return {
-    lat: 11.2588,
-    lng: 75.7804,
-    area: `PIN ${clean}`,
-    district: "India Postal",
-    state: "India",
-  };
+  // ── Eastern Zone: West Bengal, Odisha, North East (70xxxx - 79xxxx) ──
+  if (clean.startsWith("744")) {
+    return { lat: 11.6234, lng: 92.7265, area: "Andaman & Nicobar Islands", district: "Andaman", state: "Andaman and Nicobar" };
+  }
+  if (["70", "71", "72", "73", "74"].includes(p2)) {
+    return { lat: 22.5726, lng: 88.3639, area: "West Bengal Region", district: "West Bengal", state: "West Bengal" };
+  }
+  if (["75", "76", "77"].includes(p2)) {
+    return { lat: 20.2961, lng: 85.8245, area: "Odisha Region", district: "Odisha", state: "Odisha" };
+  }
+  if (p2 === "78") {
+    return { lat: 26.1445, lng: 91.7362, area: "Assam Region", district: "Assam", state: "Assam" };
+  }
+  if (p2 === "79") {
+    return { lat: 25.5788, lng: 91.8933, area: "North East Region", district: "North East", state: "North East" };
+  }
+
+  // ── Eastern Zone 2: Bihar & Jharkhand (80xxxx - 85xxxx) ───────────
+  if (p1 === "8") {
+    return { lat: 25.5941, lng: 85.1376, area: "Bihar / Jharkhand Region", district: "Bihar / Jharkhand", state: "Bihar" };
+  }
+
+  // If PIN does not belong to any valid Indian postal zone (1-8):
+  return undefined;
 }
 
 /** Look up coordinates for a PIN (resolves known PINs and Indian postal centroids). */

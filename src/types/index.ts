@@ -60,4 +60,6 @@ export interface CartItem {
   vaseOption: boolean;
   deliveryDate?: string;
   customization?: ItemCustomization;
+  deliveryPin?: string;
+  deliveryArea?: string;
 }
