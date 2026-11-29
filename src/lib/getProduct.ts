@@ -46,6 +46,12 @@ export function mapDbToProduct(dbProduct: any): Product {
   else if (catSlug.includes("wreath")) category = "wreaths";
   else if (catSlug.includes("special") || catSlug.includes("occ")) category = "special-occasions";
 
+  let basketType: Product["basketType"] = undefined;
+  const nameAndDesc = `${dbProduct.name || ""} ${dbProduct.description || ""}`.toLowerCase();
+  if (nameAndDesc.includes("cane") || nameAndDesc.includes("wicker")) basketType = "cane";
+  else if (nameAndDesc.includes("bamboo")) basketType = "bamboo";
+  else if (nameAndDesc.includes("container") || nameAndDesc.includes("conatiner")) basketType = "container";
+
   // When a product has 5 images (1 main display + 4 side angle views):
   // images[0] is the primary storefront card image.
   // images.slice(1) are the 4 side-angle views for the product gallery.
@@ -71,6 +77,7 @@ export function mapDbToProduct(dbProduct: any): Product {
     badge: dbProduct.badge || undefined,
     shortDescription: dbProduct.short_description || undefined,
     display_order: dbProduct.display_order != null ? Number(dbProduct.display_order) : undefined,
+    basketType: dbProduct.basket_type || basketType,
   };
 }
 
@@ -166,6 +173,7 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
       updatedBaseProducts.push({
         ...bp,
         ...mapped,
+        basketType: mapped.basketType || bp.basketType,
         category: bp.category,
       });
     } else {

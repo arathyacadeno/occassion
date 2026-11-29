@@ -226,6 +226,12 @@ export default function CategoryPage({
 
         // 1. Dynamic Match Keywords: products matching any tab keyword display automatically
         if (kwList.length > 0) {
+          // If the product has an explicit basketType, respect basket categorization
+          if (p.basketType) {
+            if ((f.includes("cane") || kwList.includes("cane")) && p.basketType !== "cane") return false;
+            if ((f.includes("bamboo") || kwList.includes("bamboo")) && p.basketType !== "bamboo") return false;
+            if ((f.includes("container") || kwList.includes("container")) && p.basketType !== "container") return false;
+          }
           const matchesKeyword = kwList.some((kw) => text.includes(kw));
           if (matchesKeyword) return true;
         }

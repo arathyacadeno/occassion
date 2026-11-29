@@ -381,7 +381,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 16,
-    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic bamboo basket.",
+    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic cane basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
