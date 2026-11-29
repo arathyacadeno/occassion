@@ -8,6 +8,7 @@ import {
   MapPin,
   X,
   Check,
+  CheckCircle2,
   Minus,
   Plus,
   AlertTriangle,
@@ -285,8 +286,10 @@ export default function ProductInfo({
 
     debounceRef.current = setTimeout(async () => {
       try {
-        const isSixDigits = /^\d{6}$/.test(q);
-        const bodyPayload = isSixDigits ? { pinCode: q } : { query: q };
+        const pinMatch = q.match(/\b([1-9]\d{5})\b/);
+        const cleanDigits = q.replace(/\D/g, "");
+        const extractedPin = pinMatch ? pinMatch[1] : (/^[1-9]\d{5}$/.test(cleanDigits) ? cleanDigits : null);
+        const bodyPayload = extractedPin ? { pinCode: extractedPin, query: q } : { query: q };
         const res = await fetch("/api/delivery/check", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -303,6 +306,9 @@ export default function ProductInfo({
               }
             } catch {}
           }
+        }
+        if (data.serviceable) {
+          setValidationErrors((prev) => ({ ...prev, location: undefined }));
         }
         setDeliveryStatus({
           loading: false,
@@ -527,7 +533,12 @@ export default function ProductInfo({
       errors.location = "Please enter a valid Delivery Location pincode before proceeding.";
       isValid = false;
     } else if (deliveryStatus.serviceable === false) {
-      errors.location = "Sorry, we cannot deliver to this location.";
+      errors.location = deliveryStatus.message || "Sorry, we cannot deliver to this location.";
+      isValid = false;
+    }
+
+    if (product.stock !== undefined && product.stock <= 0) {
+      errors.location = "Sorry, this item is currently out of stock.";
       isValid = false;
     }
 
@@ -959,15 +970,23 @@ export default function ProductInfo({
 
                 searchLocationQuery(val);
 
-                if (/^\d{6}$/.test(cleanDigits)) {
-                  setPinCode(cleanDigits);
+                const pinMatch = val.match(/\b([1-9]\d{5})\b/);
+                const detectedPin = pinMatch ? pinMatch[1] : (/^[1-9]\d{5}$/.test(cleanDigits) ? cleanDigits : null);
+
+                if (detectedPin) {
+                  setPinCode(detectedPin);
                   if (typeof window !== "undefined") {
                     try {
-                      localStorage.setItem("occassions_delivery_pincode", cleanDigits);
+                      localStorage.setItem("occassions_delivery_pincode", detectedPin);
                       localStorage.setItem("occassions_delivery_location_text", val);
+                      window.dispatchEvent(
+                        new CustomEvent("occasions:delivery-pin-updated", {
+                          detail: { pinCode: detectedPin },
+                        })
+                      );
                     } catch {}
                   }
-                  checkDelivery(cleanDigits);
+                  checkDelivery(detectedPin);
                 } else if (pinCode) {
                   setPinCode("");
                 }
@@ -1103,8 +1122,28 @@ export default function ProductInfo({
           </div>
         )}
 
-        {/* Warning text when location is unavailable */}
-        {!deliveryStatus.loading && deliveryStatus.serviceable === false && (
+        {/* Display Verified Delivery Charge and Distance */}
+        {!deliveryStatus.loading && deliveryStatus.serviceable === true && typeof deliveryStatus.delivery_charge === "number" && (
+          <div className={styles.deliverySuccessCallout}>
+            <CheckCircle2 size={13} strokeWidth={2.5} color="#15803d" />
+            <span>
+              {deliveryStatus.delivery_charge === 0
+                ? `Free Delivery (${deliveryStatus.distance_km} km from shop)`
+                : `₹${deliveryStatus.delivery_charge} Delivery charge (${deliveryStatus.distance_km} km from shop)`}
+            </span>
+          </div>
+        )}
+
+        {/* Display Serviceability Error only if unserviceable and not already shown above */}
+        {!deliveryStatus.loading && deliveryStatus.serviceable === false && !validationErrors.location && (
+          <div className={styles.validationError}>
+            <AlertTriangle size={13} strokeWidth={2.5} color="#d9381e" />
+            <span>{deliveryStatus.message || "Sorry, we cannot deliver to this location."}</span>
+          </div>
+        )}
+
+        {/* Genuine Product Stock Availability Warning (Only if item is genuinely out of stock) */}
+        {product.stock !== undefined && product.stock <= 0 && (
           <div
             className={styles.unavailableWarning}
             onClick={() => {
@@ -1122,8 +1161,7 @@ export default function ProductInfo({
               color="#ffffff"
             />
             <span>
-              This item isn&apos;t available at this location. Tap below to explore
-              available gifts.
+              This item is currently out of stock. Tap below to explore available gifts.
             </span>
           </div>
         )}

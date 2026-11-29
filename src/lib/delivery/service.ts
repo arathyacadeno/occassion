@@ -20,8 +20,13 @@ import {
   type ShopConfig,
   type DeliveryTierEval,
 } from "./config";
+
+export {
+  calculateDeliveryChargeFromDistance,
+  calculateDeliveryChargeFromDistance as calculateDeliveryCharge,
+};
 import { PIN_COORDS, resolveIndianPinCentroid, getPinCoords, type PinCoords } from "./pins";
-import { sql } from "@/lib/db/neon";
+import { sql } from "../db/neon";
 
 let inMemoryTiersCache: DeliveryTierEval[] = [];
 
@@ -170,11 +175,31 @@ export function computeRoadDistanceEstimate(
 // PIN & Address validation helpers
 // ---------------------------------------------------------------------------
 
+export function extractPinCode(input?: string | null): string | null {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  // 1. Direct 6-digit PIN (starts with 1-9)
+  if (/^[1-9]\d{5}$/.test(trimmed)) return trimmed;
+  // 2. 6-digit PIN with word boundary inside string (e.g. "670672, Aniyaram, Kannur, India" or "Kozhikode 673001")
+  const match = trimmed.match(/\b([1-9]\d{5})\b/);
+  if (match) return match[1];
+  // 3. Spaced digits e.g. "670 672"
+  const spaced = trimmed.match(/\b([1-9]\d{2})\s+(\d{3})\b/);
+  if (spaced) return `${spaced[1]}${spaced[2]}`;
+  // 4. Any clean digits only
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  if (/^[1-9]\d{5}$/.test(digitsOnly)) return digitsOnly;
+  return null;
+}
+
 export function normalisePin(pin: string): string {
+  const extracted = extractPinCode(pin);
+  if (extracted) return extracted;
   return pin.replace(/\s+/g, "").trim();
 }
 
 export function isValidPinFormat(pin: string): boolean {
+  if (extractPinCode(pin)) return true;
   return /^[1-9]\d{5}$/.test(normalisePin(pin));
 }
 
@@ -257,50 +282,87 @@ async function resolveCoordinatesExternal(
   query: string
 ): Promise<{ lat: number; lng: number; area?: string; district?: string; state?: string } | null> {
   try {
-    // If 6-digit PIN, query Postal PIN Code API
-    if (isValidPinFormat(query)) {
-      const pinRes = await fetch(`https://api.postalpincode.in/pincode/${query}`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      const pinData = await pinRes.json();
-      if (pinData?.[0]?.Status === "Success" && pinData[0].PostOffice?.[0]) {
-        const po = pinData[0].PostOffice[0];
-        // Now geocode the PostOffice name and District
-        const geoQuery = `${po.Name}, ${po.District}, Kerala, India`;
-        try {
-          const nomRes = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-              geoQuery
-            )}&limit=1`,
-            {
-              headers: { "User-Agent": "OccasionsFlorist/1.0" },
-              signal: AbortSignal.timeout(3000),
+    const extractedPin = extractPinCode(query);
+    const pinToLookup = extractedPin || (isValidPinFormat(query) ? normalisePin(query) : null);
+
+    // If 6-digit PIN, query Postal PIN Code API with centroid fallback
+    if (pinToLookup) {
+      try {
+        const pinRes = await fetch(`https://api.postalpincode.in/pincode/${pinToLookup}`, {
+          signal: AbortSignal.timeout(3000),
+        });
+        const pinData = await pinRes.json();
+        if (pinData?.[0]?.Status === "Success" && pinData[0].PostOffice?.[0]) {
+          const po = pinData[0].PostOffice[0];
+          // Geocode PostOffice name and District
+          const geoQuery = `${po.Name}, ${po.District}, Kerala, India`;
+          try {
+            const nomRes = await fetch(
+              `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+                geoQuery
+              )}&limit=1`,
+              {
+                headers: { "User-Agent": "OccasionsFlorist/1.0" },
+                signal: AbortSignal.timeout(3000),
+              }
+            );
+            const nomData = await nomRes.json();
+            if (nomData && nomData[0]?.lat && nomData[0]?.lon) {
+              return {
+                lat: parseFloat(nomData[0].lat),
+                lng: parseFloat(nomData[0].lon),
+                area: po.Name,
+                district: po.District,
+                state: po.State,
+              };
             }
-          );
-          const nomData = await nomRes.json();
-          if (nomData && nomData[0]?.lat && nomData[0]?.lon) {
+          } catch {}
+
+          // Fallback with verified centroid for this postal district
+          const centroid = resolveIndianPinCentroid(pinToLookup);
+          if (centroid) {
             return {
-              lat: parseFloat(nomData[0].lat),
-              lng: parseFloat(nomData[0].lon),
-              area: po.Name,
-              district: po.District,
-              state: po.State,
+              lat: centroid.lat,
+              lng: centroid.lng,
+              area: po.Name || centroid.area,
+              district: po.District || centroid.district,
+              state: po.State || centroid.state,
             };
           }
-        } catch {}
+        }
+      } catch (e) {
+        console.warn("[PostalAPI] External postal lookup warning:", e);
+      }
 
-        // Fallback with verified centroid for this postal district
-        const centroid = resolveIndianPinCentroid(query);
-        if (centroid) {
+      // If network call timed out or failed, resolve via postal centroid directly
+      const centroid = resolveIndianPinCentroid(pinToLookup);
+      if (centroid) {
+        return centroid;
+      }
+    } else if (query && query.trim().length >= 3) {
+      // General place name query (e.g. "Aniyaram, Kannur" or "Thalassery")
+      try {
+        const geoQuery = query.toLowerCase().includes("india") ? query : `${query}, Kerala, India`;
+        const nomRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+            geoQuery
+          )}&limit=1`,
+          {
+            headers: { "User-Agent": "OccasionsFlorist/1.0" },
+            signal: AbortSignal.timeout(3000),
+          }
+        );
+        const nomData = await nomRes.json();
+        if (nomData && nomData[0]?.lat && nomData[0]?.lon) {
           return {
-            lat: centroid.lat,
-            lng: centroid.lng,
-            area: po.Name || centroid.area,
-            district: po.District || centroid.district,
-            state: po.State || centroid.state,
+            lat: parseFloat(nomData[0].lat),
+            lng: parseFloat(nomData[0].lon),
+            area: query.split(",")[0].trim(),
+            district: query.split(",")[1]?.trim() || "Kerala",
+            state: "Kerala",
           };
         }
-      }
+      } catch {}
     }
   } catch (err) {
     console.warn("[Geocode] External location lookup error:", err);
@@ -326,7 +388,21 @@ export async function checkDeliveryAsync(
     ""
   ).trim();
 
-  let pin = normalisePin(rawInput);
+  if (!rawInput || rawInput.length < 2) {
+    return {
+      serviceable: false,
+      pinCode: "",
+      distance_km: null,
+      delivery_charge: null,
+      area: null,
+      district: null,
+      state: null,
+      message: "Please enter a valid 6-digit Indian PIN code.",
+      tier_label: null,
+    };
+  }
+
+  let pin = extractPinCode(rawInput) || normalisePin(rawInput);
   let customerCoords: PinCoords | undefined;
 
   // 1. Direct PIN lookup in pre-compiled coordinate database
@@ -335,7 +411,7 @@ export async function checkDeliveryAsync(
   }
 
   // 2. Location name match if PIN wasn't matched
-  if (!customerCoords && rawInput) {
+  if (!customerCoords && rawInput.length >= 3) {
     const lower = rawInput.toLowerCase();
     for (const [p, info] of Object.entries(PIN_COORDS)) {
       if (
@@ -484,12 +560,26 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
     ""
   ).trim();
 
-  let pin = normalisePin(rawInput);
+  if (!rawInput || rawInput.length < 2) {
+    return {
+      serviceable: false,
+      pinCode: "",
+      distance_km: null,
+      delivery_charge: null,
+      area: null,
+      district: null,
+      state: null,
+      message: "Please enter a valid 6-digit Indian PIN code.",
+      tier_label: null,
+    };
+  }
+
+  let pin = extractPinCode(rawInput) || normalisePin(rawInput);
   let customerCoords: PinCoords | undefined;
 
   if (isValidPinFormat(pin)) {
     customerCoords = PIN_COORDS[pin] || resolveIndianPinCentroid(pin);
-  } else {
+  } else if (rawInput.length >= 3) {
     const lower = rawInput.toLowerCase();
     for (const [p, info] of Object.entries(PIN_COORDS)) {
       if (

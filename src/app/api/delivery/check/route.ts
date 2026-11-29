@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import {
   checkDeliveryAsync,
   searchLocations,
+  extractPinCode,
 } from "@/lib/delivery/service";
 
 /**
@@ -21,11 +22,12 @@ import {
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const pinCode = searchParams.get("pinCode") || searchParams.get("pin");
+    const rawPin = searchParams.get("pinCode") || searchParams.get("pin") || "";
+    const pinCode = extractPinCode(rawPin) || rawPin;
     const q = searchParams.get("q") || "";
 
     if (pinCode) {
-      const result = await checkDeliveryAsync({ pinCode });
+      const result = await checkDeliveryAsync({ pinCode, query: q || pinCode });
       return NextResponse.json(result);
     }
 
@@ -88,7 +90,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await checkDeliveryAsync({ pinCode: inputVal, query, shopId, address });
+    const extractedPin =
+      extractPinCode(inputVal) ||
+      (typeof pinCode === "string" ? extractPinCode(pinCode) : null) ||
+      (typeof query === "string" ? extractPinCode(query) : null);
+
+    const result = await checkDeliveryAsync({
+      pinCode: extractedPin || inputVal,
+      query: typeof query === "string" ? query : inputVal,
+      shopId,
+      address,
+    });
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     console.error("[delivery/check] error:", err);

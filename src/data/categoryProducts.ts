@@ -147,7 +147,7 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,600",
     tag: "Bestseller",
-    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic bamboo basket.",
+    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic cane basket.",
   },
   {
     id: "basket-11",

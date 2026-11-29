@@ -78,6 +78,7 @@ export function mapDbToProduct(dbProduct: any): Product {
     shortDescription: dbProduct.short_description || undefined,
     display_order: dbProduct.display_order != null ? Number(dbProduct.display_order) : undefined,
     basketType: dbProduct.basket_type || basketType,
+    stock: dbProduct.stock != null ? Number(dbProduct.stock) : undefined,
   };
 }
 

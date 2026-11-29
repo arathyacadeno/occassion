@@ -130,6 +130,7 @@ export const PIN_COORDS: Record<string, PinCoords> = {
   "670101": { lat: 11.7490, lng: 75.4890, area: "Thalassery",                  district: "Kannur",    state: "Kerala" },
   "670102": { lat: 11.7550, lng: 75.4950, area: "Thalassery Courts",           district: "Kannur",    state: "Kerala" },
   "670104": { lat: 11.7650, lng: 75.5100, area: "Kadirur",                     district: "Kannur",    state: "Kerala" },
+  "670672": { lat: 11.7580, lng: 75.5260, area: "Aniyaram",                    district: "Kannur",    state: "Kerala" },
   "670691": { lat: 11.7300, lng: 75.5400, area: "Panoor",                      district: "Kannur",    state: "Kerala" },
   "670307": { lat: 12.1820, lng: 75.2050, area: "Payyanur",                    district: "Kannur",    state: "Kerala" },
   "670595": { lat: 11.9860, lng: 75.5670, area: "Mattannur",                   district: "Kannur",    state: "Kerala" },
