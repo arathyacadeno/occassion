@@ -17,6 +17,21 @@ export async function GET(req: NextRequest) {
       ORDER BY created_at DESC;
     `;
 
+    const mappedCampaigns = (campaigns as any[]).map((c) => ({
+      ...c,
+      id: String(c.id),
+      name: c.campaign_name || c.name || "",
+      campaign_name: c.campaign_name || c.name || "",
+      subject: c.email_subject || c.subject || "",
+      email_subject: c.email_subject || c.subject || "",
+      heading: c.email_heading || c.heading || "",
+      email_heading: c.email_heading || c.heading || "",
+      message: c.email_content || c.message || "",
+      email_content: c.email_content || c.message || "",
+      discount_percent: c.discount_percentage != null ? Number(c.discount_percentage) : (c.discount_percent != null ? Number(c.discount_percent) : null),
+      discount_percentage: c.discount_percentage != null ? Number(c.discount_percentage) : (c.discount_percent != null ? Number(c.discount_percent) : null),
+    }));
+
     // 2. Fetch stats
     const activeSubscribersCount = await sql`
       SELECT COUNT(*)::int AS count 
@@ -43,11 +58,11 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      campaigns,
+      campaigns: mappedCampaigns,
       stats: {
         activeSubscribers: activeSubscribersCount[0]?.count || 0,
         totalSubscribers: totalSubscribersCount[0]?.count || 0,
-        totalCampaigns: campaigns.length,
+        totalCampaigns: mappedCampaigns.length,
         scheduledCampaigns: scheduledCount[0]?.count || 0,
         sentCampaigns: sentCount[0]?.count || 0,
       },
@@ -66,29 +81,58 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const {
-      campaign_name,
-      festival_type,
-      email_subject,
-      email_heading,
-      email_content,
-      banner_image,
-      discount_percentage,
-      coupon_code,
-      cta_text,
-      cta_url,
-      scheduled_at,
-      status,
-    } = body;
 
-    if (!campaign_name || !festival_type || !email_subject || !email_heading || !email_content) {
-      return NextResponse.json(
-        { success: false, error: "Please fill in all required campaign fields." },
-        { status: 400 }
-      );
+    // Accept both camelCase and snake_case parameters
+    const rawName = (body.campaign_name || body.name || "").trim();
+    const rawFestival = (body.festival_type || "Festive Special").trim();
+    const rawSubject = (body.email_subject || body.subject || "").trim();
+    const rawHeading = (body.email_heading || body.heading || "").trim();
+    const rawContent = (body.email_content || body.message || body.content || "").trim();
+    const banner_image = (body.banner_image || "").trim() || null;
+    const discount_percentage = body.discount_percentage !== undefined
+      ? body.discount_percentage
+      : body.discount_percent;
+    const coupon_code = (body.coupon_code || "").trim() || null;
+    const cta_text = (body.cta_text || "Shop Festive Collection").trim();
+    const cta_url = (body.cta_url || "https://occasionswithflowers.com").trim();
+    const scheduled_at = body.scheduled_at;
+    const status = body.status;
+
+    // Save as Draft explicitly bypasses mandatory field requirements
+    const isDraft = body.asDraft === true;
+
+    // Auto-derive campaign_name if empty
+    const resolvedName = rawName || `${rawFestival} - ${rawHeading || rawSubject || "Special Campaign"}`;
+
+    if (!isDraft) {
+      // Validate all required fields for active / scheduled campaigns
+      const missingFields: string[] = [];
+      if (!rawFestival) missingFields.push("Festival / Occasion");
+      if (!rawSubject) missingFields.push("Email Subject Line");
+      if (!rawHeading) missingFields.push("Email Hero Heading");
+      if (!rawContent) missingFields.push("Promotional Message");
+      if (!banner_image) missingFields.push("Promotional Banner Image");
+
+      if (missingFields.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Please fill in required field: ${missingFields.join(", ")}.`,
+            missingFields,
+          },
+          { status: 400 }
+        );
+      }
     }
 
-    const campaignStatus = status || (scheduled_at ? "Scheduled" : "Draft");
+    const campaignStatus = isDraft
+      ? "Draft"
+      : (scheduled_at ? "Scheduled" : (status || "Draft"));
+
+    const finalName = resolvedName || "Untitled Festive Campaign";
+    const finalSubject = rawSubject || `${rawFestival} Festive Greetings`;
+    const finalHeading = rawHeading || `${rawFestival} Celebration`;
+    const finalContent = rawContent || "";
 
     const inserted = await sql`
       INSERT INTO festive_campaigns (
@@ -107,16 +151,16 @@ export async function POST(req: NextRequest) {
         created_at,
         updated_at
       ) VALUES (
-        ${campaign_name.trim()},
-        ${festival_type.trim()},
-        ${email_subject.trim()},
-        ${email_heading.trim()},
-        ${email_content.trim()},
+        ${finalName},
+        ${rawFestival},
+        ${finalSubject},
+        ${finalHeading},
+        ${finalContent},
         ${banner_image || null},
         ${discount_percentage ? parseInt(discount_percentage, 10) : null},
         ${coupon_code ? coupon_code.trim().toUpperCase() : null},
-        ${cta_text ? cta_text.trim() : 'Shop Festive Collection'},
-        ${cta_url ? cta_url.trim() : 'https://occasionswithflowers.com'},
+        ${cta_text || 'Shop Festive Collection'},
+        ${cta_url || 'https://occasionswithflowers.com'},
         ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
         ${campaignStatus},
         NOW(),
@@ -125,10 +169,21 @@ export async function POST(req: NextRequest) {
       RETURNING *;
     `;
 
+    const saved = inserted[0];
+    const mappedSaved = {
+      ...saved,
+      id: String(saved.id),
+      name: saved.campaign_name,
+      subject: saved.email_subject,
+      heading: saved.email_heading,
+      message: saved.email_content,
+      discount_percent: saved.discount_percentage,
+    };
+
     return NextResponse.json({
       success: true,
-      campaign: inserted[0],
-      message: "Festive campaign created successfully!",
+      campaign: mappedSaved,
+      message: isDraft ? "Campaign saved as draft successfully!" : "Festive campaign created successfully!",
     });
   } catch (err: any) {
     console.error("POST /api/admin/campaigns error:", err);

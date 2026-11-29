@@ -34,13 +34,18 @@ import { generateFestiveEmailHtml } from "@/lib/festiveEmailTemplate";
 interface Campaign {
   id: string;
   name: string;
+  campaign_name?: string;
   festival_type: string;
   custom_festival?: string | null;
   subject: string;
+  email_subject?: string;
   heading: string;
+  email_heading?: string;
   message: string;
+  email_content?: string;
   banner_image?: string | null;
   discount_percent?: number | null;
+  discount_percentage?: number | null;
   coupon_code?: string | null;
   cta_text?: string | null;
   cta_url?: string | null;
@@ -133,6 +138,7 @@ export default function FestiveCampaignManager() {
     sendTiming: "immediate" as "immediate" | "scheduled",
     scheduled_at: "",
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [savingCampaign, setSavingCampaign] = useState(false);
 
@@ -177,6 +183,7 @@ export default function FestiveCampaignManager() {
 
   const openCreateModal = () => {
     setEditingCampaign(null);
+    setFieldErrors({});
     setFormData({
       name: "",
       festival_type: "Valentine's Day",
@@ -197,15 +204,16 @@ export default function FestiveCampaignManager() {
 
   const openEditModal = (c: Campaign) => {
     setEditingCampaign(c);
+    setFieldErrors({});
     setFormData({
-      name: c.name,
+      name: c.name || (c as any).campaign_name || "",
       festival_type: PREDEFINED_FESTIVALS.includes(c.festival_type) ? c.festival_type : "Custom Occasion",
       custom_festival: c.custom_festival || (PREDEFINED_FESTIVALS.includes(c.festival_type) ? "" : c.festival_type),
-      subject: c.subject,
-      heading: c.heading,
-      message: c.message,
+      subject: c.subject || (c as any).email_subject || "",
+      heading: c.heading || (c as any).email_heading || "",
+      message: c.message || (c as any).email_content || "",
       banner_image: c.banner_image || "",
-      discount_percent: c.discount_percent ? String(c.discount_percent) : "",
+      discount_percent: c.discount_percent != null ? String(c.discount_percent) : (c.discount_percentage != null ? String(c.discount_percentage) : ""),
       coupon_code: c.coupon_code || "",
       cta_text: c.cta_text || "Shop Festive Collection",
       cta_url: c.cta_url || "https://occasionswithflowers.com",
@@ -231,6 +239,7 @@ export default function FestiveCampaignManager() {
       const data = await res.json();
       if (data.url) {
         setFormData((prev) => ({ ...prev, banner_image: data.url }));
+        setFieldErrors((prev) => ({ ...prev, banner_image: "" }));
         showToast("Banner image uploaded successfully!");
       } else {
         showToast(data.error || "Image upload failed", "error");
@@ -243,39 +252,73 @@ export default function FestiveCampaignManager() {
   };
 
   const handleSaveCampaign = async (asDraft = false) => {
-    if (!formData.name.trim()) {
-      showToast("Campaign Name is required", "error");
-      return;
-    }
-    if (!formData.subject.trim()) {
-      showToast("Email Subject is required", "error");
-      return;
-    }
-    if (!formData.heading.trim()) {
-      showToast("Email Heading is required", "error");
-      return;
-    }
-    if (!formData.message.trim()) {
-      showToast("Promotional Message is required", "error");
-      return;
+    // If not saving as draft, perform field-level validation:
+    if (!asDraft) {
+      const newErrors: Record<string, string> = {};
+
+      if (formData.festival_type === "Custom Occasion" && !formData.custom_festival.trim()) {
+        newErrors.custom_festival = "Custom Festival Name is required.";
+      }
+      if (!formData.subject.trim()) {
+        newErrors.subject = "Email Subject Line is required.";
+      }
+      if (!formData.heading.trim()) {
+        newErrors.heading = "Email Hero Heading is required.";
+      }
+      if (!formData.message.trim()) {
+        newErrors.message = "Promotional Message is required.";
+      }
+      if (!formData.banner_image.trim()) {
+        newErrors.banner_image = "Promotional Banner Image is required (upload an image or enter a valid URL).";
+      }
+
+      if (Object.keys(newErrors).length > 0) {
+        setFieldErrors(newErrors);
+        const firstKey = Object.keys(newErrors)[0];
+        const el = document.getElementById(`field-${firstKey}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          const input = el.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
+          input?.focus();
+        }
+        showToast("Please fill in all required fields marked below.", "error");
+        return;
+      }
     }
 
+    setFieldErrors({});
     setSavingCampaign(true);
 
+    const resolvedName =
+      formData.name.trim() ||
+      `${formData.festival_type === "Custom Occasion" ? (formData.custom_festival.trim() || "Festive Special") : formData.festival_type} - ${formData.heading.trim() || formData.subject.trim() || "Special Campaign"}`;
+
+    const resolvedFestival =
+      formData.festival_type === "Custom Occasion"
+        ? (formData.custom_festival.trim() || "Festive Special")
+        : formData.festival_type;
+
     const payload = {
-      name: formData.name.trim(),
-      festival_type: formData.festival_type === "Custom Occasion" ? (formData.custom_festival.trim() || "Festive Special") : formData.festival_type,
+      // Send both naming schemes for complete cross-version compatibility
+      campaign_name: resolvedName,
+      name: resolvedName,
+      festival_type: resolvedFestival,
       custom_festival: formData.festival_type === "Custom Occasion" ? formData.custom_festival.trim() : null,
-      subject: formData.subject.trim(),
-      heading: formData.heading.trim(),
+      email_subject: formData.subject.trim() || (asDraft ? `${resolvedFestival} Draft` : ""),
+      subject: formData.subject.trim() || (asDraft ? `${resolvedFestival} Draft` : ""),
+      email_heading: formData.heading.trim() || (asDraft ? `${resolvedFestival} Celebration` : ""),
+      heading: formData.heading.trim() || (asDraft ? `${resolvedFestival} Celebration` : ""),
+      email_content: formData.message.trim(),
       message: formData.message.trim(),
       banner_image: formData.banner_image.trim() || null,
+      discount_percentage: formData.discount_percent ? parseInt(formData.discount_percent, 10) : null,
       discount_percent: formData.discount_percent ? Number(formData.discount_percent) : null,
       coupon_code: formData.coupon_code.trim() ? formData.coupon_code.trim().toUpperCase() : null,
       cta_text: formData.cta_text.trim() || "Shop Festive Collection",
       cta_url: formData.cta_url.trim() || "https://occasionswithflowers.com",
       status: asDraft ? "draft" : formData.sendTiming === "scheduled" && formData.scheduled_at ? "scheduled" : "draft",
       scheduled_at: !asDraft && formData.sendTiming === "scheduled" && formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : null,
+      asDraft,
     };
 
     try {
@@ -296,7 +339,13 @@ export default function FestiveCampaignManager() {
 
       const data = await res.json();
       if (data.success) {
-        showToast(editingCampaign ? "Campaign updated successfully" : "Campaign created successfully");
+        showToast(
+          asDraft
+            ? "Campaign saved as draft successfully!"
+            : editingCampaign
+            ? "Campaign updated successfully"
+            : "Campaign created successfully"
+        );
         setIsFormOpen(false);
         fetchCampaigns();
       } else {
@@ -1070,39 +1119,51 @@ export default function FestiveCampaignManager() {
             {/* Form Fields */}
             <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: 18 }}>
               {/* Campaign Name */}
-              <div>
+              <div id="field-name">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
-                  Campaign Name *
+                  Campaign Name (Optional)
                 </label>
                 <input
                   type="text"
                   placeholder="e.g. New Year 2027 Mega Flower Sale"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+                    if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: "" }));
+                  }}
                   style={{
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: 8,
-                    border: "1px solid #D1D5DB",
+                    border: fieldErrors.name ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                     fontSize: 14,
                   }}
                 />
+                {fieldErrors.name && (
+                  <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertCircle size={13} />
+                    <span>{fieldErrors.name}</span>
+                  </div>
+                )}
               </div>
 
               {/* Festival Type Selection */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
+              <div style={{ display: "grid", gridTemplateColumns: formData.festival_type === "Custom Occasion" ? "1fr 1fr" : "1fr", gap: 16 }}>
+                <div id="field-festival_type">
                   <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
                     Festival / Occasion *
                   </label>
                   <select
                     value={formData.festival_type}
-                    onChange={(e) => setFormData({ ...formData, festival_type: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, festival_type: e.target.value });
+                      if (fieldErrors.festival_type) setFieldErrors((p) => ({ ...p, festival_type: "" }));
+                    }}
                     style={{
                       width: "100%",
                       padding: "10px 14px",
                       borderRadius: 8,
-                      border: "1px solid #D1D5DB",
+                      border: fieldErrors.festival_type ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                       fontSize: 14,
                       backgroundColor: "#FFFFFF",
                     }}
@@ -1113,10 +1174,16 @@ export default function FestiveCampaignManager() {
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.festival_type && (
+                    <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                      <AlertCircle size={13} />
+                      <span>{fieldErrors.festival_type}</span>
+                    </div>
+                  )}
                 </div>
 
                 {formData.festival_type === "Custom Occasion" && (
-                  <div>
+                  <div id="field-custom_festival">
                     <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
                       Custom Festival Name *
                     </label>
@@ -1124,21 +1191,30 @@ export default function FestiveCampaignManager() {
                       type="text"
                       placeholder="e.g. Grand Reopening / Spring Bloom"
                       value={formData.custom_festival}
-                      onChange={(e) => setFormData({ ...formData, custom_festival: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, custom_festival: e.target.value });
+                        if (fieldErrors.custom_festival) setFieldErrors((p) => ({ ...p, custom_festival: "" }));
+                      }}
                       style={{
                         width: "100%",
                         padding: "10px 14px",
                         borderRadius: 8,
-                        border: "1px solid #D1D5DB",
+                        border: fieldErrors.custom_festival ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                         fontSize: 14,
                       }}
                     />
+                    {fieldErrors.custom_festival && (
+                      <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                        <AlertCircle size={13} />
+                        <span>{fieldErrors.custom_festival}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Subject Line */}
-              <div>
+              <div id="field-subject">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
                   Email Subject Line *
                 </label>
@@ -1146,19 +1222,28 @@ export default function FestiveCampaignManager() {
                   type="text"
                   placeholder="e.g. 🌸 Celebrate New Year 2027 with Special Bloom Offers!"
                   value={formData.subject}
-                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, subject: e.target.value });
+                    if (fieldErrors.subject) setFieldErrors((p) => ({ ...p, subject: "" }));
+                  }}
                   style={{
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: 8,
-                    border: "1px solid #D1D5DB",
+                    border: fieldErrors.subject ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                     fontSize: 14,
                   }}
                 />
+                {fieldErrors.subject && (
+                  <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertCircle size={13} />
+                    <span>{fieldErrors.subject}</span>
+                  </div>
+                )}
               </div>
 
               {/* Heading */}
-              <div>
+              <div id="field-heading">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
                   Email Hero Heading *
                 </label>
@@ -1166,19 +1251,28 @@ export default function FestiveCampaignManager() {
                   type="text"
                   placeholder="e.g. New Year 2027 Is Your Sign to Gift Fresh Blooms"
                   value={formData.heading}
-                  onChange={(e) => setFormData({ ...formData, heading: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, heading: e.target.value });
+                    if (fieldErrors.heading) setFieldErrors((p) => ({ ...p, heading: "" }));
+                  }}
                   style={{
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: 8,
-                    border: "1px solid #D1D5DB",
+                    border: fieldErrors.heading ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                     fontSize: 14,
                   }}
                 />
+                {fieldErrors.heading && (
+                  <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertCircle size={13} />
+                    <span>{fieldErrors.heading}</span>
+                  </div>
+                )}
               </div>
 
               {/* Promotional Message */}
-              <div>
+              <div id="field-message">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
                   Promotional Message *
                 </label>
@@ -1186,34 +1280,46 @@ export default function FestiveCampaignManager() {
                   rows={4}
                   placeholder="Welcome the special occasion with hand-picked roses, lilies, and custom luxury hampers crafted by Occasions Calicut..."
                   value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, message: e.target.value });
+                    if (fieldErrors.message) setFieldErrors((p) => ({ ...p, message: "" }));
+                  }}
                   style={{
                     width: "100%",
                     padding: "10px 14px",
                     borderRadius: 8,
-                    border: "1px solid #D1D5DB",
+                    border: fieldErrors.message ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                     fontSize: 14,
                     fontFamily: "inherit",
                   }}
                 />
+                {fieldErrors.message && (
+                  <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertCircle size={13} />
+                    <span>{fieldErrors.message}</span>
+                  </div>
+                )}
               </div>
 
               {/* Promotional Banner Upload */}
-              <div>
+              <div id="field-banner_image">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
-                  Promotional Banner Image (Desktop &amp; Mobile Responsive)
+                  Promotional Banner Image (Desktop &amp; Mobile Responsive) *
                 </label>
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <input
                     type="text"
                     placeholder="https://res.cloudinary.com/... or upload image"
                     value={formData.banner_image}
-                    onChange={(e) => setFormData({ ...formData, banner_image: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, banner_image: e.target.value });
+                      if (fieldErrors.banner_image) setFieldErrors((p) => ({ ...p, banner_image: "" }));
+                    }}
                     style={{
                       flex: 1,
                       padding: "10px 14px",
                       borderRadius: 8,
-                      border: "1px solid #D1D5DB",
+                      border: fieldErrors.banner_image ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
                       fontSize: 14,
                     }}
                   />
@@ -1247,6 +1353,12 @@ export default function FestiveCampaignManager() {
                     />
                   </label>
                 </div>
+                {fieldErrors.banner_image && (
+                  <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                    <AlertCircle size={13} />
+                    <span>{fieldErrors.banner_image}</span>
+                  </div>
+                )}
 
                 {formData.banner_image && (
                   <div

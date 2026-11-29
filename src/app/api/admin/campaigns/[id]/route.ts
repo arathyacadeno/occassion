@@ -36,9 +36,25 @@ export async function GET(
       LIMIT 100;
     `;
 
+    const rawCampaign = campaign[0];
+    const mappedCampaign = {
+      ...rawCampaign,
+      id: String(rawCampaign.id),
+      name: rawCampaign.campaign_name || rawCampaign.name || "",
+      campaign_name: rawCampaign.campaign_name || rawCampaign.name || "",
+      subject: rawCampaign.email_subject || rawCampaign.subject || "",
+      email_subject: rawCampaign.email_subject || rawCampaign.subject || "",
+      heading: rawCampaign.email_heading || rawCampaign.heading || "",
+      email_heading: rawCampaign.email_heading || rawCampaign.heading || "",
+      message: rawCampaign.email_content || rawCampaign.message || "",
+      email_content: rawCampaign.email_content || rawCampaign.message || "",
+      discount_percent: rawCampaign.discount_percentage != null ? Number(rawCampaign.discount_percentage) : (rawCampaign.discount_percent != null ? Number(rawCampaign.discount_percent) : null),
+      discount_percentage: rawCampaign.discount_percentage != null ? Number(rawCampaign.discount_percentage) : (rawCampaign.discount_percent != null ? Number(rawCampaign.discount_percent) : null),
+    };
+
     return NextResponse.json({
       success: true,
-      campaign: campaign[0],
+      campaign: mappedCampaign,
       logs,
     });
   } catch (err: any) {
@@ -91,35 +107,38 @@ export async function PUT(
       });
     }
 
-    const {
-      campaign_name,
-      festival_type,
-      email_subject,
-      email_heading,
-      email_content,
-      banner_image,
-      discount_percentage,
-      coupon_code,
-      cta_text,
-      cta_url,
-      scheduled_at,
-      status,
-    } = body;
+    // Accept both camelCase and snake_case parameters
+    const campaign_name = (body.campaign_name || body.name || "").trim() || undefined;
+    const festival_type = (body.festival_type || "").trim() || undefined;
+    const email_subject = (body.email_subject || body.subject || "").trim() || undefined;
+    const email_heading = (body.email_heading || body.heading || "").trim() || undefined;
+    const email_content = (body.email_content || body.message || body.content || "").trim() || undefined;
+    const banner_image = body.banner_image;
+    const discount_percentage = body.discount_percentage !== undefined
+      ? body.discount_percentage
+      : body.discount_percent;
+    const coupon_code = body.coupon_code !== undefined
+      ? (body.coupon_code ? String(body.coupon_code).trim().toUpperCase() : null)
+      : undefined;
+    const cta_text = (body.cta_text || "").trim() || undefined;
+    const cta_url = (body.cta_url || "").trim() || undefined;
+    const scheduled_at = body.scheduled_at;
+    const status = body.status;
 
     const updated = await sql`
       UPDATE festive_campaigns 
-      SET campaign_name = COALESCE(${campaign_name?.trim()}, campaign_name),
-          festival_type = COALESCE(${festival_type?.trim()}, festival_type),
-          email_subject = COALESCE(${email_subject?.trim()}, email_subject),
-          email_heading = COALESCE(${email_heading?.trim()}, email_heading),
-          email_content = COALESCE(${email_content?.trim()}, email_content),
-          banner_image = ${banner_image !== undefined ? banner_image : null},
+      SET campaign_name = COALESCE(${campaign_name || null}, campaign_name),
+          festival_type = COALESCE(${festival_type || null}, festival_type),
+          email_subject = COALESCE(${email_subject || null}, email_subject),
+          email_heading = COALESCE(${email_heading || null}, email_heading),
+          email_content = COALESCE(${email_content || null}, email_content),
+          banner_image = ${banner_image !== undefined ? (banner_image ? String(banner_image).trim() : null) : null},
           discount_percentage = ${discount_percentage !== undefined ? (discount_percentage ? parseInt(discount_percentage, 10) : null) : null},
-          coupon_code = ${coupon_code !== undefined ? (coupon_code ? coupon_code.trim().toUpperCase() : null) : null},
-          cta_text = COALESCE(${cta_text?.trim()}, cta_text),
-          cta_url = COALESCE(${cta_url?.trim()}, cta_url),
+          coupon_code = ${coupon_code !== undefined ? coupon_code : null},
+          cta_text = COALESCE(${cta_text || null}, cta_text),
+          cta_url = COALESCE(${cta_url || null}, cta_url),
           scheduled_at = ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
-          status = COALESCE(${status}, status),
+          status = COALESCE(${status || null}, status),
           updated_at = NOW()
       WHERE id = ${campaignId}
       RETURNING *;
@@ -129,9 +148,20 @@ export async function PUT(
       return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
     }
 
+    const saved = updated[0];
+    const mappedSaved = {
+      ...saved,
+      id: String(saved.id),
+      name: saved.campaign_name,
+      subject: saved.email_subject,
+      heading: saved.email_heading,
+      message: saved.email_content,
+      discount_percent: saved.discount_percentage,
+    };
+
     return NextResponse.json({
       success: true,
-      campaign: updated[0],
+      campaign: mappedSaved,
       message: "Campaign updated successfully!",
     });
   } catch (err: any) {
