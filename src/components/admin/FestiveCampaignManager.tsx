@@ -256,7 +256,12 @@ export default function FestiveCampaignManager() {
     if (!asDraft) {
       const newErrors: Record<string, string> = {};
 
-      if (formData.festival_type === "Custom Occasion" && !formData.custom_festival.trim()) {
+      if (!formData.name.trim()) {
+        newErrors.name = "Campaign Name is required.";
+      }
+      if (!formData.festival_type.trim()) {
+        newErrors.festival_type = "Festival / Occasion is required.";
+      } else if (formData.festival_type === "Custom Occasion" && !formData.custom_festival.trim()) {
         newErrors.custom_festival = "Custom Festival Name is required.";
       }
       if (!formData.subject.trim()) {
@@ -267,9 +272,6 @@ export default function FestiveCampaignManager() {
       }
       if (!formData.message.trim()) {
         newErrors.message = "Promotional Message is required.";
-      }
-      if (!formData.banner_image.trim()) {
-        newErrors.banner_image = "Promotional Banner Image is required (upload an image or enter a valid URL).";
       }
 
       if (Object.keys(newErrors).length > 0) {
@@ -349,6 +351,22 @@ export default function FestiveCampaignManager() {
         setIsFormOpen(false);
         fetchCampaigns();
       } else {
+        if (data.missingFields && Array.isArray(data.missingFields)) {
+          const apiErrors: Record<string, string> = {};
+          data.missingFields.forEach((field: string) => {
+            if (field.includes("Name")) apiErrors.name = `${field} is required.`;
+            if (field.includes("Festival")) apiErrors.festival_type = `${field} is required.`;
+            if (field.includes("Subject")) apiErrors.subject = `${field} is required.`;
+            if (field.includes("Heading")) apiErrors.heading = `${field} is required.`;
+            if (field.includes("Message")) apiErrors.message = `${field} is required.`;
+          });
+          setFieldErrors((prev) => ({ ...prev, ...apiErrors }));
+          const firstKey = Object.keys(apiErrors)[0];
+          if (firstKey) {
+            const el = document.getElementById(`field-${firstKey}`);
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        }
         showToast(data.error || "Failed to save campaign", "error");
       }
     } catch {
@@ -1121,7 +1139,7 @@ export default function FestiveCampaignManager() {
               {/* Campaign Name */}
               <div id="field-name">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
-                  Campaign Name (Optional)
+                  Campaign Name *
                 </label>
                 <input
                   type="text"
@@ -1304,7 +1322,7 @@ export default function FestiveCampaignManager() {
               {/* Promotional Banner Upload */}
               <div id="field-banner_image">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
-                  Promotional Banner Image (Desktop &amp; Mobile Responsive) *
+                  Promotional Banner Image (Desktop &amp; Mobile Responsive, Optional)
                 </label>
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <input

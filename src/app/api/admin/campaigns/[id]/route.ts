@@ -132,12 +132,12 @@ export async function PUT(
           email_subject = COALESCE(${email_subject || null}, email_subject),
           email_heading = COALESCE(${email_heading || null}, email_heading),
           email_content = COALESCE(${email_content || null}, email_content),
-          banner_image = ${banner_image !== undefined ? (banner_image ? String(banner_image).trim() : null) : null},
-          discount_percentage = ${discount_percentage !== undefined ? (discount_percentage ? parseInt(discount_percentage, 10) : null) : null},
-          coupon_code = ${coupon_code !== undefined ? coupon_code : null},
+          banner_image = ${banner_image !== undefined ? (banner_image ? String(banner_image).trim() : null) : sql`banner_image`},
+          discount_percentage = ${discount_percentage !== undefined ? (discount_percentage ? parseInt(discount_percentage, 10) : null) : sql`discount_percentage`},
+          coupon_code = ${coupon_code !== undefined ? coupon_code : sql`coupon_code`},
           cta_text = COALESCE(${cta_text || null}, cta_text),
           cta_url = COALESCE(${cta_url || null}, cta_url),
-          scheduled_at = ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
+          scheduled_at = ${scheduled_at !== undefined ? (scheduled_at ? new Date(scheduled_at).toISOString() : null) : sql`scheduled_at`},
           status = COALESCE(${status || null}, status),
           updated_at = NOW()
       WHERE id = ${campaignId}

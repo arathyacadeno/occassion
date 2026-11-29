@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
-import { getEmailTransporter } from "@/lib/email";
+import { getEmailTransporter, getSenderEmail } from "@/lib/email";
 import { generateFestiveEmailHtml, FestiveEmailData } from "@/lib/festiveEmailTemplate";
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://occasionswithflowers.com";
@@ -50,7 +50,7 @@ export async function sendTestCampaignEmail(
     };
   }
 
-  const senderUser = process.env.EMAIL_USER || "occassions.flowers@gmail.com";
+  const senderUser = getSenderEmail();
   const unsubscribeUrl = generateUnsubscribeUrl(testRecipient);
 
   const html = generateFestiveEmailHtml({
@@ -61,7 +61,7 @@ export async function sendTestCampaignEmail(
 
   try {
     const info = await transporter.sendMail({
-      from: `"Occasions with Flowers" <${senderUser.trim()}>`,
+      from: senderUser.includes("<") ? senderUser : `"Occasions with Flowers" <${senderUser}>`,
       to: testRecipient.trim(),
       subject: `[TEST PREVIEW] ${campaign.emailSubject}`,
       html,
@@ -109,6 +109,27 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
 
   const c = campaignRows[0];
 
+  // Prevent multiple or duplicate dispatches of the same campaign
+  if (c.status === "Processing") {
+    return {
+      success: false,
+      totalRecipients: 0,
+      sentCount: 0,
+      failedCount: 0,
+      error: "This campaign is already currently being dispatched.",
+    };
+  }
+
+  if (c.status === "Sent") {
+    return {
+      success: false,
+      totalRecipients: 0,
+      sentCount: 0,
+      failedCount: 0,
+      error: "This campaign has already been sent to all subscribers. To send again, please duplicate the campaign.",
+    };
+  }
+
   // 2. Fetch Active, Consented Subscribers who have not received this campaign yet
   const subscribers = await sql`
     SELECT s.id, s.email 
@@ -146,7 +167,7 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
     WHERE id = ${campaignId}
   `;
 
-  const senderUser = process.env.EMAIL_USER || "occassions.flowers@gmail.com";
+  const senderUser = getSenderEmail();
   let sentCount = 0;
   let failedCount = 0;
 
@@ -179,7 +200,7 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
 
         try {
           const info = await transporter.sendMail({
-            from: `"Occasions with Flowers" <${senderUser.trim()}>`,
+            from: senderUser.includes("<") ? senderUser : `"Occasions with Flowers" <${senderUser}>`,
             to: sub.email,
             subject: c.email_subject,
             html,

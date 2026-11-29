@@ -1,10 +1,41 @@
 import nodemailer from "nodemailer";
 
 /**
- * Returns a configured Nodemailer transporter using Gmail SMTP.
- * Requires EMAIL_USER and EMAIL_PASS (Gmail App Password) in .env.local
+ * Returns a configured Nodemailer transporter.
+ * Seamlessly supports:
+ * 1. Resend via API Key (host: smtp.resend.com, port: 465, secure: true)
+ * 2. Custom SMTP provider (via EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS)
+ * 3. Gmail SMTP (via EMAIL_USER / GMAIL_USER and EMAIL_PASS / GMAIL_APP_PASSWORD)
  */
 export function getEmailTransporter() {
+  // 1. Resend SMTP integration (Zero external SDK required)
+  if (process.env.RESEND_API_KEY) {
+    return nodemailer.createTransport({
+      host: "smtp.resend.com",
+      port: 465,
+      secure: true,
+      auth: {
+        user: "resend",
+        pass: process.env.RESEND_API_KEY.trim(),
+      },
+    });
+  }
+
+  // 2. Custom SMTP Host (SendGrid, Mailgun, Brevo, AWS SES, etc.)
+  if (process.env.EMAIL_HOST) {
+    const port = Number(process.env.EMAIL_PORT) || 587;
+    return nodemailer.createTransport({
+      host: process.env.EMAIL_HOST.trim(),
+      port,
+      secure: port === 465,
+      auth: {
+        user: (process.env.EMAIL_USER || "").trim(),
+        pass: (process.env.EMAIL_PASS || "").replace(/\s+/g, ""),
+      },
+    });
+  }
+
+  // 3. Gmail SMTP fallback
   const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
   const pass = (process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
 
@@ -19,6 +50,18 @@ export function getEmailTransporter() {
       pass: pass.trim(),
     },
   });
+}
+
+/**
+ * Returns the default sender address for store notifications and marketing campaigns
+ */
+export function getSenderEmail(): string {
+  const from =
+    process.env.EMAIL_FROM ||
+    process.env.EMAIL_USER ||
+    process.env.GMAIL_USER ||
+    "occassions.flowers@gmail.com";
+  return from.trim();
 }
 
 /**
