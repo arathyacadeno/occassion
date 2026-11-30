@@ -267,7 +267,6 @@ export async function GET(request: Request) {
         active: !!r.active,
         rating: Number(r.rating) || 5.0,
         reviewsCount: Number(r.reviews_count) || 0,
-        instructions: r.instructions || "",
         careQuality: parsedAttributes?.careQuality || "",
         deliveryInfo: r.delivery_info,
         offers: parsedOffers,

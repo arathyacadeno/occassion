@@ -288,7 +288,7 @@ export default function ProductFormModal({
       }
       setImages(parsedImgs.length > 0 ? parsedImgs : [product.image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg"]);
 
-      const attrs = typeof product.attributes === "object" ? product.attributes : {};
+      // Attributes already extracted above as `attrs`
       setFlavour(attrs?.flavour || "");
       setCakeWeight(attrs?.weight || "1kg");
       setEgglessAvailable(attrs?.egglessAvailable ?? true);
@@ -823,94 +823,421 @@ export default function ProductFormModal({
           </div>
 
           {/* Section: About the Product (Storefront Accordions: Description, Instructions, Delivery Info) */}
-          <div style={{ marginBottom: 28, background: "#f8fafc", padding: 20, borderRadius: 14, border: "1px solid #e2e8f0" }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#1e293b", margin: "0 0 6px", display: "flex", alignItems: "center", gap: 8 }}>
-              <FileText size={17} color="#db2777" />
-              <span>About the Product</span>
-            </h3>
-            <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 16px" }}>
-              These three fields populate the expandable &ldquo;About the product&rdquo; accordion sections (Description, Instructions, Delivery Info) on the storefront product detail page.
+          <div style={{ marginBottom: 28, background: "#f8fafc", padding: 22, borderRadius: 14, border: "1.5px solid #e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+              <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#1e293b", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+                <FileText size={18} color="#db2777" />
+                <span>About the Product</span>
+              </h3>
+              <span style={{ fontSize: "0.72rem", background: "#fdf2f8", color: "#db2777", padding: "3px 8px", borderRadius: 6, fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+                Storefront Accordions
+              </span>
+            </div>
+            <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 18px", lineHeight: 1.45 }}>
+              Manage all content displayed under the expandable &ldquo;About the product&rdquo; accordions on the storefront product details page.
             </p>
 
-            {/* Field 1: Description */}
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
-                Description
-              </label>
-              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
-                Product description, product details, materials, ingredients, flowers used, and other relevant information.
+            {/* Subsection A: Description & Specifications */}
+            <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0", marginBottom: 18 }}>
+              <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f172a", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ color: "#db2777" }}>A.</span>
+                <span>Description &amp; Specifications</span>
+              </h4>
+              <div style={{ fontSize: "0.76rem", color: "#64748b", marginBottom: 12 }}>
+                Provide the main narrative product description, along with multiple bullet-point product specifications, materials, and ingredients.
               </div>
-              <textarea
-                rows={4}
-                placeholder="Product description, product details, materials, ingredients, flowers used, and other relevant information..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 14px",
-                  borderRadius: 10,
-                  border: "1.5px solid #cbd5e1",
-                  fontSize: "0.92rem",
-                  boxSizing: "border-box",
-                  fontFamily: "inherit",
-                  lineHeight: 1.5,
-                  backgroundColor: "#ffffff",
-                }}
-              />
+
+              {/* Main Description */}
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#334155", marginBottom: 4 }}>
+                  Main Product Description
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Comprehensive product narrative, materials, ingredients, flowers used, and design inspiration..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    border: "1.5px solid #cbd5e1",
+                    fontSize: "0.9rem",
+                    boxSizing: "border-box",
+                    fontFamily: "inherit",
+                    lineHeight: 1.5,
+                    backgroundColor: "#ffffff",
+                  }}
+                />
+              </div>
+
+              {/* Specifications / Product Details Points */}
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#334155" }}>
+                    Product Details / Specifications (Bullet Points)
+                  </label>
+                  <span style={{ fontSize: "0.74rem", color: "#db2777", fontWeight: 600 }}>
+                    {specifications.length} {specifications.length === 1 ? "item" : "items"}
+                  </span>
+                </div>
+
+                {specifications.length > 0 ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 10 }}>
+                    {specifications.map((item, idx) => (
+                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontWeight: 700, width: 22, textAlign: "right" }}>
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={item}
+                          onChange={(e) => handleUpdateSpec(idx, e.target.value)}
+                          placeholder="Specification detail..."
+                          style={{
+                            flex: 1,
+                            padding: "8px 12px",
+                            borderRadius: 8,
+                            border: "1.5px solid #e2e8f0",
+                            fontSize: "0.88rem",
+                            backgroundColor: "#ffffff",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSpec(idx)}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 8,
+                            border: "1px solid #fee2e2",
+                            background: "#fff1f2",
+                            color: "#e11d48",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                          title="Delete specification item"
+                          aria-label={`Delete specification ${idx + 1}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: "10px 14px", background: "#f8fafc", borderRadius: 8, border: "1px dashed #cbd5e1", fontSize: "0.78rem", color: "#94a3b8", marginBottom: 10 }}>
+                    No bullet specifications added yet. Add items below.
+                  </div>
+                )}
+
+                {/* Add new spec item row */}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    value={newSpecInput}
+                    onChange={(e) => setNewSpecInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSpec();
+                      }
+                    }}
+                    placeholder="Add specification item (e.g. 12 Fresh Dutch Roses, Eco-friendly wrap)..."
+                    style={{
+                      flex: 1,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      border: "1.5px dashed #cbd5e1",
+                      fontSize: "0.88rem",
+                      backgroundColor: "#f8fafc",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddSpec}
+                    disabled={!newSpecInput.trim()}
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: 8,
+                      background: newSpecInput.trim() ? "#db2777" : "#f1f5f9",
+                      color: newSpecInput.trim() ? "#ffffff" : "#94a3b8",
+                      border: "none",
+                      fontWeight: 600,
+                      fontSize: "0.82rem",
+                      cursor: newSpecInput.trim() ? "pointer" : "default",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>Add Item</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            {/* Field 2: Instructions */}
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
-                Instructions
-              </label>
-              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
-                Product care instructions, usage guidelines, and maintenance information.
+            {/* Subsection B: Instructions & Care */}
+            <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0", marginBottom: 18 }}>
+              <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f172a", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ color: "#db2777" }}>B.</span>
+                <span>Instructions</span>
+              </h4>
+              <div style={{ fontSize: "0.76rem", color: "#64748b", marginBottom: 12 }}>
+                Product care instructions, handling tips, and maintenance guidelines displayed in the Instructions accordion.
               </div>
-              <textarea
-                rows={4}
-                placeholder="Product care instructions, usage guidelines, and maintenance information (e.g., Trim stems at 45 degrees, place in clean water, keep away from direct heat...)"
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 14px",
-                  borderRadius: 10,
-                  border: "1.5px solid #cbd5e1",
-                  fontSize: "0.92rem",
-                  boxSizing: "border-box",
-                  fontFamily: "inherit",
-                  lineHeight: 1.5,
-                  backgroundColor: "#ffffff",
-                }}
-              />
+
+              {/* Instructions Points List */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#334155" }}>
+                    Care &amp; Handling Instructions (Bullet Points)
+                  </label>
+                  <span style={{ fontSize: "0.74rem", color: "#db2777", fontWeight: 600 }}>
+                    {instructionPoints.length} {instructionPoints.length === 1 ? "point" : "points"}
+                  </span>
+                </div>
+
+                {instructionPoints.length > 0 ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 10 }}>
+                    {instructionPoints.map((item, idx) => (
+                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontWeight: 700, width: 22, textAlign: "right" }}>
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={item}
+                          onChange={(e) => handleUpdateInstruction(idx, e.target.value)}
+                          placeholder="Care instruction step..."
+                          style={{
+                            flex: 1,
+                            padding: "8px 12px",
+                            borderRadius: 8,
+                            border: "1.5px solid #e2e8f0",
+                            fontSize: "0.88rem",
+                            backgroundColor: "#ffffff",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveInstruction(idx)}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 8,
+                            border: "1px solid #fee2e2",
+                            background: "#fff1f2",
+                            color: "#e11d48",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                          title="Delete instruction point"
+                          aria-label={`Delete instruction ${idx + 1}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: "10px 14px", background: "#f8fafc", borderRadius: 8, border: "1px dashed #cbd5e1", fontSize: "0.78rem", color: "#94a3b8", marginBottom: 10 }}>
+                    No care instructions added yet. Add points below.
+                  </div>
+                )}
+
+                {/* Add new instruction row */}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    value={newInstructionInput}
+                    onChange={(e) => setNewInstructionInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddInstruction();
+                      }
+                    }}
+                    placeholder="Add instruction (e.g. Cut stems 1-2 inches at a 45-degree angle)..."
+                    style={{
+                      flex: 1,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      border: "1.5px dashed #cbd5e1",
+                      fontSize: "0.88rem",
+                      backgroundColor: "#f8fafc",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddInstruction}
+                    disabled={!newInstructionInput.trim()}
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: 8,
+                      background: newInstructionInput.trim() ? "#db2777" : "#f1f5f9",
+                      color: newInstructionInput.trim() ? "#ffffff" : "#94a3b8",
+                      border: "none",
+                      fontWeight: 600,
+                      fontSize: "0.82rem",
+                      cursor: newInstructionInput.trim() ? "pointer" : "default",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>Add Point</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Optional Care & Quality Subsection */}
+              <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: 14 }}>
+                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#334155", marginBottom: 4 }}>
+                  Care &amp; Quality Subsection (Optional)
+                </label>
+                <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
+                  Highlighted assurance note rendered at the bottom of the Instructions accordion.
+                </div>
+                <input
+                  type="text"
+                  value={careQuality}
+                  onChange={(e) => setCareQuality(e.target.value)}
+                  placeholder="e.g. Handcrafted with utmost care and fresh blooms by Occasions, Calicut."
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: 8,
+                    border: "1.5px solid #cbd5e1",
+                    fontSize: "0.88rem",
+                    boxSizing: "border-box",
+                    backgroundColor: "#ffffff",
+                  }}
+                />
+              </div>
             </div>
 
-            {/* Field 3: Delivery Info */}
-            <div>
-              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
-                Delivery Info
-              </label>
-              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
-                Delivery-related information, important notes, and product-specific delivery details.
+            {/* Subsection C: Delivery Info */}
+            <div style={{ background: "#ffffff", padding: "16px 18px", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+              <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f172a", margin: "0 0 4px", display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ color: "#db2777" }}>C.</span>
+                <span>Delivery Info</span>
+              </h4>
+              <div style={{ fontSize: "0.76rem", color: "#64748b", marginBottom: 12 }}>
+                Delivery-related information points, timing details, and important notes displayed in the Delivery Info accordion.
               </div>
-              <textarea
-                rows={3}
-                placeholder="Delivery-related information, important notes, and product-specific delivery details (e.g., Same-day Calicut express delivery available. Hand-delivered in protective hydration packaging...)"
-                value={deliveryInfo}
-                onChange={(e) => setDeliveryInfo(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "10px 14px",
-                  borderRadius: 10,
-                  border: "1.5px solid #cbd5e1",
-                  fontSize: "0.92rem",
-                  boxSizing: "border-box",
-                  fontFamily: "inherit",
-                  lineHeight: 1.5,
-                  backgroundColor: "#ffffff",
-                }}
-              />
+
+              {/* Delivery Points List */}
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#334155" }}>
+                    Delivery Information Points (Bullet Points)
+                  </label>
+                  <span style={{ fontSize: "0.74rem", color: "#db2777", fontWeight: 600 }}>
+                    {deliveryPoints.length} {deliveryPoints.length === 1 ? "point" : "points"}
+                  </span>
+                </div>
+
+                {deliveryPoints.length > 0 ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 10 }}>
+                    {deliveryPoints.map((item, idx) => (
+                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontWeight: 700, width: 22, textAlign: "right" }}>
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={item}
+                          onChange={(e) => handleUpdateDeliveryPoint(idx, e.target.value)}
+                          placeholder="Delivery information point..."
+                          style={{
+                            flex: 1,
+                            padding: "8px 12px",
+                            borderRadius: 8,
+                            border: "1.5px solid #e2e8f0",
+                            fontSize: "0.88rem",
+                            backgroundColor: "#ffffff",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDeliveryPoint(idx)}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 8,
+                            border: "1px solid #fee2e2",
+                            background: "#fff1f2",
+                            color: "#e11d48",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                          title="Delete delivery point"
+                          aria-label={`Delete delivery point ${idx + 1}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: "10px 14px", background: "#f8fafc", borderRadius: 8, border: "1px dashed #cbd5e1", fontSize: "0.78rem", color: "#94a3b8", marginBottom: 10 }}>
+                    No delivery points added yet. Add points below.
+                  </div>
+                )}
+
+                {/* Add new delivery point row */}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    value={newDeliveryInput}
+                    onChange={(e) => setNewDeliveryInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddDeliveryPoint();
+                      }
+                    }}
+                    placeholder="Add delivery info point (e.g. Same-day Calicut express delivery available until 9 PM)..."
+                    style={{
+                      flex: 1,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      border: "1.5px dashed #cbd5e1",
+                      fontSize: "0.88rem",
+                      backgroundColor: "#f8fafc",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddDeliveryPoint}
+                    disabled={!newDeliveryInput.trim()}
+                    style={{
+                      padding: "8px 14px",
+                      borderRadius: 8,
+                      background: newDeliveryInput.trim() ? "#db2777" : "#f1f5f9",
+                      color: newDeliveryInput.trim() ? "#ffffff" : "#94a3b8",
+                      border: "none",
+                      fontWeight: 600,
+                      fontSize: "0.82rem",
+                      cursor: newDeliveryInput.trim() ? "pointer" : "default",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>Add Point</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Star,
   ChevronDown,
@@ -271,6 +271,39 @@ export default function ProductInfo({
   const [pinCode, setPinCode] = useState("");
   const [cakeMessage, setCakeMessage] = useState("");
   const [cardMessage, setCardMessage] = useState("");
+
+  // Normalized lists for "About the Product" accordions
+  const productIncludesList: string[] = useMemo(() => {
+    const raw: any = product.includes;
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === "string" && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter(Boolean);
+      } catch {
+        return raw.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+      }
+    }
+    return [];
+  }, [product.includes]);
+
+  const productInstructionsList: string[] | null = useMemo(() => {
+    const raw: any = product.instructions;
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === "string" && raw.trim()) {
+      return raw.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+    }
+    return null;
+  }, [product.instructions]);
+
+  const productDeliveryList: string[] | null = useMemo(() => {
+    const raw: any = product.deliveryInfo || product.deliveryText;
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === "string" && raw.trim()) {
+      return raw.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+    }
+    return null;
+  }, [product.deliveryInfo, product.deliveryText]);
   const [validationErrors, setValidationErrors] = useState<{
     location?: string;
   }>({});
@@ -1268,11 +1301,11 @@ export default function ProductInfo({
                   </p>
                 )}
 
-                {product.includes && product.includes.length > 0 && (
+                {productIncludesList.length > 0 && (
                   <>
                     <h4 className={styles.bodySubHeading}>Product Details:</h4>
                     <ul className={styles.bulletList}>
-                      {product.includes.map((item, idx) => (
+                      {productIncludesList.map((item: string, idx: number) => (
                         <li key={idx}>{item}</li>
                       ))}
                     </ul>
@@ -1300,20 +1333,12 @@ export default function ProductInfo({
 
             {openAccordions.instructions && (
               <div className={styles.accordionBody}>
-                {product.instructions ? (
-                  product.instructions.includes("\n") ? (
-                    <ul className={styles.bulletList}>
-                      {product.instructions
-                        .split("\n")
-                        .map((line) => line.trim().replace(/^[-*•]\s*/, ""))
-                        .filter(Boolean)
-                        .map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                    </ul>
-                  ) : (
-                    <p className={styles.bodyParagraph}>{product.instructions}</p>
-                  )
+                {productInstructionsList && productInstructionsList.length > 0 ? (
+                  <ul className={styles.bulletList}>
+                    {productInstructionsList.map((item: string, idx: number) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
                 ) : (
                   <ul className={styles.bulletList}>
                     <li>
@@ -1357,31 +1382,12 @@ export default function ProductInfo({
 
             {openAccordions.delivery && (
               <div className={styles.accordionBody}>
-                {product.deliveryInfo || product.deliveryText ? (
-                  (product.deliveryInfo || product.deliveryText)!.includes("\n") ? (
-                    <ul className={styles.bulletList}>
-                      {(product.deliveryInfo || product.deliveryText)!
-                        .split("\n")
-                        .map((line) => line.trim().replace(/^[-*•]\s*/, ""))
-                        .filter(Boolean)
-                        .map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                    </ul>
-                  ) : (
-                    <ul className={styles.bulletList}>
-                      <li>{product.deliveryInfo || product.deliveryText}</li>
-                      <li>
-                        The image displayed is indicative in nature. Actual product may vary in design based on availability.
-                      </li>
-                      <li>
-                        The chosen delivery time is an estimate and depends on local availability and distance from our Calicut shop (PIN 673001).
-                      </li>
-                      <li>
-                        This product is hand delivered directly by Occasions.
-                      </li>
-                    </ul>
-                  )
+                {productDeliveryList && productDeliveryList.length > 0 ? (
+                  <ul className={styles.bulletList}>
+                    {productDeliveryList.map((item: string, idx: number) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
                 ) : (
                   <ul className={styles.bulletList}>
                     <li>

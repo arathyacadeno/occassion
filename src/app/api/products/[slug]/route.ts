@@ -333,7 +333,17 @@ export async function PUT(
       updates.push(`seo_description = ${addParam(body.seoDescription)}`);
     }
     if (body.attributes !== undefined) {
-      updates.push(`attributes = ${addParam(JSON.stringify(typeof body.attributes === "object" && body.attributes !== null ? body.attributes : {}))}`);
+      let existingAttrs: Record<string, any> = {};
+      try {
+        existingAttrs = JSON.parse(product.attributes || "{}");
+      } catch {
+        existingAttrs = {};
+      }
+      const mergedAttrs = {
+        ...existingAttrs,
+        ...(typeof body.attributes === "object" && body.attributes !== null ? body.attributes : {}),
+      };
+      updates.push(`attributes = ${addParam(JSON.stringify(mergedAttrs))}`);
     }
     if (body.categoryId !== undefined) {
       updates.push(`category_id = ${addParam(body.categoryId)}`);
