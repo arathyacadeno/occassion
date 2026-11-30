@@ -28,22 +28,39 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
     let insertedCount = 0;
 
     for (const p of toInsert) {
+      const lowerName = (p.name || "").toLowerCase();
+      const lowerSlug = (p.slug || "").toLowerCase();
       let categoryId = "cat-flower-bouquet";
       let type = "flower";
 
-      if (p.category === "wreaths") {
+      if (p.category === "wreaths" || lowerName.includes("wreath") || lowerSlug.includes("wreath")) {
         categoryId = "cat-wreath";
         type = "wreath";
-      } else if (p.category === "table-decor") {
+      } else if (
+        p.category === "table-decor" ||
+        lowerName.includes("centerpiece") ||
+        lowerName.includes("candelabra") ||
+        lowerName.includes("arch") ||
+        lowerName.includes("aisle") ||
+        lowerName.includes("garland") ||
+        p.id === "hl-2" || p.id === "hl-3" || p.id === "hl-8" || p.id === "occ-3" || p.id === "occ-8"
+      ) {
         categoryId = "cat-table-decor";
         type = "decor";
-      } else if (p.category === "cakes") {
+      } else if (p.category === "cakes" || lowerName.includes("cake") || lowerSlug.includes("cake") || p.id === "hl-4" || p.id === "hl-7") {
         categoryId = "cat-cakes";
         type = "cake";
-      } else if ((p.category as string) === "flower-basket" || p.basketType !== undefined) {
+      } else if ((p.category as string) === "flower-basket" || p.basketType !== undefined || lowerName.includes("basket") || lowerSlug.includes("basket") || p.id === "hl-5" || p.id === "occ-5") {
         categoryId = "cat-flower-basket";
         type = "basket";
-      } else if (p.id.startsWith("addon-")) {
+      } else if (
+        p.id.startsWith("addon-") ||
+        (p as any).category === "addons" ||
+        lowerName.includes("hamper") ||
+        lowerName.includes("gift set") ||
+        lowerName.includes("gift box") ||
+        p.id === "occ-1" || p.id === "occ-2" || p.id === "occ-4" || p.id === "occ-6" || p.id === "occ-7"
+      ) {
         categoryId = "cat-addons";
         type = "general";
       }

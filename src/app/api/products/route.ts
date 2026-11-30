@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
-import { syncMissingCatalogProducts } from "@/lib/catalogSync";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +24,6 @@ export async function GET(request: Request) {
 
     const auth = getAuthenticatedUser(request);
     const isAdmin = auth?.role === "admin";
-
-    // Auto-sync missing catalog products when accessed by admin
-    if (isAdmin) {
-      await syncMissingCatalogProducts();
-    }
 
     const whereClauses: string[] = [];
     const params: any[] = [];

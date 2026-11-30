@@ -155,20 +155,48 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
 
   // 2. Fetch live published products from Neon PostgreSQL
   let dbRows: any[] = [];
+  let allProductMeta: any[] = [];
   try {
-    dbRows = await sql`
-      SELECT p.*, c.name as category_name, c.slug as category_slug
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-      ORDER BY p.created_at DESC
-    `;
+    const [publishedRows, metaRows] = await Promise.all([
+      sql`
+        SELECT p.*, c.name as category_name, c.slug as category_slug
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.id
+        WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+        ORDER BY p.created_at DESC
+      `,
+      sql`SELECT id, slug, active, status FROM products`,
+    ]);
+    dbRows = publishedRows;
+    allProductMeta = metaRows;
   } catch (e) {
     console.error("Neon category products fetch error:", e);
   }
 
   if (!dbRows || dbRows.length === 0) {
     return baseProducts;
+  }
+
+  // Set of all products that exist in database
+  const dbExistingIds = new Set<string>();
+  const dbExistingSlugs = new Set<string>();
+  // Set of products that are inactive or soft-deleted/archived in database
+  const dbInactiveIds = new Set<string>();
+  const dbInactiveSlugs = new Set<string>();
+
+  for (const m of allProductMeta) {
+    if (m.id) {
+      dbExistingIds.add(m.id.toLowerCase());
+      if (m.active === 0 || m.status === 'archived' || m.status === 'draft') {
+        dbInactiveIds.add(m.id.toLowerCase());
+      }
+    }
+    if (m.slug) {
+      dbExistingSlugs.add(m.slug.toLowerCase());
+      if (m.active === 0 || m.status === 'archived' || m.status === 'draft') {
+        dbInactiveSlugs.add(m.slug.toLowerCase());
+      }
+    }
   }
 
   // Map of live published DB rows by ID and Slug
@@ -188,7 +216,20 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
   // 3. Update base products with live edits from database
   const updatedBaseProducts: Product[] = [];
   for (const bp of baseProducts) {
-    const dbMatch = dbRowById.get(bp.id) || dbRowBySlug.get(bp.slug.toLowerCase());
+    const idKey = (bp.id || "").toLowerCase();
+    const slugKey = (bp.slug || "").toLowerCase();
+
+    // If product is marked inactive/archived/draft in DB, exclude it
+    if (dbInactiveIds.has(idKey) || dbInactiveSlugs.has(slugKey)) {
+      continue;
+    }
+
+    // If product was hard-deleted from database by admin (absent from DB records), exclude it
+    if (allProductMeta.length > 0 && !dbExistingIds.has(idKey) && !dbExistingSlugs.has(slugKey)) {
+      continue;
+    }
+
+    const dbMatch = dbRowById.get(bp.id) || dbRowBySlug.get(slugKey);
     if (dbMatch) {
       if (dbMatch.active === 0 || dbMatch.status === "draft" || dbMatch.status === "archived") {
         continue;

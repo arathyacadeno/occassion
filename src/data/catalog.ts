@@ -4,7 +4,7 @@ export interface Product {
   name: string;
   price: number;
   originalPrice?: number;
-  category: "flower" | "cakes" | "special-occasions" | "our-highlights" | "table-decor" | "wreaths";
+  category: "flower" | "cakes" | "special-occasions" | "our-highlights" | "table-decor" | "wreaths" | "addons";
   categoryLabel: string;
   image: string;
   images: string[];
@@ -27,7 +27,8 @@ export interface Product {
     image: string;
   }[];
   ratingsCount?: number;
-  basketType?: "cane" | "bamboo" | "container";
+  basketType?: "cane" | "bamboo" | "container" | "round" | "oval";
+  addonCategory?: string;
   customizable?: boolean;
   display_order?: number;
   stock?: number;
@@ -2292,8 +2293,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Birthday Flower Gift Set",
     price: 1199,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
+    addonCategory: "Gift Sets",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png",
@@ -2323,8 +2325,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Anniversary Romance Rose Hamper",
     price: 2299,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
+    addonCategory: "Hampers",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-anniversary.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-anniversary.jpg",
@@ -2350,8 +2353,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Cathedral Grand Altar Floral Arch",
     price: 5999,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "table-decor",
+    categoryLabel: "Table Decor",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-church-arrangements.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-church-arrangements.jpg",
@@ -2377,8 +2380,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Valentine's Crimson Luxury Heart",
     price: 1899,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
+    addonCategory: "Gift Boxes",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-wreath.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-wreath.jpg",
@@ -2404,8 +2408,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Mother's Day Pastel Grace Basket",
     price: 1599,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "flower",
+    categoryLabel: "Flower Basket",
+    basketType: "oval",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647364/occasions/products/flower-basket/flower-basket-asiatic-lily-peach-roses-basket.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647364/occasions/products/flower-basket/flower-basket-asiatic-lily-peach-roses-basket.jpg",
@@ -2431,8 +2436,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Congratulations Sunshine Blooms",
     price: 1299,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
+    addonCategory: "Gift Sets",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasions-logo.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasions-logo.png",
@@ -2458,8 +2464,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Get Well Soon Chamomile Meadow",
     price: 1199,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
+    addonCategory: "Gift Sets",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-best-wishes.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-best-wishes.jpg",
@@ -2485,8 +2492,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Candlelit Wedding Aisle Clusters",
     price: 2999,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "table-decor",
+    categoryLabel: "Table Decor",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-table-decor.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-table-decor.jpg",
@@ -2512,8 +2519,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Ferrero Rocher Chocolate",
     price: 100,
 
-    category: "special-occasions",
-    categoryLabel: "Special Occasions",
+    category: "addons",
+    categoryLabel: "Add-ons",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647342/occasions/products/addons/addons-ferrero-rocher-heart.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647342/occasions/products/addons/addons-ferrero-rocher-heart.png",
@@ -2864,8 +2871,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Signature Occasions Bridal Bouquet",
     price: 1899,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "flower",
+    categoryLabel: "Flowers",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg",
@@ -2896,8 +2903,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Royal Casablanca Candelabra Display",
     price: 3499,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "table-decor",
+    categoryLabel: "Table Decor",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-table-decor.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647362/occasions/categories/categories-table-decor.jpg",
@@ -2923,8 +2930,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Ceremonial Jasmine & Marigold Garland",
     price: 1799,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "table-decor",
+    categoryLabel: "Table Decor",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg",
@@ -2950,8 +2957,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Celebration Cake & Floral Hamper Luxe",
     price: 2099,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "cakes",
+    categoryLabel: "Cakes",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647376/occasions/products/flower-bouquet/flower-bouquet-golden-blush-orchid-rose.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647376/occasions/products/flower-bouquet/flower-bouquet-golden-blush-orchid-rose.png",
@@ -2977,8 +2984,9 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Pure White Rose Majesty Basket",
     price: 1999,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "flower",
+    categoryLabel: "Flower Basket",
+    basketType: "round",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647364/occasions/products/flower-basket/flower-basket-asiatic-lily-peach-roses-basket.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647364/occasions/products/flower-basket/flower-basket-asiatic-lily-peach-roses-basket.jpg",
@@ -3004,8 +3012,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Artisan Ombre Butterfly Cake",
     price: 1399,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "cakes",
+    categoryLabel: "Cakes",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647345/occasions/products/cakes/cakes-butterscotch-birthday-drizzle-cake.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647345/occasions/products/cakes/cakes-butterscotch-birthday-drizzle-cake.png",
@@ -3031,8 +3039,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     name: "Grand Altar Floral Sanctuary Arch",
     price: 5999,
 
-    category: "our-highlights",
-    categoryLabel: "Our Highlights",
+    category: "table-decor",
+    categoryLabel: "Table Decor",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-church-arrangements.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647418/occasions/products/general/highlight-church-arrangements.jpg",
@@ -3848,7 +3856,7 @@ export const CATALOG_PRODUCTS: Product[] = [
 ];
 
 export function getProductsByCategory(
-  category: "flower" | "cakes" | "special-occasions" | "our-highlights" | "table-decor" | "wreaths"
+  category: "flower" | "cakes" | "special-occasions" | "our-highlights" | "table-decor" | "wreaths" | "addons"
 ): Product[] {
   return CATALOG_PRODUCTS.filter((p) => p.category === category);
 }
