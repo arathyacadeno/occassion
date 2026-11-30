@@ -76,7 +76,7 @@ export default function StoreBrandingManager() {
   useEffect(() => {
     if (settings) {
       setForm({
-        store_name: settings.store_name || "Occassions",
+        store_name: settings.store_name || "Occasions",
         store_tagline: settings.store_tagline || "",
         store_logo: settings.store_logo || "/images/occasions-logo.png",
         header_logo: settings.header_logo || "/images/occasions-logo.png",

@@ -262,7 +262,7 @@ export default function OrdersPage() {
               <p className={styles.pageSubtitle}>
                 {`Welcome back, ${user?.name || "Customer"}. You have placed ${orders.length} ${
                   orders.length === 1 ? "order" : "orders"
-                } with Occassions Florist.`}
+                } with Occasions Florist.`}
               </p>
             </div>
           </div>

@@ -36,7 +36,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className={styles.paragraph}>
               To operate our e-commerce services and provide a smooth customer experience,
-              Occassion may collect different categories of personal and technical information.
+              Occasions may collect different categories of personal and technical information.
               The information collected depends on the services you use and the details you
               choose to provide.
             </p>
@@ -65,7 +65,7 @@ export default function PrivacyPolicyPage() {
 
             <h3 className={styles.subsectionHeading}>Payment Information</h3>
             <p className={styles.paragraph}>
-              Payments may be processed through third-party payment providers. Occassion may
+              Payments may be processed through third-party payment providers. Occasions may
               receive transaction references, payment status, and limited payment-related
               details required to manage your orders and refunds. Technical Information. We
               may collect your IP address, browser type, device information, pages visited,
@@ -79,7 +79,7 @@ export default function PrivacyPolicyPage() {
               2. How We Use Your Information
             </h2>
             <p className={styles.paragraph}>
-              Occassion uses collected information for legitimate business purposes, subject to
+              Occasions uses collected information for legitimate business purposes, subject to
               applicable legal requirements and any consent that may be necessary. We may use
               your information to:
             </p>
@@ -167,7 +167,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
-                Occassion may use cookies and similar technologies to remember shopping
+                Occasions may use cookies and similar technologies to remember shopping
                 preferences, maintain shopping carts, improve website functionality, understand
                 visitor behaviour, and measure advertising performance.
               </li>
@@ -186,7 +186,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
-                Occassion uses reasonable technical and organisational safeguards to protect
+                Occasions uses reasonable technical and organisational safeguards to protect
                 personal information against unauthorized access, disclosure, alteration, loss, or
                 misuse.
               </li>
@@ -211,7 +211,7 @@ export default function PrivacyPolicyPage() {
               </li>
               <li className={styles.bulletItem}>
                 We encourage you to review their policies before providing personal information.
-                Occassion is not responsible for the privacy practices of third-party websites
+                Occasions is not responsible for the privacy practices of third-party websites
                 that we do not control.
               </li>
             </ul>
@@ -224,7 +224,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
-                Occassion retains personal information for as long as reasonably necessary to
+                Occasions retains personal information for as long as reasonably necessary to
                 fulfil orders, provide customer support, maintain business records, resolve
                 disputes, and meet applicable legal obligations.
               </li>
@@ -242,7 +242,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
-                Occassion may send promotional emails or messages about seasonal collections,
+                Occasions may send promotional emails or messages about seasonal collections,
                 birthday surprises, anniversary gifts, cake offers, flower arrangements, and
                 special occasions where permitted by law.
               </li>
@@ -266,7 +266,7 @@ export default function PrivacyPolicyPage() {
               </li>
             </ul>
 
-            <h3 className={styles.brandName}>Occassions</h3>
+            <h3 className={styles.brandName}>Occasions</h3>
 
             <div className={styles.contactRow} aria-label="Contact Channels">
               {/* WhatsApp */}

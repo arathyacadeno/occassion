@@ -1333,7 +1333,7 @@ export default function ProductInfo({
                   Care &amp; Quality:
                 </h4>
                 <p className={styles.bodyParagraph} style={{ marginBottom: 0 }}>
-                  Handcrafted with utmost care and fresh blooms by Occasions, Calicut.
+                  {product.careQuality || "Handcrafted with utmost care and fresh blooms by Occasions, Calicut."}
                 </p>
               </div>
             )}

@@ -1240,7 +1240,7 @@ export default function HomepageManager() {
                       href: editingOccasion ? p.href : (p.href || `/flower-bouquets?occasion=${autoSlug}`),
                       whatsapp_message: editingOccasion
                         ? p.whatsapp_message
-                        : (p.whatsapp_message || `Hello Occassions Florist Calicut, I would like to order fresh flowers for ${nameVal}.`),
+                        : (p.whatsapp_message || `Hello Occasions Florist Calicut, I would like to order fresh flowers for ${nameVal}.`),
                     }));
                   }}
                   style={{
@@ -1373,7 +1373,7 @@ export default function HomepageManager() {
                   rows={2}
                   value={occasionForm.whatsapp_message}
                   onChange={(e) => setOccasionForm((p) => ({ ...p, whatsapp_message: e.target.value }))}
-                  placeholder="Hello Occassions Florist Calicut, I would like to order fresh flowers for..."
+                  placeholder="Hello Occasions Florist Calicut, I would like to order fresh flowers for..."
                   style={{
                     width: "100%",
                     padding: "8px 12px",

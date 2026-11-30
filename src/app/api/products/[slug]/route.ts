@@ -206,6 +206,7 @@ export async function GET(
         rating: Number(product.rating) || 5.0,
         reviewsCount: Number(product.reviews_count) || 0,
         deliveryInfo: product.delivery_info,
+        careQuality: parsedAttributes?.careQuality || "",
         offers: parsedOffers,
         includes: parsedIncludes,
         tags: parsedTags,

@@ -676,7 +676,7 @@ export default function AdminPage() {
           <div className={styles.loginCard}>
             <ShieldCheck size={44} color="#be185d" style={{ margin: "0 auto 12px" }} />
             <h1 style={{ fontFamily: "var(--font-serif)", color: "#831843", fontSize: "1.6rem", margin: "0 0 8px" }}>
-              Occassions Admin Portal
+              Occasions Admin Portal
             </h1>
             <p style={{ color: "#64748b", fontSize: "0.86rem", margin: "0 0 20px" }}>
               Sign in with administrative credentials to manage flower products, stock, orders, and delivery settings.
@@ -745,7 +745,7 @@ export default function AdminPage() {
         <div className={styles.adminHeader}>
           <div className={styles.titleArea}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <h1>Occassions Management Console</h1>
+              <h1>Occasions Management Console</h1>
             </div>
             <p>Real-time orders, floral inventory, coupons, and delivery logistics</p>
           </div>

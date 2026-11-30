@@ -57,10 +57,10 @@ const DEFAULT_NAV_OCCASIONS: NavOccasionItem[] = [
   { id: "occ-anniversary", name: "Anniversary", slug: "anniversary", href: "/flower-bouquets?occasion=anniversary" },
   { id: "occ-wedding", name: "Wedding", slug: "wedding", href: "/flower-bouquets?occasion=wedding" },
   { id: "occ-best-wishes", name: "Best Wishes", slug: "best-wishes", href: "/flower-bouquets?occasion=best-wishes" },
-  { id: "occ-congratulations", name: "Congratulation", slug: "congratulations", href: "/flower-bouquets?occasion=congratulations" },
+  { id: "occ-congratulations", name: "Congratulations", slug: "congratulations", href: "/flower-bouquets?occasion=congratulations" },
   { id: "occ-thank-you", name: "Thank You", slug: "thank-you", href: "/flower-bouquets?occasion=thank-you" },
   { id: "occ-get-well-soon", name: "Get Well Soon", slug: "get-well-soon", href: "/flower-bouquets?occasion=get-well-soon" },
-  { id: "occ-condolences", name: "Condolence", slug: "condolences", href: "/flower-bouquets?occasion=condolences" },
+  { id: "occ-condolences", name: "Condolences", slug: "condolences", href: "/flower-bouquets?occasion=condolences" },
 ];
 
 interface HeaderProps {
@@ -516,7 +516,7 @@ export default function Header({
         }
         const res = await signup(authForm);
         if (res.success) {
-          setAuthSuccess("Account created successfully! Welcome to Occassions.");
+          setAuthSuccess("Account created successfully! Welcome to Occasions.");
           setTimeout(() => {
             setActiveModal(null);
             setAuthSuccess(null);
@@ -1846,7 +1846,7 @@ export default function Header({
           >
             <div className={styles.modalHeader}>
               <h3 id="signin-modal-title" className={styles.modalTitle}>
-                {authTab === "signin" ? "Sign In to Occassions" : "Create Your Account"}
+                {authTab === "signin" ? "Sign In to Occasions" : "Create Your Account"}
               </h3>
               <button
                 className={styles.modalCloseBtn}
@@ -2182,7 +2182,7 @@ export default function Header({
             <div style={{ marginBottom: 12 }}>
               <img
                 src={settings.header_logo || "/images/logo.png"}
-                alt={settings.store_name || "Occassions - Do it with flowers"}
+                alt={settings.store_name || "Occasions - Do it with flowers"}
                 style={{
                   height: 72,
                   width: "auto",

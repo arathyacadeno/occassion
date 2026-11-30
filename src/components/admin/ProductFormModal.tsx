@@ -54,8 +54,20 @@ export default function ProductFormModal({
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
   const [sku, setSku] = useState("");
   const [shortDescription, setShortDescription] = useState("");
+  // About the Product: A. Description & Specifications
   const [description, setDescription] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [specifications, setSpecifications] = useState<string[]>([]);
+  const [newSpecInput, setNewSpecInput] = useState("");
+
+  // About the Product: B. Care Instructions & Quality
+  const [instructionPoints, setInstructionPoints] = useState<string[]>([]);
+  const [newInstructionInput, setNewInstructionInput] = useState("");
+  const [careQuality, setCareQuality] = useState("");
+
+  // About the Product: C. Delivery Info Points
+  const [deliveryPoints, setDeliveryPoints] = useState<string[]>([]);
+  const [newDeliveryInput, setNewDeliveryInput] = useState("");
+
   const [categoryId, setCategoryId] = useState("");
   const [addonCategory, setAddonCategory] = useState<string>("Chocolates");
   const [showNewCatInput, setShowNewCatInput] = useState(false);
@@ -92,6 +104,75 @@ export default function ProductFormModal({
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Specifications handlers
+  const handleAddSpec = () => {
+    if (!newSpecInput.trim()) return;
+    const lines = newSpecInput
+      .split("\n")
+      .map((s) => s.trim().replace(/^[-*•]\s*/, ""))
+      .filter(Boolean);
+    setSpecifications((prev) => [...prev, ...lines]);
+    setNewSpecInput("");
+  };
+
+  const handleRemoveSpec = (index: number) => {
+    setSpecifications((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleUpdateSpec = (index: number, val: string) => {
+    setSpecifications((prev) => {
+      const copy = [...prev];
+      copy[index] = val;
+      return copy;
+    });
+  };
+
+  // Instruction points handlers
+  const handleAddInstruction = () => {
+    if (!newInstructionInput.trim()) return;
+    const lines = newInstructionInput
+      .split("\n")
+      .map((s) => s.trim().replace(/^[-*•]\s*/, ""))
+      .filter(Boolean);
+    setInstructionPoints((prev) => [...prev, ...lines]);
+    setNewInstructionInput("");
+  };
+
+  const handleRemoveInstruction = (index: number) => {
+    setInstructionPoints((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleUpdateInstruction = (index: number, val: string) => {
+    setInstructionPoints((prev) => {
+      const copy = [...prev];
+      copy[index] = val;
+      return copy;
+    });
+  };
+
+  // Delivery points handlers
+  const handleAddDeliveryPoint = () => {
+    if (!newDeliveryInput.trim()) return;
+    const lines = newDeliveryInput
+      .split("\n")
+      .map((s) => s.trim().replace(/^[-*•]\s*/, ""))
+      .filter(Boolean);
+    setDeliveryPoints((prev) => [...prev, ...lines]);
+    setNewDeliveryInput("");
+  };
+
+  const handleRemoveDeliveryPoint = (index: number) => {
+    setDeliveryPoints((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleUpdateDeliveryPoint = (index: number, val: string) => {
+    setDeliveryPoints((prev) => {
+      const copy = [...prev];
+      copy[index] = val;
+      return copy;
+    });
+  };
+
   // Lock background body scroll cleanly (fixed background, no layout jumps or movement)
   useScrollLock(isOpen);
 
@@ -114,7 +195,59 @@ export default function ProductFormModal({
       setSku(product.sku || "");
       setShortDescription(product.shortDescription || product.short_description || "");
       setDescription(product.description || "");
-      setInstructions(product.instructions || "");
+
+      // Specifications (Product Details / Includes)
+      let initialSpecs: string[] = [];
+      if (Array.isArray(product.includes)) {
+        initialSpecs = product.includes.filter(Boolean);
+      } else if (typeof product.includes === "string" && product.includes.trim()) {
+        try {
+          const parsed = JSON.parse(product.includes);
+          if (Array.isArray(parsed)) initialSpecs = parsed.filter(Boolean);
+          else initialSpecs = product.includes.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+        } catch {
+          initialSpecs = product.includes.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+        }
+      }
+      setSpecifications(initialSpecs);
+      setNewSpecInput("");
+
+      // Care Instructions
+      let initialInst: string[] = [];
+      if (Array.isArray(product.instructions)) {
+        initialInst = product.instructions.filter(Boolean);
+      } else if (typeof product.instructions === "string" && product.instructions.trim()) {
+        initialInst = product.instructions
+          .split("\n")
+          .map((line: string) => line.trim().replace(/^[-*•]\s*/, ""))
+          .filter(Boolean);
+      }
+      setInstructionPoints(initialInst);
+      setNewInstructionInput("");
+
+      // Care & Quality
+      const attrs = typeof product.attributes === "object" && product.attributes !== null ? product.attributes : {};
+      const cq =
+        product.careQuality ||
+        product.care_quality ||
+        attrs?.careQuality ||
+        "Handcrafted with utmost care and fresh blooms by Occasions, Calicut.";
+      setCareQuality(cq);
+
+      // Delivery Points
+      let initialDel: string[] = [];
+      const rawDel = product.deliveryInfo || product.delivery_info;
+      if (Array.isArray(rawDel)) {
+        initialDel = rawDel.filter(Boolean);
+      } else if (typeof rawDel === "string" && rawDel.trim()) {
+        initialDel = rawDel
+          .split("\n")
+          .map((line: string) => line.trim().replace(/^[-*•]\s*/, ""))
+          .filter(Boolean);
+      }
+      setDeliveryPoints(initialDel);
+      setNewDeliveryInput("");
+
       let initialCat = product.categoryId || product.category_id || "";
       if (!initialCat && (product.categorySlug || product.category)) {
         const slug = (product.categorySlug || product.category).toLowerCase().replace(/^cat-/, "");
@@ -171,7 +304,27 @@ export default function ProductFormModal({
       setSku((current) => (current ? current : `SKU-OCC-${Math.floor(100000 + Math.random() * 900000)}`));
       setShortDescription("");
       setDescription("");
-      setInstructions("");
+      setSpecifications([
+        "100% Fresh Handpicked Blooms",
+        "Artisanal Signature Wrapping",
+        "Complimentary Greeting Message Card",
+      ]);
+      setNewSpecInput("");
+      setInstructionPoints([
+        "Cut stems 1-2 inches at a 45-degree angle",
+        "Place in a clean vase filled with cold water",
+        "Remove any leaves that fall below the waterline",
+        "Keep away from direct sunlight, drafts, and heat sources",
+        "Change water and trim stems every 2 days",
+      ]);
+      setNewInstructionInput("");
+      setCareQuality("Handcrafted with utmost care and fresh blooms by Occasions, Calicut.");
+      setDeliveryPoints([
+        "Same-day delivery available across Calicut (PIN 673001)",
+        "Hand-delivered directly in specialized hydration packaging",
+        "Chosen delivery time slot is an estimate based on distance",
+      ]);
+      setNewDeliveryInput("");
       setCategoryId(categories[0]?.id || "cat-flower-bouquet");
       setAddonCategory("Chocolates");
       setFlowerTypeId("");
@@ -365,6 +518,10 @@ export default function ProductFormModal({
 
       const finalSlug = formatSlug(slug.trim() || name.trim()) || `item-${Date.now().toString().slice(-6)}`;
 
+      const finalSpecs = specifications.map((s) => s.trim()).filter(Boolean);
+      const finalInstructions = instructionPoints.map((i) => i.trim()).filter(Boolean);
+      const finalDelivery = deliveryPoints.map((d) => d.trim()).filter(Boolean);
+
       const payload = {
         id: isEditing ? product?.id : undefined,
         name: name.trim(),
@@ -372,7 +529,8 @@ export default function ProductFormModal({
         sku: sku.trim(),
         shortDescription: shortDescription.trim(),
         description: description.trim(),
-        instructions: instructions.trim(),
+        includes: finalSpecs,
+        instructions: finalInstructions.join("\n"),
         categoryId: showNewCatInput && newCatName.trim() ? `cat-${newCatName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : categoryId,
         flowerTypeId: isFlowerProduct && flowerTypeId ? flowerTypeId : undefined,
         occasionId: occasionId || undefined,
@@ -385,9 +543,12 @@ export default function ProductFormModal({
         active: status === "published",
         featured,
         badge: badge.trim() || null,
-        deliveryInfo: deliveryInfo.trim(),
+        deliveryInfo: finalDelivery.length > 0 ? finalDelivery.join("\n") : "Same-day Calicut express delivery available",
         images: images.length > 0 ? images : ["https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg"],
-        attributes,
+        attributes: {
+          ...attributes,
+          careQuality: careQuality.trim() || undefined,
+        },
         addonCategory: isAddonCategory ? addonCategory : undefined,
       };
 

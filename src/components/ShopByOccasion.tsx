@@ -19,7 +19,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png",
     href: "/flower-bouquets?occasion=birthday",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to order fresh flowers for a Birthday celebration.",
+      "Hello Occasions Florist Calicut, I would like to order fresh flowers for a Birthday celebration.",
   },
   {
     id: "anniversary",
@@ -27,7 +27,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-anniversary.jpg",
     href: "/flower-bouquets?occasion=anniversary",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to explore luxury flowers for an Anniversary.",
+      "Hello Occasions Florist Calicut, I would like to explore luxury flowers for an Anniversary.",
   },
   {
     id: "get-well-soon",
@@ -35,7 +35,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-get-well-soon.jpg",
     href: "/flower-bouquets?occasion=get-well-soon",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to order cheerful Get Well Soon flowers.",
+      "Hello Occasions Florist Calicut, I would like to order cheerful Get Well Soon flowers.",
   },
   {
     id: "condolences",
@@ -43,7 +43,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-condolences.jpg",
     href: "/flower-bouquets?occasion=condolences",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to inquire about sympathy and Condolences flowers.",
+      "Hello Occasions Florist Calicut, I would like to inquire about sympathy and Condolences flowers.",
   },
   {
     id: "best-wishes",
@@ -51,7 +51,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-best-wishes.jpg",
     href: "/flower-bouquets?occasion=best-wishes",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to order cheerful Best Wishes flowers.",
+      "Hello Occasions Florist Calicut, I would like to order cheerful Best Wishes flowers.",
   },
   {
     id: "thank-you",
@@ -59,7 +59,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-thank-you.jpg",
     href: "/flower-bouquets?occasion=thank-you",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to send a Thank You flower arrangement.",
+      "Hello Occasions Florist Calicut, I would like to send a Thank You flower arrangement.",
   },
   {
     id: "wedding",
@@ -67,7 +67,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-wedding.jpg",
     href: "/flower-bouquets?occasion=wedding",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to inquire about Wedding floral decor and bridal bouquets.",
+      "Hello Occasions Florist Calicut, I would like to inquire about Wedding floral decor and bridal bouquets.",
   },
   {
     id: "congratulations",
@@ -75,7 +75,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-congratulations.png",
     href: "/flower-bouquets?occasion=congratulations",
     whatsappMessage:
-      "Hello Occassions Florist Calicut, I would like to send Congratulations flower bouquets.",
+      "Hello Occasions Florist Calicut, I would like to send Congratulations flower bouquets.",
   },
 ];
 
@@ -124,7 +124,7 @@ export default function ShopByOccasion({ targetOccasion }: ShopByOccasionProps =
                 whatsappMessage:
                   o.whatsapp_message ||
                   fallbackItem?.whatsappMessage ||
-                  `Hello Occassions Florist Calicut, I would like to order fresh flowers for ${o.name}.`,
+                  `Hello Occasions Florist Calicut, I would like to order fresh flowers for ${o.name}.`,
               };
             });
           if (activeList.length > 0) {

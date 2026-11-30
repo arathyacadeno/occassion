@@ -168,13 +168,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { category } = await params;
   if (category === "bouquets") {
     return {
-      title: "Flower Bouquets | Occassions Florist Calicut",
+      title: "Flower Bouquets | Occasions Florist Calicut",
       description: "Handcrafted fresh floral bouquets featuring premium Dutch roses, lilies, tulips & seasonal blooms.",
     };
   }
   if (category === "baskets" || category === "flower-baskets") {
     return {
-      title: "Flower Baskets | Occassions Florist Calicut",
+      title: "Flower Baskets | Occasions Florist Calicut",
       description: "Artisanal hand-woven baskets brimming with fresh roses, peonies, baby's breath & fragrant greenery.",
     };
   }
@@ -195,7 +195,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     if (rows && rows.length > 0) {
       if (Number(rows[0].is_active) === 0 || rows[0].is_active === false) {
         return {
-          title: "Collection Not Found | Occasions Flower Shop",
+          title: "Collection Not Found | Occasions Florist Calicut",
         };
       }
       dbName = rows[0].name;
@@ -210,10 +210,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const descText = dbDesc || info.description || `Handcrafted fresh floral bouquets featuring premium ${titleName}.`;
 
   return {
-    title: `${titleName} Collection | Occasions Flower Shop Calicut`,
+    title: `${titleName} Collection | Occasions Florist Calicut`,
     description: descText,
     openGraph: {
-      title: `${titleName} - Occasions Flowers`,
+      title: `${titleName} | Occasions`,
       description: descText,
       images: info.heroImage ? [{ url: info.heroImage }] : undefined,
     },

@@ -9,7 +9,7 @@ export async function GET() {
     const settingsRows = (rows || []) as { key: string; value: string }[];
 
     const settings: Record<string, string> = {
-      store_name: "Occassions",
+      store_name: "Occasions",
       store_tagline: "Luxury Florist & Celebration Atelier",
       store_logo: "/images/occasions-logo.png",
       header_logo: "/images/occasions-logo.png",

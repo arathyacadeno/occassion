@@ -31,7 +31,7 @@ export default function HomeClient() {
 
   return (
     <main style={{ minHeight: "100vh", position: "relative", overflowX: "clip", backgroundColor: "#FAD9E3" }}>
-      {/* Navigation Header with dynamic split contrast & official Occassions logo */}
+      {/* Navigation Header with dynamic split contrast & official Occasions logo */}
       <Header
         isDrawerOpen={isDrawerOpen}
         onToggleDrawer={setIsDrawerOpen}

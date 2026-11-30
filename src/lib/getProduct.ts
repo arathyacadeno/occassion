@@ -19,6 +19,13 @@ export function mapDbToProduct(dbProduct: any): Product {
     images = [];
   }
 
+  let attrs: Record<string, any> = {};
+  try {
+    attrs = typeof dbProduct.attributes === "string" ? JSON.parse(dbProduct.attributes || "{}") : (dbProduct.attributes || {});
+  } catch {
+    attrs = {};
+  }
+
   let offers: string[] = [];
   try {
     offers = JSON.parse(dbProduct.offers || "[]");
@@ -72,7 +79,8 @@ export function mapDbToProduct(dbProduct: any): Product {
     reviewsCount: Number(dbProduct.reviews_count) || 18,
     description: dbProduct.description || "Freshly handpicked flowers arranged with care by Occasions artisans.",
     instructions: dbProduct.instructions || undefined,
-    deliveryInfo: dbProduct.delivery_info || dbProduct.deliveryInfo || "Same-day delivery available across Kerala",
+    careQuality: attrs?.careQuality || dbProduct.care_quality || undefined,
+    deliveryInfo: dbProduct.delivery_info || dbProduct.deliveryInfo || "Same-day Calicut express delivery available",
     offers,
     includes,
     badge: dbProduct.badge || undefined,

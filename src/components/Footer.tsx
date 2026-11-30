@@ -273,7 +273,7 @@ export default function Footer() {
 
         {/* ================= COPYRIGHT ================= */}
         <div className={styles.copyrightRow}>
-          © 2026 Occassions - Do it with flowers. All Rights Reserved.
+          © 2026 Occasions - Do it with flowers. All Rights Reserved.
         </div>
       </div>
     </footer>

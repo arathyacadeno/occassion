@@ -35,7 +35,7 @@ export default function TermsOfServicePage() {
               1. Acceptance of Terms
             </h2>
             <p className={styles.paragraph}>
-              Welcome to Occassions (&ldquo;Occasions - Do it with flowers&rdquo;). By accessing or using our
+              Welcome to Occasions (&ldquo;Occasions - Do it with flowers&rdquo;). By accessing or using our
               website, mobile platform, or purchasing fresh floral arrangements, cakes, hampers, or event decor services,
               you agree to be bound by these Terms of Service and our Privacy Policy.
             </p>
@@ -92,7 +92,7 @@ export default function TermsOfServicePage() {
               4. Pricing, Payments &amp; Taxes
             </h2>
             <p className={styles.paragraph}>
-              All prices displayed on the Occassions website are in Indian National Rupees (₹) and include applicable taxes unless specifically stated otherwise.
+              All prices displayed on the Occasions website are in Indian National Rupees (₹) and include applicable taxes unless specifically stated otherwise.
             </p>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>
@@ -134,7 +134,7 @@ export default function TermsOfServicePage() {
               For questions regarding our terms, custom floral commissions, or event decor consultations, contact us directly:
             </p>
             <p className={styles.paragraph}>
-              <strong>Occassions - Do it with flowers</strong><br />
+              <strong>Occasions - Do it with flowers</strong><br />
               Near Y.M.C.A. Junction, Opp. HDFC Bank, Kannur Road, Calicut - 673001, Kerala, India<br />
               Phone / WhatsApp: <a href="https://wa.me/918606464700" target="_blank" rel="noopener noreferrer" style={{ color: "#db2777", fontWeight: 600 }}>+91 8606 464 700</a><br />
               Email: <a href="mailto:occassions.flowers@gmail.com" style={{ color: "#db2777", fontWeight: 600 }}>occassions.flowers@gmail.com</a>

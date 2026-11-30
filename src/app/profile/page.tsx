@@ -198,7 +198,7 @@ export default function ProfilePage() {
             <UserIcon size={48} color="#db2777" style={{ margin: "0 auto 16px" }} />
             <h1 className={styles.pageTitle}>Account Access Required</h1>
             <p className={styles.pageSubtitle} style={{ marginBottom: 24 }}>
-              Please sign in to manage your Occassions floral profile, saved delivery addresses, and order history.
+              Please sign in to manage your Occasions floral profile, saved delivery addresses, and order history.
             </p>
             <Link href="/" className={styles.saveBtn} style={{ textDecoration: "none" }}>
               Go to Home & Sign In

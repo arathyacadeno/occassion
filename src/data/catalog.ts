@@ -12,6 +12,7 @@ export interface Product {
   reviewsCount: number;
   description: string;
   instructions?: string;
+  careQuality?: string;
   deliveryInfo: string;
   offers: string[];
   includes: string[];
@@ -3028,7 +3029,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "hl-8",
     slug: "grand-altar-floral-sanctuary-highlight",
-    name: "Cathedral Grand Altar Floral Arch",
+    name: "Grand Altar Floral Sanctuary Arch",
     price: 5999,
 
     category: "our-highlights",

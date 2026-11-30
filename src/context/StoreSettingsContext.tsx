@@ -22,7 +22,7 @@ export interface StoreSettings {
 }
 
 const defaultSettings: StoreSettings = {
-  store_name: "Occassions",
+  store_name: "Occasions",
   store_tagline: "Luxury Florist & Celebration Atelier",
   store_logo: "/images/occasions-logo.png",
   header_logo: "/images/occasions-logo.png",

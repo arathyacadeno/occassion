@@ -111,6 +111,7 @@ export default function CategoryPage({
           params.get("tab") ||
           params.get("flower") ||
           params.get("type") ||
+          params.get("occasion") ||
           params.get("category");
         if (tabParam) {
           const rawParam = tabParam.toLowerCase().trim();
@@ -126,6 +127,17 @@ export default function CategoryPage({
           );
           if (found) {
             setActiveFilterId(found.id);
+            return;
+          } else {
+            const cleanLabel = rawParam
+              .split(/[-_ ]+/)
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(" ");
+            setTabs((prev) => {
+              if (prev.some((t) => t.id.toLowerCase() === rawParam)) return prev;
+              return [...prev, { id: rawParam, label: cleanLabel }];
+            });
+            setActiveFilterId(rawParam);
             return;
           }
         }
@@ -261,6 +273,62 @@ export default function CategoryPage({
             (text.includes("heart") && !text.includes("heartwarming") && !text.includes("heartfelt"))
           );
         }
+        if (f === "congratulations" || f === "congratulation" || f === "celebrate-success") {
+          return (
+            text.includes("congratulat") ||
+            text.includes("achievement") ||
+            text.includes("celebrat") ||
+            text.includes("milestone") ||
+            text.includes("sunshine") ||
+            text.includes("radiant") ||
+            text.includes("success") ||
+            (p.badge && p.badge.toLowerCase().includes("congratulat"))
+          );
+        }
+        if (f === "get-well-soon" || f === "get well soon" || f === "healing-blooms") {
+          return (
+            text.includes("get well") ||
+            text.includes("recovery") ||
+            text.includes("healing") ||
+            text.includes("chamomile") ||
+            text.includes("uplifting") ||
+            text.includes("brighten") ||
+            text.includes("cheer") ||
+            (p.badge && p.badge.toLowerCase().includes("get well"))
+          );
+        }
+        if (f === "condolences" || f === "condolence" || f === "sympathy" || f === "in-loving-memory") {
+          return (
+            text.includes("condolence") ||
+            text.includes("sympathy") ||
+            text.includes("tribute") ||
+            text.includes("memory") ||
+            text.includes("wreath") ||
+            text.includes("serene") ||
+            (p.badge && (p.badge.toLowerCase().includes("sympathy") || p.badge.toLowerCase().includes("tribute")))
+          );
+        }
+        if (f === "best-wishes" || f === "best wishes" || f === "wishes-blessings") {
+          return (
+            text.includes("wishes") ||
+            text.includes("blessing") ||
+            text.includes("bliss") ||
+            text.includes("joy") ||
+            text.includes("cheer") ||
+            text.includes("radiant") ||
+            text.includes("optimism")
+          );
+        }
+        if (f === "thank-you" || f === "thank you" || f === "with-gratitude") {
+          return (
+            text.includes("thank") ||
+            text.includes("gratitude") ||
+            text.includes("appreciation") ||
+            text.includes("grace") ||
+            text.includes("pastel") ||
+            text.includes("delight")
+          );
+        }
         if (f === "chocolate")
           return (
             text.includes("chocolate") ||
@@ -378,8 +446,14 @@ export default function CategoryPage({
           return text.includes("centerpiece") || text.includes("candelabra");
         if (f === "runner")
           return text.includes("runner") || text.includes("banquet");
-        if (f === "wedding")
-          return text.includes("wedding") || text.includes("ceremony") || text.includes("arch");
+        if (f === "wedding" || f === "wedding-blooms")
+          return (
+            text.includes("wedding") ||
+            text.includes("bridal") ||
+            text.includes("ceremony") ||
+            text.includes("arch") ||
+            text.includes("aisle")
+          );
         if (f === "rustic")
           return text.includes("rustic") || text.includes("burlap") || text.includes("woven");
         if (f === "heart")

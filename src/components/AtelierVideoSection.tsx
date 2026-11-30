@@ -118,7 +118,7 @@ export default function AtelierVideoSection() {
       ref={sectionRef}
       className={`${styles.sectionWrapper || ""} atelier-section-wrapper`}
       id="atelier-film-showcase"
-      aria-label="Occassions Atelier Film"
+      aria-label="Occasions Atelier Film"
       style={{
         width: "100%",
         maxWidth: "1360px",

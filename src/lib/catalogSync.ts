@@ -40,7 +40,7 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
       } else if (p.category === "cakes") {
         categoryId = "cat-cakes";
         type = "cake";
-      } else if (p.category === "flower-basket") {
+      } else if ((p.category as string) === "flower-basket" || p.basketType !== undefined) {
         categoryId = "cat-flower-basket";
         type = "basket";
       } else if (p.id.startsWith("addon-")) {
@@ -75,7 +75,7 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
         );
       }
 
-      const sku = p.sku || `SKU-${p.id.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`;
+      const sku = (p as any).sku || `SKU-${p.id.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`;
       const instructions =
         p.instructions ||
         (type === "wreath"
