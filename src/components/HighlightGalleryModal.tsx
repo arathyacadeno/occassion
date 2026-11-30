@@ -184,7 +184,7 @@ export default function HighlightGalleryModal({
                 className={styles.whatsappButton}
               >
                 <MessageCircle size={16} />
-                <span>Inquire on WhatsApp</span>
+                <span>Enquire on WhatsApp</span>
               </a>
 
               <a href={`tel:${callNumber}`} className={styles.callButton}>

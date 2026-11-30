@@ -154,7 +154,7 @@ export default function ChurchDecorModal({ isOpen, onClose }: ChurchDecorModalPr
                 className={styles.whatsappButton}
               >
                 <MessageCircle size={16} />
-                <span>Inquire on WhatsApp</span>
+                <span>Enquire on WhatsApp</span>
               </a>
 
               <a href="tel:+918606464700" className={styles.callButton}>

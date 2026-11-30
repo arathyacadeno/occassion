@@ -2350,6 +2350,13 @@ export default function Header({
               ▶ About Us
             </Link>
             <Link
+              href="/delivery-information"
+              onClick={() => setDrawerOpen(false)}
+              style={{ color: "inherit", textDecoration: "none" }}
+            >
+              ▶ Delivery Information
+            </Link>
+            <Link
               href="/contact"
               onClick={() => setDrawerOpen(false)}
               style={{ color: "inherit", textDecoration: "none" }}

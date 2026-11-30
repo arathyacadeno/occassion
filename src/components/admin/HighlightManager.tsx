@@ -1939,7 +1939,7 @@ export default function HighlightManager({ onRefresh }: HighlightManagerProps) {
                   >
                     <Info size={18} color="#16a34a" />
                     <span style={{ fontSize: "0.84rem", color: "#166534" }}>
-                      When a customer clicks &quot;Inquire on WhatsApp&quot; or &quot;Call Atelier&quot; in the gallery popup, these numbers will be dialed automatically.
+                      When a customer clicks &quot;Enquire on WhatsApp&quot; or &quot;Call Atelier&quot; in the gallery popup, these numbers will be dialed automatically.
                     </span>
                   </div>
 
@@ -2758,7 +2758,7 @@ export default function HighlightManager({ onRefresh }: HighlightManagerProps) {
                           }}
                         >
                           <MessageCircle size={16} />
-                          <span>Inquire on WhatsApp</span>
+                          <span>Enquire on WhatsApp</span>
                         </a>
 
                         <a

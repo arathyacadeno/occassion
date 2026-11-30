@@ -70,6 +70,12 @@ export const SEARCH_ROUTE_MAP: Record<string, string> = {
   // About
   "about": "/about",
   "about us": "/about",
+
+  // Delivery
+  "delivery": "/delivery-information",
+  "delivery information": "/delivery-information",
+  "delivery coverage": "/delivery-information",
+  "delivery charges": "/delivery-information",
 };
 
 /**
