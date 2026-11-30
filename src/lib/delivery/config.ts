@@ -79,17 +79,20 @@ export interface DeliveryTierEval {
 
 /**
  * Pure calculation helper to evaluate distance against delivery tiers.
- * Strictly implements the predefined distance bands from Shop PIN 673001:
- * - 0–5 km: FREE
+ * Strictly implements the distance bands from Shop PIN 673001:
+ * - 0–5 km: FREE (₹0)
  * - Above 5 km and up to 20 km: ₹150
  * - Above 20 km and up to 30 km: ₹300
  * - Above 30 km and up to 40 km: ₹400
  * - Above 40 km and up to 50 km: ₹500
- * - Above 50 km: Continue adding ₹100 for every additional 10 km band
+ * - Beyond 50 km: Continuous distance-based pricing (+₹100 for every additional 10 km band)
+ *
+ * Supports configurable database tiers when provided, dynamically calculating charges
+ * and continuing the continuous pricing pattern beyond the highest tier.
  */
 export function calculateDeliveryChargeFromDistance(
   distanceKm: number,
-  _customTiers?: DeliveryTierEval[]
+  customTiers?: DeliveryTierEval[]
 ): {
   charge: number;
   tier_label: string;
@@ -105,7 +108,54 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // 0–5 km: FREE
+  // 1. If custom tiers (from database or configuration) are provided, evaluate them
+  const activeTiers =
+    customTiers && customTiers.length > 0
+      ? customTiers
+          .filter((t) => t.active !== 0)
+          .sort((a, b) => a.min_km - b.min_km || a.max_km - b.max_km)
+      : null;
+
+  if (activeTiers && activeTiers.length > 0) {
+    // Check if distance falls within any defined tier
+    for (const tier of activeTiers) {
+      const minCheck = tier.min_km === 0 ? distanceKm >= 0 : distanceKm > tier.min_km;
+      if (minCheck && distanceKm <= tier.max_km) {
+        const label =
+          tier.label ||
+          (tier.charge === 0 ? "Free delivery" : `₹${tier.charge} delivery charge`);
+        return {
+          charge: tier.charge,
+          tier_label: label,
+          serviceable: true,
+          message:
+            tier.charge === 0
+              ? `Delivery available (${label} within ${tier.max_km} km)`
+              : `Delivery available (${label})`,
+        };
+      }
+    }
+
+    // Beyond highest configured tier: continue continuous distance-based pricing (+₹100 per 10 km)
+    const highestTier = activeTiers[activeTiers.length - 1];
+    if (distanceKm > highestTier.max_km) {
+      const baseKm = highestTier.max_km;
+      const baseCharge = highestTier.charge;
+      const extraKm = distanceKm - baseKm;
+      const additionalBands = Math.ceil(extraKm / 10.0);
+      const charge = baseCharge + additionalBands * 100;
+      const label = `₹${charge} delivery charge`;
+      return {
+        charge,
+        tier_label: label,
+        serviceable: true,
+        message: `Delivery available (${label})`,
+      };
+    }
+  }
+
+  // 2. Default Configured Slabs from Shop PIN 673001:
+  // - 0–5 km: Free (₹0)
   if (distanceKm <= 5.0) {
     return {
       charge: 0,
@@ -115,7 +165,7 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // Above 5 km and up to 20 km: ₹150
+  // - Above 5 km and up to 20 km: ₹150
   if (distanceKm <= 20.0) {
     return {
       charge: 150,
@@ -125,7 +175,7 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // Above 20 km and up to 30 km: ₹300
+  // - Above 20 km and up to 30 km: ₹300
   if (distanceKm <= 30.0) {
     return {
       charge: 300,
@@ -135,7 +185,7 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // Above 30 km and up to 40 km: ₹400
+  // - Above 30 km and up to 40 km: ₹400
   if (distanceKm <= 40.0) {
     return {
       charge: 400,
@@ -145,7 +195,7 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // Above 40 km and up to 50 km: ₹500
+  // - Above 40 km and up to 50 km: ₹500
   if (distanceKm <= 50.0) {
     return {
       charge: 500,
@@ -155,7 +205,7 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // Above 50 km: Continue adding ₹100 for every additional 10 km band
+  // - Beyond 50 km: Continue the same distance-based pricing pattern (₹100 for every additional 10 km)
   const extraKm = distanceKm - 50.0;
   const additionalBands = Math.ceil(extraKm / 10.0);
   const charge = 500 + additionalBands * 100;

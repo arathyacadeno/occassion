@@ -117,9 +117,35 @@ export default function ProductInfo({
     product.name.toLowerCase().includes("tuberose") ||
     (product.description && (product.description.toLowerCase().includes("rajnigandha") || product.description.toLowerCase().includes("tuberose")));
 
-  const isStemBased = isOrchid || isChrysanthemum || isSunflower || isRose || isCarnation || isLily || isGladiolus || isRajnigandha;
+  const isCake = product.category === "cakes" || product.id.startsWith("cake-") || Boolean(product.slug?.includes("cake"));
+  const isBasket =
+    product.basketType !== undefined ||
+    product.id.startsWith("flower-basket-") ||
+    product.id.startsWith("addon-basket-") ||
+    product.id === "flower-9" ||
+    product.id === "flower-10" ||
+    Boolean(product.categoryLabel?.toLowerCase().includes("basket")) ||
+    Boolean(product.slug?.toLowerCase().includes("basket")) ||
+    Boolean(product.name?.toLowerCase().includes("basket")) ||
+    Boolean(product.slug?.toLowerCase().includes("container")) ||
+    Boolean(product.name?.toLowerCase().includes("container"));
 
-  const isBouquet = isFlowerBouquet(product);
+  const isWreath =
+    product.category === "wreaths" ||
+    product.id.includes("wreath") ||
+    product.slug?.includes("wreath") ||
+    product.name.toLowerCase().includes("wreath");
+
+  const isBouquet = isFlowerBouquet(product) && !isBasket && !isWreath && !isCake;
+  const isFlower = product.category === "flower" || isBouquet || isBasket;
+
+  const isStemBased =
+    !isBasket &&
+    !isWreath &&
+    !isCake &&
+    isBouquet &&
+    (isOrchid || isChrysanthemum || isSunflower || isRose || isCarnation || isLily || isGladiolus || isRajnigandha);
+
   const pricePerFlower = getPricePerFlower(product);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
   const [customFlowerQty, setCustomFlowerQty] = useState<number>(12);
@@ -128,32 +154,15 @@ export default function ProductInfo({
   React.useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("customize") === "true" && isBouquet) {
+      if (params.get("customize") === "true" && isBouquet && !isBasket) {
         setIsCustomMode(true);
       }
     }
-  }, [isBouquet]);
+  }, [isBouquet, isBasket]);
 
   const [customStems, setCustomStems] = useState<number>(8);
 
-  const isCake = product.category === "cakes" || product.id.startsWith("cake-") || Boolean(product.slug?.includes("cake"));
-  const isBasket =
-    product.basketType !== undefined ||
-    product.id.startsWith("flower-basket-") ||
-    product.id === "flower-9" ||
-    product.id === "flower-10" ||
-    Boolean(product.slug?.toLowerCase().includes("basket")) ||
-    Boolean(product.name?.toLowerCase().includes("basket")) ||
-    Boolean(product.slug?.toLowerCase().includes("container")) ||
-    Boolean(product.name?.toLowerCase().includes("container"));
-  const isFlower = product.category === "flower" || isBouquet;
-  const isWreath =
-    product.category === "wreaths" ||
-    product.id.includes("wreath") ||
-    product.slug?.includes("wreath") ||
-    product.name.toLowerCase().includes("wreath");
-
-  // Resolve variants if explicitly defined, for cakes (weight options), or for lily products
+  // Resolve variants if explicitly defined, for cakes (weight options), or for bouquets
   const variants: ProductVariant[] | null =
     product.variants && product.variants.length > 0
       ? product.variants
@@ -184,7 +193,7 @@ export default function ProductInfo({
             image: product.image,
           },
         ]
-      : isStemBased
+      : !isBasket && !isWreath && isBouquet && isStemBased
       ? [
           {
             id: "6-stems",
@@ -205,7 +214,7 @@ export default function ProductInfo({
             image: product.images?.[0] || product.image,
           },
         ]
-      : isBouquet
+      : !isBasket && !isWreath && isBouquet
       ? [
           {
             id: "classic",
@@ -242,13 +251,13 @@ export default function ProductInfo({
 
   const customBouquetPrice = pricePerFlower * customFlowerQty;
 
-  const activePrice = isCustomMode
+  const activePrice = isCustomMode && !isBasket
     ? customBouquetPrice
     : selectedVariant
     ? selectedVariant.price
     : product.price;
 
-  const activeOriginalPrice = isCustomMode
+  const activeOriginalPrice = isCustomMode && !isBasket
     ? Math.round(customBouquetPrice * 1.15)
     : selectedVariant
     ? selectedVariant.originalPrice

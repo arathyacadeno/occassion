@@ -92,6 +92,14 @@ export async function getProduct(category: string, slug: string): Promise<Produc
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE p.slug = ${decodedSlug} OR p.id = ${decodedSlug}
+      ORDER BY 
+        CASE 
+          WHEN p.id = ${decodedSlug} THEN 0
+          WHEN p.slug = ${decodedSlug} AND p.id NOT LIKE 'addon-%' THEN 1
+          WHEN p.id NOT LIKE 'addon-%' THEN 2
+          ELSE 3
+        END ASC,
+        p.id ASC
       LIMIT 1
     `;
     if (rows && rows.length > 0) {
@@ -159,7 +167,13 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
   const dbRowBySlug = new Map<string, any>();
   for (const r of dbRows) {
     if (r.id) dbRowById.set(r.id, r);
-    if (r.slug) dbRowBySlug.set(r.slug.toLowerCase(), r);
+    if (r.slug) {
+      const slugKey = r.slug.toLowerCase();
+      // Only set slug map if not already present or if current row is a primary storefront product (not an addon)
+      if (!dbRowBySlug.has(slugKey) || (!r.id.startsWith("addon-") && !(r.slug || "").startsWith("addon-"))) {
+        dbRowBySlug.set(slugKey, r);
+      }
+    }
   }
 
   // 3. Update base products with live edits from database

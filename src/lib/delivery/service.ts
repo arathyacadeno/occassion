@@ -455,8 +455,7 @@ export async function checkDeliveryAsync(
       area: null,
       district: null,
       state: null,
-      message:
-        "Please enter a valid 6-digit Indian PIN code.",
+      message: "Invalid PIN code. Please enter a valid 6-digit Indian PIN code.",
       tier_label: null,
     };
   }
@@ -607,8 +606,7 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
       area: null,
       district: null,
       state: null,
-      message:
-        "Please enter a valid 6-digit Indian PIN code.",
+      message: "Invalid PIN code. Please enter a valid 6-digit Indian PIN code.",
       tier_label: null,
     };
   }

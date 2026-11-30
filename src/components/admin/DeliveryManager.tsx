@@ -454,14 +454,14 @@ export default function DeliveryManager() {
               <span>Serviceable Radius</span>
             </div>
             <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "#047857", marginBottom: 4 }}>
-              Up to {settings.max_serviceable_km} km
+              Base Slabs: 0–{settings.max_serviceable_km || 50} km
             </div>
-            <div style={{ fontSize: "0.85rem", color: "#e11d48", fontWeight: 600 }}>
-              &gt; {settings.max_serviceable_km} km: Automatic non-serviceable reject
+            <div style={{ fontSize: "0.85rem", color: "#059669", fontWeight: 600 }}>
+              &gt; {settings.max_serviceable_km || 50} km: Continuous Delivery (+₹100 / 10 km)
             </div>
           </div>
-          <div style={{ marginTop: 12, fontSize: "0.78rem", color: "#94a3b8" }}>
-            Addresses outside this radius cannot place online deliveries.
+          <div style={{ marginTop: 12, fontSize: "0.78rem", color: "#64748b" }}>
+            Deliveries beyond 50 km are supported with continuous distance-based pricing.
           </div>
         </div>
       </div>
@@ -595,24 +595,24 @@ export default function DeliveryManager() {
                 </tr>
               ))}
 
-              {/* Beyond Serviceable Radius Non-Serviceable Row */}
-              <tr style={{ background: "#fafafa" }}>
-                <td style={{ padding: "14px 16px", fontWeight: 600, color: "#64748b" }}>
-                  &gt; {settings.max_serviceable_km} km
+              {/* Beyond Base Slabs Continuous Delivery Row */}
+              <tr style={{ background: "#f8fafc" }}>
+                <td style={{ padding: "14px 16px", fontWeight: 600, color: "#0f172a" }}>
+                  &gt; {settings.max_serviceable_km || 50} km
                 </td>
-                <td style={{ padding: "14px 16px", color: "#e11d48", fontWeight: 700 }}>
-                  Not Serviceable
+                <td style={{ padding: "14px 16px", color: "#059669", fontWeight: 700 }}>
+                  ₹500 + ₹100 / 10 km
                 </td>
-                <td style={{ padding: "14px 16px", color: "#64748b" }}>
-                  Outside Delivery Zone
+                <td style={{ padding: "14px 16px", color: "#334155" }}>
+                  Extended Continuous Distance Delivery
                 </td>
                 <td style={{ padding: "14px 16px" }}>
                   <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#15803d", background: "#dcfce7", padding: "4px 8px", borderRadius: 6 }}>
                     Active Rule
                   </span>
                 </td>
-                <td style={{ padding: "14px 16px", textAlign: "right", color: "#94a3b8", fontSize: "0.8rem" }}>
-                  System Boundary
+                <td style={{ padding: "14px 16px", textAlign: "right", color: "#64748b", fontSize: "0.8rem" }}>
+                  Continuous Slab
                 </td>
               </tr>
             </tbody>

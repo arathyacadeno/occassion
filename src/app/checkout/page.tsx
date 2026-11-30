@@ -29,6 +29,7 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [deliveryPin, setDeliveryPin] = useState<string>("");
   const [deliveryCharge, setDeliveryCharge] = useState<number | null>(null);
+  const [deliveryDistance, setDeliveryDistance] = useState<number | null>(null);
 
   const displayItems =
     checkoutItems.length > 0
@@ -66,6 +67,12 @@ export default function CheckoutPage() {
         .then((data) => {
           if (data && data.serviceable) {
             setDeliveryCharge(typeof data.delivery_charge === "number" ? data.delivery_charge : 0);
+            if (typeof data.distance_km === "number") {
+              setDeliveryDistance(data.distance_km);
+            }
+          } else {
+            setDeliveryCharge(null);
+            setDeliveryDistance(null);
           }
         })
         .catch(() => {});
@@ -194,7 +201,7 @@ export default function CheckoutPage() {
               <div className={styles.summaryMetaList}>
                 <div className={styles.metaRow}>
                   <span className={styles.metaTitle}>
-                    Delivery {deliveryPin ? `(PIN: ${deliveryPin})` : ""}
+                    Delivery {deliveryPin ? `(PIN: ${deliveryPin}${deliveryDistance !== null ? `, ${deliveryDistance} km` : ""})` : ""}
                   </span>
                   {deliveryCharge === 0 ? (
                     <span className={styles.freeDeliveryTag}>
@@ -260,9 +267,9 @@ export default function CheckoutPage() {
               <div className={styles.sideCostRow}>
                 <span>Delivery</span>
                 {deliveryCharge === 0 ? (
-                  <span className={styles.greenText}>FREE</span>
+                  <span className={styles.greenText}>FREE {deliveryDistance !== null ? `(${deliveryDistance} km)` : ""}</span>
                 ) : deliveryCharge !== null && deliveryCharge > 0 ? (
-                  <span>₹{deliveryCharge.toLocaleString("en-IN")}</span>
+                  <span>₹{deliveryCharge.toLocaleString("en-IN")} {deliveryDistance !== null ? `(${deliveryDistance} km)` : ""}</span>
                 ) : (
                   <span>At payment</span>
                 )}
