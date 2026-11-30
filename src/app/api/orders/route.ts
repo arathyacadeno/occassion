@@ -5,6 +5,7 @@ import { checkDeliveryAsync } from "@/lib/delivery/service";
 import { isSpecificOrCustomSlot, CUSTOM_DELIVERY_FEE } from "@/lib/delivery/schedule";
 import { ADDON_PRODUCTS } from "@/data/addons";
 import { sendWhatsAppToOwner, sendCustomerOrderNotification } from "@/lib/whatsapp/service";
+import { sendCustomerOrderConfirmationEmail, sendAdminNewOrderNotification, OrderEmailData } from "@/lib/email";
 
 export async function GET(request: Request) {
   try {
@@ -587,6 +588,56 @@ export async function POST(request: Request) {
       }
     } catch (wpErr) {
       console.warn("WhatsApp notification error on order create:", wpErr);
+    }
+
+    // 10. Send automated confirmation & alert emails via Resend SDK
+    try {
+      const orderEmailPayload: OrderEmailData = {
+        orderId,
+        customerName,
+        customerEmail,
+        customerPhone,
+        items: validatedOrderItems.map((it) => ({
+          name: it.productName,
+          quantity: it.quantity,
+          price: it.productPrice,
+          subtotal: it.subtotal,
+        })),
+        subtotal: verifiedSubtotal,
+        deliveryCharge: verifiedDeliveryCharge,
+        discount: verifiedDiscount,
+        finalAmount,
+        paymentMethod: isCod ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
+        paymentStatus: isCod ? "pending" : "pending",
+        deliveryAddress: {
+          receiverName: delivery?.receiverName || delivery?.fullName || customerName,
+          receiverMobile: delivery?.receiverMobile || delivery?.phone || customerPhone,
+          houseBuilding: delivery?.houseBuilding || delivery?.house || "",
+          street: delivery?.street || "",
+          landmark: delivery?.landmark || delivery?.area || "",
+          city: delivery?.city || "Kozhikode (Calicut)",
+          state: delivery?.state || "Kerala",
+          pinCode: delivery?.pinCode || "",
+          deliveryDate: delivery?.deliveryDate || "",
+          deliveryTime: delivery?.deliveryTime || "",
+        },
+        notes: notes || "",
+        createdAt: now,
+      };
+
+      // Customer Order Confirmation Email
+      if (customerEmail && customerEmail.includes("@")) {
+        sendCustomerOrderConfirmationEmail(orderEmailPayload).catch((err) =>
+          console.warn("[Email Service] Failed sending customer order confirmation email:", err?.message || err)
+        );
+      }
+
+      // Admin New Order Alert Email
+      sendAdminNewOrderNotification(orderEmailPayload).catch((err) =>
+        console.warn("[Email Service] Failed sending admin new order notification email:", err?.message || err)
+      );
+    } catch (emailErr) {
+      console.warn("[Email Service] Error preparing order notification emails:", emailErr);
     }
 
     return NextResponse.json({

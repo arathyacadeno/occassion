@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { hashPassword, signUserToken } from "@/lib/auth/jwt";
+import { sendCustomerRegistrationEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -75,6 +76,14 @@ export async function POST(request: Request) {
       INSERT INTO users (id, name, email, phone, password_hash, role, created_at, updated_at)
       VALUES (${userId}, ${cleanName}, ${cleanEmail}, ${cleanPhone}, ${passwordHash}, 'customer', ${now}, ${now})
     `;
+
+    // Dispatch welcome email asynchronously via Resend
+    sendCustomerRegistrationEmail({
+      name: cleanName,
+      email: cleanEmail,
+    }).catch((emailErr) => {
+      console.warn("[Email Service] Failed to send welcome email to new customer:", emailErr?.message || emailErr);
+    });
 
     const user = {
       id: userId,

@@ -1,14 +1,49 @@
+import { Resend } from "resend";
 import nodemailer from "nodemailer";
+import {
+  customerWelcomeHtml,
+  customerOrderConfirmationHtml,
+  customerPaymentConfirmationHtml,
+  adminNewOrderAlertHtml,
+  adminPaymentNotificationHtml,
+  OrderEmailData,
+} from "./emailTemplates";
+
+// Centralized configuration
+const DEFAULT_SENDER = "Occasions <noreply@occasionswithflowers.com>";
+export const STORE_SUPPORT_EMAIL = "occasionswithflowers@gmail.com";
+export const STORE_OWNER_EMAIL = process.env.OWNER_EMAIL || "occasionswithflowers@gmail.com";
+
+let resendInstance: Resend | null = null;
 
 /**
- * Returns a configured Nodemailer transporter.
- * Seamlessly supports:
- * 1. Resend via API Key (host: smtp.resend.com, port: 465, secure: true)
- * 2. Custom SMTP provider (via EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS)
- * 3. Gmail SMTP (via EMAIL_USER / GMAIL_USER and EMAIL_PASS / GMAIL_APP_PASSWORD)
+ * Returns a configured Resend SDK client instance if RESEND_API_KEY is present
+ */
+export function getResendClient(): Resend | null {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) return null;
+  if (!resendInstance) {
+    resendInstance = new Resend(apiKey);
+  }
+  return resendInstance;
+}
+
+/**
+ * Returns the configured sender email address
+ * Follows RESEND_FROM_EMAIL environment variable, defaulting to verified domain sender.
+ */
+export function getSenderEmail(): string {
+  const from =
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    process.env.EMAIL_FROM?.trim() ||
+    DEFAULT_SENDER;
+  return from;
+}
+
+/**
+ * Backward-compatible Nodemailer Transporter for fallback
  */
 export function getEmailTransporter() {
-  // 1. Resend SMTP integration (Zero external SDK required)
   if (process.env.RESEND_API_KEY) {
     return nodemailer.createTransport({
       host: "smtp.resend.com",
@@ -21,7 +56,6 @@ export function getEmailTransporter() {
     });
   }
 
-  // 2. Custom SMTP Host (SendGrid, Mailgun, Brevo, AWS SES, etc.)
   if (process.env.EMAIL_HOST) {
     const port = Number(process.env.EMAIL_PORT) || 587;
     return nodemailer.createTransport({
@@ -35,7 +69,6 @@ export function getEmailTransporter() {
     });
   }
 
-  // 3. Gmail SMTP fallback
   const user = process.env.EMAIL_USER || process.env.GMAIL_USER;
   const pass = (process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
 
@@ -53,19 +86,234 @@ export function getEmailTransporter() {
 }
 
 /**
- * Returns the default sender address for store notifications and marketing campaigns
+ * Options for sending emails
  */
-export function getSenderEmail(): string {
-  const from =
-    process.env.EMAIL_FROM ||
-    process.env.EMAIL_USER ||
-    process.env.GMAIL_USER ||
-    "occassions.flowers@gmail.com";
-  return from.trim();
+export interface SendEmailOptions {
+  to: string | string[];
+  subject: string;
+  html: string;
+  text?: string;
+  from?: string;
+  replyTo?: string | string[];
 }
 
 /**
- * Sends a notification email to the store owner when a customer submits the contact form
+ * Centralized, reusable email sending service.
+ * Primary: Resend SDK (https://resend.com)
+ * Fallback: Nodemailer SMTP
+ */
+export async function sendEmail({
+  to,
+  subject,
+  html,
+  text,
+  from,
+  replyTo,
+}: SendEmailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const sender = from || getSenderEmail();
+  const replyAddress = replyTo || STORE_SUPPORT_EMAIL;
+  const recipients = Array.isArray(to) ? to : [to];
+
+  // Sanitize recipients
+  const cleanRecipients = recipients
+    .map((r) => (r || "").trim())
+    .filter((r) => r.length > 0 && r.includes("@"));
+
+  if (cleanRecipients.length === 0) {
+    console.warn("[Email Service] No valid recipients provided for email:", subject);
+    return { success: false, error: "No valid recipient email address" };
+  }
+
+  // 1. Primary: Resend Official SDK
+  const resend = getResendClient();
+  if (resend) {
+    try {
+      const response = await resend.emails.send({
+        from: sender,
+        to: cleanRecipients,
+        replyTo: replyAddress,
+        subject,
+        html,
+        text: text || htmlToPlainText(html),
+      });
+
+      if (response.error) {
+        console.error(
+          `[Resend Email] API Error sending "${subject}" to ${cleanRecipients.join(", ")}:`,
+          response.error.message || response.error
+        );
+        // Fall through to SMTP fallback below if available
+      } else if (response.data?.id) {
+        console.log(
+          `[Resend Email] Dispatched "${subject}" to ${cleanRecipients.join(", ")} (ID: ${response.data.id})`
+        );
+        return { success: true, messageId: response.data.id };
+      }
+    } catch (resendErr: any) {
+      console.error(
+        `[Resend Email] Network/SDK exception sending "${subject}":`,
+        resendErr?.message || resendErr
+      );
+      // Fall through to SMTP fallback below
+    }
+  }
+
+  // 2. Fallback: SMTP Transporter (Nodemailer)
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    try {
+      const info = await transporter.sendMail({
+        from: sender,
+        to: cleanRecipients.join(", "),
+        replyTo: Array.isArray(replyAddress) ? replyAddress.join(", ") : replyAddress,
+        subject,
+        html,
+        text: text || htmlToPlainText(html),
+      });
+      console.log(
+        `[SMTP Email Fallback] Dispatched "${subject}" to ${cleanRecipients.join(", ")} (ID: ${info.messageId})`
+      );
+      return { success: true, messageId: info.messageId };
+    } catch (smtpErr: any) {
+      console.error(`[SMTP Email Fallback] Error sending "${subject}":`, smtpErr?.message || smtpErr);
+      return { success: false, error: smtpErr?.message || "Failed to dispatch email via SMTP" };
+    }
+  }
+
+  // If no credentials configured
+  console.warn(
+    `[Email Service] Neither RESEND_API_KEY nor SMTP credentials configured. Email to ${cleanRecipients.join(", ")} was skipped safely.`
+  );
+  return { success: false, error: "Email credentials not configured" };
+}
+
+/**
+ * Strips HTML tags to generate a basic plaintext email preview
+ */
+function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<br\s*[\/]?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .trim();
+}
+
+// =========================================================================
+// Workflows: Customer Emails
+// =========================================================================
+
+/**
+ * Customer Registration Confirmation / Welcome Email
+ */
+export async function sendCustomerRegistrationEmail({
+  name,
+  email,
+}: {
+  name: string;
+  email: string;
+}) {
+  if (!email || !email.includes("@")) return { success: false, error: "Invalid email" };
+
+  const html = customerWelcomeHtml({ name, email });
+  return sendEmail({
+    to: email,
+    subject: `Welcome to Occasions, ${name}! 🌸`,
+    html,
+  });
+}
+
+/**
+ * Customer Order Confirmation Email
+ */
+export async function sendCustomerOrderConfirmationEmail(orderData: OrderEmailData) {
+  if (!orderData.customerEmail || !orderData.customerEmail.includes("@")) {
+    return { success: false, error: "No customer email provided" };
+  }
+
+  const cleanId = orderData.orderId.replace(/^#+/, "");
+  const html = customerOrderConfirmationHtml(orderData);
+  return sendEmail({
+    to: orderData.customerEmail,
+    subject: `Order Confirmed: #${cleanId} - Occasions Florist`,
+    html,
+  });
+}
+
+/**
+ * Customer Successful Payment Confirmation Email
+ */
+export async function sendCustomerPaymentConfirmationEmail(data: {
+  orderId: string;
+  customerName: string;
+  customerEmail: string;
+  amount: number;
+  paymentId: string;
+  paymentMethod?: string;
+  items?: any[];
+}) {
+  if (!data.customerEmail || !data.customerEmail.includes("@")) {
+    return { success: false, error: "No customer email provided" };
+  }
+
+  const cleanId = data.orderId.replace(/^#+/, "");
+  const html = customerPaymentConfirmationHtml(data);
+  return sendEmail({
+    to: data.customerEmail,
+    subject: `Payment Successful for Order #${cleanId} - Occasions`,
+    html,
+  });
+}
+
+// =========================================================================
+// Workflows: Admin Emails
+// =========================================================================
+
+/**
+ * Admin New Order Notification
+ */
+export async function sendAdminNewOrderNotification(orderData: OrderEmailData) {
+  const adminEmail = STORE_OWNER_EMAIL;
+  const cleanId = orderData.orderId.replace(/^#+/, "");
+  const html = adminNewOrderAlertHtml(orderData);
+
+  return sendEmail({
+    to: adminEmail,
+    subject: `🌸 [New Order #${cleanId}] ${orderData.customerName} - ₹${orderData.finalAmount}`,
+    html,
+  });
+}
+
+/**
+ * Admin Successful Payment Notification
+ */
+export async function sendAdminPaymentNotification(data: {
+  orderId: string;
+  customerName: string;
+  amount: number;
+  paymentId: string;
+  paymentMethod?: string;
+}) {
+  const adminEmail = STORE_OWNER_EMAIL;
+  const cleanId = data.orderId.replace(/^#+/, "");
+  const html = adminPaymentNotificationHtml(data);
+
+  return sendEmail({
+    to: adminEmail,
+    subject: `💳 [Payment Verified] Order #${cleanId} - ₹${data.amount}`,
+    html,
+  });
+}
+
+/**
+ * Contact Form Inquiry Notification (Preserves original signature for backward compatibility)
  */
 export async function sendContactNotification({
   name,
@@ -80,87 +328,65 @@ export async function sendContactNotification({
   subject?: string;
   message: string;
 }) {
-  const recipient = (process.env.OWNER_EMAIL || "occassions.flowers@gmail.com").trim();
-  const transporter = getEmailTransporter();
+  const recipient = STORE_OWNER_EMAIL;
+  const inquirySubject = subject ? subject.trim() : "General Website Inquiry";
 
-  if (!transporter) {
-    console.warn(
-      "[Email Service] EMAIL_USER or EMAIL_PASS (Gmail App Password) is not configured in .env.local. Inquiry saved to database, but notification email was not dispatched."
-    );
-    return { sent: false, reason: "credentials_not_configured" };
-  }
-
-  const senderUser = process.env.EMAIL_USER || recipient;
-
-  const htmlContent = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 14px; background-color: #ffffff;">
-      <div style="text-align: center; margin-bottom: 24px; border-bottom: 2px solid #E90046; padding-bottom: 18px;">
-        <h1 style="color: #E90046; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em;">Occasions Florist & Event Decor</h1>
-        <p style="color: #6b7280; margin: 4px 0 0 0; font-size: 13.5px;">New Customer Contact Message</p>
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #f1f5f9; border-radius: 16px; background-color: #ffffff;">
+      <div style="text-align: center; margin-bottom: 24px; border-bottom: 2px solid #be185d; padding-bottom: 16px;">
+        <h1 style="color: #831843; margin: 0; font-size: 22px; font-family: Georgia, serif;">Occasions Florist &amp; Event Decor</h1>
+        <p style="color: #64748b; margin: 4px 0 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">New Contact Form Message</p>
       </div>
 
-      <p style="font-size: 15px; color: #1f2937; margin-bottom: 18px;">
-        You have received a new inquiry from the Occasions website contact form:
+      <p style="font-size: 15px; color: #1e293b; margin-bottom: 16px;">
+        A new inquiry has been submitted through the Occasions website contact form:
       </p>
 
-      <table style="width: 100%; border-collapse: collapse; margin: 18px 0; border: 1px solid #f3f4f6; border-radius: 8px; overflow: hidden;">
-        <tr style="background-color: #f9fafb;">
-          <td style="padding: 12px 14px; font-weight: 600; color: #4b5563; width: 130px; border-bottom: 1px solid #e5e7eb; font-size: 13.5px;">Customer Name:</td>
-          <td style="padding: 12px 14px; color: #111827; border-bottom: 1px solid #e5e7eb; font-size: 14px; font-weight: 600;">${name}</td>
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border: 1px solid #f1f5f9; border-radius: 10px; overflow: hidden; margin-bottom: 20px;">
+        <tr style="background-color: #f8fafc;">
+          <td style="padding: 10px 14px; font-weight: 600; color: #64748b; width: 130px; font-size: 13px; border-bottom: 1px solid #e2e8f0;">Name:</td>
+          <td style="padding: 10px 14px; color: #0f172a; font-size: 14px; font-weight: 600; border-bottom: 1px solid #e2e8f0;">${name}</td>
         </tr>
         <tr>
-          <td style="padding: 12px 14px; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; font-size: 13.5px;">Email Address:</td>
-          <td style="padding: 12px 14px; color: #111827; border-bottom: 1px solid #e5e7eb; font-size: 14px;">
-            <a href="mailto:${email}" style="color: #E90046; text-decoration: none; font-weight: 500;">${email}</a>
+          <td style="padding: 10px 14px; font-weight: 600; color: #64748b; font-size: 13px; border-bottom: 1px solid #e2e8f0;">Email:</td>
+          <td style="padding: 10px 14px; color: #0f172a; font-size: 14px; border-bottom: 1px solid #e2e8f0;">
+            <a href="mailto:${email}" style="color: #be185d; text-decoration: none; font-weight: 600;">${email}</a>
           </td>
         </tr>
         ${
           phone
-            ? `<tr style="background-color: #f9fafb;">
-          <td style="padding: 12px 14px; font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; font-size: 13.5px;">Phone Number:</td>
-          <td style="padding: 12px 14px; color: #111827; border-bottom: 1px solid #e5e7eb; font-size: 14px;">
-            <a href="tel:${phone}" style="color: #111827; text-decoration: none;">${phone}</a>
+            ? `<tr style="background-color: #f8fafc;">
+          <td style="padding: 10px 14px; font-weight: 600; color: #64748b; font-size: 13px; border-bottom: 1px solid #e2e8f0;">Phone:</td>
+          <td style="padding: 10px 14px; color: #0f172a; font-size: 14px; border-bottom: 1px solid #e2e8f0;">
+            <a href="tel:${phone}" style="color: #0f172a; text-decoration: none;">${phone}</a>
           </td>
         </tr>`
             : ""
         }
-        <tr ${phone ? "" : 'style="background-color: #f9fafb;"'}>
-          <td style="padding: 12px 14px; font-weight: 600; color: #4b5563; font-size: 13.5px;">Subject:</td>
-          <td style="padding: 12px 14px; color: #111827; font-size: 14px;">${subject || "General Website Inquiry"}</td>
+        <tr ${phone ? "" : 'style="background-color: #f8fafc;"'}>
+          <td style="padding: 10px 14px; font-weight: 600; color: #64748b; font-size: 13px;">Subject:</td>
+          <td style="padding: 10px 14px; color: #0f172a; font-size: 14px;">${inquirySubject}</td>
         </tr>
       </table>
 
-      <div style="background-color: #FDF2F4; border-left: 4px solid #E90046; padding: 16px 18px; margin: 24px 0; border-radius: 6px;">
-        <h4 style="margin: 0 0 8px 0; color: #E90046; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">Message:</h4>
-        <p style="margin: 0; color: #1f2937; line-height: 1.65; font-size: 14.5px; white-space: pre-wrap;">${message}</p>
+      <div style="background-color: #fdf2f8; border-left: 4px solid #be185d; padding: 14px 18px; margin: 20px 0; border-radius: 6px;">
+        <h4 style="margin: 0 0 6px 0; color: #831843; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">Message:</h4>
+        <p style="margin: 0; color: #1e293b; line-height: 1.6; font-size: 14px; white-space: pre-wrap;">${message}</p>
       </div>
 
-      <div style="margin-top: 30px; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;">
-        <a href="mailto:${email}?subject=Re: ${encodeURIComponent(subject || 'Your inquiry with Occasions Florist')}" 
-           style="display: inline-block; background-color: #E90046; color: #ffffff; padding: 12px 28px; border-radius: 9999px; text-decoration: none; font-weight: 600; font-size: 14px; box-shadow: 0 2px 6px rgba(233, 0, 70, 0.25);">
+      <div style="margin-top: 24px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 16px;">
+        <a href="mailto:${email}?subject=Re: ${encodeURIComponent(inquirySubject)}" 
+           style="display: inline-block; background-color: #be185d; color: #ffffff; padding: 10px 24px; border-radius: 9999px; text-decoration: none; font-weight: 600; font-size: 13.5px;">
           Reply to ${name}
         </a>
-        <p style="color: #9ca3af; font-size: 12px; margin-top: 14px; line-height: 1.5;">
-          Received at ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST<br/>
-          Occasions Calicut • Near CH Flyover, Kannur Road, Calicut, Kerala 673001
-        </p>
       </div>
     </div>
   `;
 
-  try {
-    const info = await transporter.sendMail({
-      from: `"Occasions Contact Form" <${senderUser}>`,
-      to: recipient,
-      replyTo: email,
-      subject: `[New Contact Message] ${name} - ${subject || "Website Inquiry"}`,
-      text: `New contact form submission from ${name} (${email}${phone ? ', Phone: ' + phone : ''}):\n\n${message}`,
-      html: htmlContent,
-    });
-    console.log("[Email Service] Successfully sent contact notification email:", info.messageId);
-    return { sent: true, messageId: info.messageId };
-  } catch (err: any) {
-    console.error("[Email Service] Failed to send email via SMTP:", err);
-    return { sent: false, error: err.message };
-  }
+  return sendEmail({
+    to: recipient,
+    subject: `[Contact Inquiry] ${name} - ${inquirySubject}`,
+    html,
+    replyTo: email,
+  });
 }

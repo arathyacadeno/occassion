@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
-import { getEmailTransporter, getSenderEmail } from "@/lib/email";
+import { sendEmail, getSenderEmail } from "@/lib/email";
 import { generateFestiveEmailHtml, FestiveEmailData } from "@/lib/festiveEmailTemplate";
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://occasionswithflowers.com";
@@ -42,15 +42,6 @@ export async function sendTestCampaignEmail(
   campaign: FestiveEmailData,
   testRecipient: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
-  const transporter = getEmailTransporter();
-  if (!transporter) {
-    return {
-      success: false,
-      error: "Email service not configured. Please ensure EMAIL_USER and EMAIL_PASS are set in .env.local",
-    };
-  }
-
-  const senderUser = getSenderEmail();
   const unsubscribeUrl = generateUnsubscribeUrl(testRecipient);
 
   const html = generateFestiveEmailHtml({
@@ -59,19 +50,11 @@ export async function sendTestCampaignEmail(
     unsubscribeUrl,
   });
 
-  try {
-    const info = await transporter.sendMail({
-      from: senderUser.includes("<") ? senderUser : `"Occasions with Flowers" <${senderUser}>`,
-      to: testRecipient.trim(),
-      subject: `[TEST PREVIEW] ${campaign.emailSubject}`,
-      html,
-    });
-
-    return { success: true, messageId: info.messageId };
-  } catch (err: any) {
-    console.error("[Festive Campaign] Test email failed:", err);
-    return { success: false, error: err.message || "Failed to dispatch test email" };
-  }
+  return sendEmail({
+    to: testRecipient.trim(),
+    subject: `[TEST PREVIEW] ${campaign.emailSubject}`,
+    html,
+  });
 }
 
 /**
@@ -84,16 +67,6 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
   failedCount: number;
   error?: string;
 }> {
-  const transporter = getEmailTransporter();
-  if (!transporter) {
-    return {
-      success: false,
-      totalRecipients: 0,
-      sentCount: 0,
-      failedCount: 0,
-      error: "Email transporter is not available. Please verify EMAIL_USER and EMAIL_PASS.",
-    };
-  }
 
   // 1. Fetch Campaign
   const campaignRows = await sql`SELECT * FROM festive_campaigns WHERE id = ${campaignId}`;
@@ -198,34 +171,29 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
           unsubscribeUrl,
         });
 
-        try {
-          const info = await transporter.sendMail({
-            from: senderUser.includes("<") ? senderUser : `"Occasions with Flowers" <${senderUser}>`,
-            to: sub.email,
-            subject: c.email_subject,
-            html,
-            headers: {
-              "List-Unsubscribe": `<${unsubscribeUrl}>`,
-              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-            },
-          });
+        const sendResult = await sendEmail({
+          to: sub.email,
+          subject: c.email_subject,
+          html,
+        });
 
+        if (sendResult.success) {
           sentCount++;
           await sql`
             INSERT INTO campaign_email_logs (
               campaign_id, subscriber_id, email, delivery_status, sent_at, provider_message_id
             ) VALUES (
-              ${campaignId}, ${sub.id}, ${sub.email}, 'sent', NOW(), ${info.messageId || null}
+              ${campaignId}, ${sub.id}, ${sub.email}, 'sent', NOW(), ${sendResult.messageId || null}
             );
           `;
-        } catch (sendErr: any) {
+        } else {
           failedCount++;
-          console.error(`[Festive Campaign] Failed sending to ${sub.email}:`, sendErr);
+          console.error(`[Festive Campaign] Failed sending to ${sub.email}:`, sendResult.error);
           await sql`
             INSERT INTO campaign_email_logs (
               campaign_id, subscriber_id, email, delivery_status, sent_at, error_message
             ) VALUES (
-              ${campaignId}, ${sub.id}, ${sub.email}, 'failed', NOW(), ${sendErr.message || 'Send error'}
+              ${campaignId}, ${sub.id}, ${sub.email}, 'failed', NOW(), ${sendResult.error || 'Send error'}
             );
           `;
         }
