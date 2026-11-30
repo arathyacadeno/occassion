@@ -13,7 +13,7 @@ export async function GET(
     let product: any = null;
     let rows = await sql`
       SELECT
-        p.id, p.name, p.slug, p.description, p.short_description, p.images, p.price, p.discount_price,
+        p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
         p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
         p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
         p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
@@ -33,7 +33,7 @@ export async function GET(
     if (!rows || rows.length === 0) {
       rows = await sql`
         SELECT
-          p.id, p.name, p.slug, p.description, p.short_description, p.images, p.price, p.discount_price,
+          p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
           p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
           p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
           p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
@@ -59,7 +59,7 @@ export async function GET(
       const stripped = slug.replace(/^addon-/, "");
       const strippedRows = await sql`
         SELECT
-          p.id, p.name, p.slug, p.description, p.short_description, p.images, p.price, p.discount_price,
+          p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
           p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
           p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
           p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
@@ -171,6 +171,7 @@ export async function GET(
         name: product.name,
         slug: product.slug,
         description: product.description,
+        instructions: product.instructions || "",
         shortDescription: product.short_description || "",
         price: Number(product.price),
         originalPrice: product.discount_price ? Number(product.discount_price) : undefined,
@@ -308,8 +309,12 @@ export async function PUT(
     if (body.badge !== undefined) {
       updates.push(`badge = ${addParam(body.badge)}`);
     }
-    if (body.deliveryInfo !== undefined) {
-      updates.push(`delivery_info = ${addParam(body.deliveryInfo)}`);
+    if (body.instructions !== undefined) {
+      updates.push(`instructions = ${addParam(body.instructions)}`);
+    }
+    if (body.deliveryInfo !== undefined || body.delivery_info !== undefined) {
+      const delVal = body.deliveryInfo !== undefined ? body.deliveryInfo : body.delivery_info;
+      updates.push(`delivery_info = ${addParam(delVal)}`);
     }
     if (body.offers !== undefined) {
       updates.push(`offers = ${addParam(JSON.stringify(Array.isArray(body.offers) ? body.offers : []))}`);

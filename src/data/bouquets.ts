@@ -80,7 +80,7 @@ export const BOUQUETS_DATA: Bouquet[] = [
       "White Gladiolus",
       "Eucalyptus & Ferns"
     ],
-    description: "Dignified and peaceful white floral tribute delivered with utmost care and respect across Calicut homes and memorial services.",
+    description: "Dignified and graceful white floral tribute delivered with utmost care and respect across Calicut and surrounding areas.",
     flowerCount: "22 pristine stems",
     scent: "Fresh & Green",
     badge: "Express 2-Hour Delivery",

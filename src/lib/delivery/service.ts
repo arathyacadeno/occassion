@@ -16,6 +16,8 @@
 import {
   SHOPS,
   DEFAULT_SHOP_ID,
+  MAX_DELIVERY_DISTANCE_KM,
+  BEYOND_50KM_MESSAGE,
   calculateDeliveryChargeFromDistance,
   type ShopConfig,
   type DeliveryTierEval,
@@ -531,16 +533,25 @@ export async function checkDeliveryAsync(
   const dbTiers = await fetchActiveDeliveryTiers();
   const tierResult = calculateDeliveryChargeFromDistance(roadDistanceKm, dbTiers);
 
+  const isWithin50Km =
+    tierResult.serviceable &&
+    roadDistanceKm !== null &&
+    roadDistanceKm <= MAX_DELIVERY_DISTANCE_KM;
+
   return {
-    serviceable: tierResult.serviceable,
+    serviceable: isWithin50Km,
     pinCode: pin,
     distance_km: roadDistanceKm,
-    delivery_charge: tierResult.charge,
+    delivery_charge: isWithin50Km ? tierResult.charge : null,
     area: customerCoords.area,
     district: customerCoords.district,
     state: customerCoords.state,
-    message: tierResult.message,
-    tier_label: tierResult.tier_label,
+    message: isWithin50Km
+      ? tierResult.message
+      : roadDistanceKm !== null && roadDistanceKm > MAX_DELIVERY_DISTANCE_KM
+      ? BEYOND_50KM_MESSAGE
+      : tierResult.message,
+    tier_label: isWithin50Km ? tierResult.tier_label : "Delivery unavailable",
     calculation_method: calculationMethod,
     origin_address: shop.address,
     destination_address: destinationAddress,
@@ -645,16 +656,25 @@ export function checkDelivery(input: DeliveryCheckInput): DeliveryCheckResult {
     inMemoryTiersCache.length > 0 ? inMemoryTiersCache : undefined
   );
 
+  const isWithin50Km =
+    tierResult.serviceable &&
+    distanceKm !== null &&
+    distanceKm <= MAX_DELIVERY_DISTANCE_KM;
+
   return {
-    serviceable: tierResult.serviceable,
+    serviceable: isWithin50Km,
     pinCode: pin,
     distance_km: distanceKm,
-    delivery_charge: tierResult.charge,
+    delivery_charge: isWithin50Km ? tierResult.charge : null,
     area: customerCoords.area,
     district: customerCoords.district,
     state: customerCoords.state,
-    message: tierResult.message,
-    tier_label: tierResult.tier_label,
+    message: isWithin50Km
+      ? tierResult.message
+      : distanceKm !== null && distanceKm > MAX_DELIVERY_DISTANCE_KM
+      ? BEYOND_50KM_MESSAGE
+      : tierResult.message,
+    tier_label: isWithin50Km ? tierResult.tier_label : "Delivery unavailable",
     calculation_method: "haversine_circuity",
     origin_address: shop.address,
   };

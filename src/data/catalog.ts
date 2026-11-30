@@ -11,6 +11,7 @@ export interface Product {
   rating: number;
   reviewsCount: number;
   description: string;
+  instructions?: string;
   deliveryInfo: string;
   offers: string[];
   includes: string[];
@@ -3805,7 +3806,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 43,
     description: "Pristine circular tribute wreath ring artfully hand-woven with snowy white gerbera daisies, fresh white roses, button chrysanthemums, cloud-like gypsophila baby's breath, and a customizable sky-blue tribute ribbon banner across the center. A graceful, solemn offering of sympathy and heartfelt condolence.",
-    deliveryInfo: "Dignified, punctual delivery directly to church, memorial hall, or residence across Calicut.",
+    deliveryInfo: "Dignified, punctual delivery directly to church, memorial hall, or residence in and around Calicut.",
     offers: ["Complimentary custom-printed memorial sash ribbon", "Free condolence message note card"],
     includes: [
       "24-Inch Circular Floral Tribute Wreath Ring",
@@ -3832,8 +3833,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 37,
-    description: "Dignified circular memorial tribute wreath ring crafted with pure white roses, daisy chrysanthemums, delicate white tulips, gypsophila baby's breath, and lush emerald leaves, highlighted by a customizable memorial name sash across the center. A peaceful and timeless tribute to honor beloved memories.",
-    deliveryInfo: "Dignified, punctual delivery directly to church, memorial hall, or residence across Calicut.",
+    description: "Dignified circular memorial tribute wreath ring crafted with pure white roses, daisy chrysanthemums, delicate white tulips, gypsophila baby's breath, and lush emerald leaves, highlighted by a customizable memorial name sash across the center. A graceful and timeless tribute to honor beloved memories.",
+    deliveryInfo: "Dignified, punctual delivery directly to church, memorial hall, or residence in and around Calicut.",
     offers: ["Complimentary personalized memorial name ribbon banner", "Free heartfelt sympathy message card"],
     includes: [
       "22-Inch Circular Tribute Wreath Ring",

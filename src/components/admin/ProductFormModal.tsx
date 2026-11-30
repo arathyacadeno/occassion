@@ -16,6 +16,7 @@ import {
   DollarSign,
   Package,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 
 const EMPTY_ARRAY: any[] = [];
@@ -54,6 +55,7 @@ export default function ProductFormModal({
   const [sku, setSku] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [addonCategory, setAddonCategory] = useState<string>("Chocolates");
   const [showNewCatInput, setShowNewCatInput] = useState(false);
@@ -112,6 +114,7 @@ export default function ProductFormModal({
       setSku(product.sku || "");
       setShortDescription(product.shortDescription || product.short_description || "");
       setDescription(product.description || "");
+      setInstructions(product.instructions || "");
       let initialCat = product.categoryId || product.category_id || "";
       if (!initialCat && (product.categorySlug || product.category)) {
         const slug = (product.categorySlug || product.category).toLowerCase().replace(/^cat-/, "");
@@ -168,6 +171,7 @@ export default function ProductFormModal({
       setSku((current) => (current ? current : `SKU-OCC-${Math.floor(100000 + Math.random() * 900000)}`));
       setShortDescription("");
       setDescription("");
+      setInstructions("");
       setCategoryId(categories[0]?.id || "cat-flower-bouquet");
       setAddonCategory("Chocolates");
       setFlowerTypeId("");
@@ -368,6 +372,7 @@ export default function ProductFormModal({
         sku: sku.trim(),
         shortDescription: shortDescription.trim(),
         description: description.trim(),
+        instructions: instructions.trim(),
         categoryId: showNewCatInput && newCatName.trim() ? `cat-${newCatName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : categoryId,
         flowerTypeId: isFlowerProduct && flowerTypeId ? flowerTypeId : undefined,
         occasionId: occasionId || undefined,
@@ -635,7 +640,7 @@ export default function ProductFormModal({
               </div>
             </div>
 
-            <div style={{ marginBottom: 14 }}>
+            <div>
               <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
                 Short Summary (appears in catalogs &amp; previews)
               </label>
@@ -654,24 +659,95 @@ export default function ProductFormModal({
                 }}
               />
             </div>
+          </div>
 
-            <div>
-              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                Full Product Story &amp; Details
+          {/* Section: About the Product (Storefront Accordions: Description, Instructions, Delivery Info) */}
+          <div style={{ marginBottom: 28, background: "#f8fafc", padding: 20, borderRadius: 14, border: "1px solid #e2e8f0" }}>
+            <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#1e293b", margin: "0 0 6px", display: "flex", alignItems: "center", gap: 8 }}>
+              <FileText size={17} color="#db2777" />
+              <span>About the Product</span>
+            </h3>
+            <p style={{ fontSize: "0.8rem", color: "#64748b", margin: "0 0 16px" }}>
+              These three fields populate the expandable &ldquo;About the product&rdquo; accordion sections (Description, Instructions, Delivery Info) on the storefront product detail page.
+            </p>
+
+            {/* Field 1: Description */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
+                Description
               </label>
+              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
+                Product description, product details, materials, ingredients, flowers used, and other relevant information.
+              </div>
               <textarea
-                rows={3}
-                placeholder="Comprehensive description of the fresh floral selection, packaging, care guidelines, and boutique story..."
+                rows={4}
+                placeholder="Product description, product details, materials, ingredients, flowers used, and other relevant information..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 style={{
                   width: "100%",
                   padding: "10px 14px",
                   borderRadius: 10,
-                  border: "1.5px solid #e2e8f0",
+                  border: "1.5px solid #cbd5e1",
                   fontSize: "0.92rem",
                   boxSizing: "border-box",
                   fontFamily: "inherit",
+                  lineHeight: 1.5,
+                  backgroundColor: "#ffffff",
+                }}
+              />
+            </div>
+
+            {/* Field 2: Instructions */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
+                Instructions
+              </label>
+              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
+                Product care instructions, usage guidelines, and maintenance information.
+              </div>
+              <textarea
+                rows={4}
+                placeholder="Product care instructions, usage guidelines, and maintenance information (e.g., Trim stems at 45 degrees, place in clean water, keep away from direct heat...)"
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px 14px",
+                  borderRadius: 10,
+                  border: "1.5px solid #cbd5e1",
+                  fontSize: "0.92rem",
+                  boxSizing: "border-box",
+                  fontFamily: "inherit",
+                  lineHeight: 1.5,
+                  backgroundColor: "#ffffff",
+                }}
+              />
+            </div>
+
+            {/* Field 3: Delivery Info */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, color: "#334155", marginBottom: 4 }}>
+                Delivery Info
+              </label>
+              <div style={{ fontSize: "0.75rem", color: "#64748b", marginBottom: 6 }}>
+                Delivery-related information, important notes, and product-specific delivery details.
+              </div>
+              <textarea
+                rows={3}
+                placeholder="Delivery-related information, important notes, and product-specific delivery details (e.g., Same-day Calicut express delivery available. Hand-delivered in protective hydration packaging...)"
+                value={deliveryInfo}
+                onChange={(e) => setDeliveryInfo(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px 14px",
+                  borderRadius: 10,
+                  border: "1.5px solid #cbd5e1",
+                  fontSize: "0.92rem",
+                  boxSizing: "border-box",
+                  fontFamily: "inherit",
+                  lineHeight: 1.5,
+                  backgroundColor: "#ffffff",
                 }}
               />
             </div>

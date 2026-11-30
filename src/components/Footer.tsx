@@ -132,11 +132,6 @@ export default function Footer() {
                 <Link href="/about" className={styles.navLink}>About Us</Link>
               </li>
               <li>
-                <Link href="/delivery-information" className={styles.navLink}>
-                  Delivery Information
-                </Link>
-              </li>
-              <li>
                 <Link href="/faq" className={styles.navLink}>FAQs</Link>
               </li>
               <li>

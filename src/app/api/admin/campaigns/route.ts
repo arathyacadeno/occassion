@@ -105,19 +105,16 @@ export async function POST(req: NextRequest) {
     const resolvedName = rawName || `${rawFestival} - ${rawHeading || rawSubject || "Special Campaign"}`;
 
     if (!isDraft) {
-      // Validate all 5 required fields:
-      // 1. Campaign Name
-      // 2. Festival / Occasion
-      // 3. Email Subject Line
-      // 4. Email Hero Heading
-      // 5. Promotional Message
+      // Validate all required fields for active / scheduled campaigns:
+      // Festival / Occasion, Email Subject Line, Email Hero Heading, and Promotional Message are required.
+      // Campaign Name is auto-derived from Festival & Heading if omitted.
       // Banner Image, Discount, Coupon, CTA text, and CTA url are strictly optional.
       const missingFields: string[] = [];
-      if (!rawName) missingFields.push("Campaign Name");
       if (!rawFestival) missingFields.push("Festival / Occasion");
       if (!rawSubject) missingFields.push("Email Subject Line");
       if (!rawHeading) missingFields.push("Email Hero Heading");
       if (!rawContent) missingFields.push("Promotional Message");
+      if (!resolvedName) missingFields.push("Campaign Name");
 
       if (missingFields.length > 0) {
         return NextResponse.json(

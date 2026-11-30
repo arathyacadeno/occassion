@@ -53,8 +53,12 @@ export const DEFAULT_SHOP_ID = "occasions-main";
 // - Above 20 km and up to 30 km: ₹300
 // - Above 30 km and up to 40 km: ₹400
 // - Above 40 km and up to 50 km: ₹500
-// - Above 50 km: Continue adding ₹100 for every additional 10 km band
+// - Beyond 50 km: Delivery unavailable
 // ---------------------------------------------------------------------------
+export const MAX_DELIVERY_DISTANCE_KM = 50.0;
+export const BEYOND_50KM_MESSAGE =
+  "Sorry! Delivery is currently available only within 50 km of Calicut.";
+
 export const DELIVERY_ZONES: DeliveryZoneConfig[] = [
   {
     shopId: "occasions-main",
@@ -85,26 +89,35 @@ export interface DeliveryTierEval {
  * - Above 20 km and up to 30 km: ₹300
  * - Above 30 km and up to 40 km: ₹400
  * - Above 40 km and up to 50 km: ₹500
- * - Beyond 50 km: Continuous distance-based pricing (+₹100 for every additional 10 km band)
+ * - Beyond 50 km: Not available
  *
- * Supports configurable database tiers when provided, dynamically calculating charges
- * and continuing the continuous pricing pattern beyond the highest tier.
+ * Never calculates additional charges beyond 50 km. Rejects locations beyond 50 km.
  */
 export function calculateDeliveryChargeFromDistance(
   distanceKm: number,
   customTiers?: DeliveryTierEval[]
 ): {
-  charge: number;
+  charge: number | null;
   tier_label: string;
   serviceable: boolean;
   message: string;
 } {
   if (isNaN(distanceKm) || distanceKm < 0) {
     return {
-      charge: 0,
+      charge: null,
       tier_label: "Invalid distance",
       serviceable: false,
       message: "Unable to calculate delivery distance.",
+    };
+  }
+
+  // Strict 50 km boundary enforcement across the website
+  if (distanceKm > MAX_DELIVERY_DISTANCE_KM) {
+    return {
+      charge: null,
+      tier_label: "Delivery unavailable",
+      serviceable: false,
+      message: BEYOND_50KM_MESSAGE,
     };
   }
 
@@ -136,22 +149,13 @@ export function calculateDeliveryChargeFromDistance(
       }
     }
 
-    // Beyond highest configured tier: continue continuous distance-based pricing (+₹100 per 10 km)
-    const highestTier = activeTiers[activeTiers.length - 1];
-    if (distanceKm > highestTier.max_km) {
-      const baseKm = highestTier.max_km;
-      const baseCharge = highestTier.charge;
-      const extraKm = distanceKm - baseKm;
-      const additionalBands = Math.ceil(extraKm / 10.0);
-      const charge = baseCharge + additionalBands * 100;
-      const label = `₹${charge} delivery charge`;
-      return {
-        charge,
-        tier_label: label,
-        serviceable: true,
-        message: `Delivery available (${label})`,
-      };
-    }
+    // Beyond highest configured tier or beyond 50 km: strictly unavailable
+    return {
+      charge: null,
+      tier_label: "Delivery unavailable",
+      serviceable: false,
+      message: BEYOND_50KM_MESSAGE,
+    };
   }
 
   // 2. Default Configured Slabs from Shop PIN 673001:
@@ -205,15 +209,11 @@ export function calculateDeliveryChargeFromDistance(
     };
   }
 
-  // - Beyond 50 km: Continue the same distance-based pricing pattern (₹100 for every additional 10 km)
-  const extraKm = distanceKm - 50.0;
-  const additionalBands = Math.ceil(extraKm / 10.0);
-  const charge = 500 + additionalBands * 100;
-
+  // - Beyond 50 km: Strictly unavailable
   return {
-    charge,
-    tier_label: `₹${charge} delivery charge`,
-    serviceable: true,
-    message: `Delivery available (₹${charge} delivery charge)`,
+    charge: null,
+    tier_label: "Delivery unavailable",
+    serviceable: false,
+    message: BEYOND_50KM_MESSAGE,
   };
 }

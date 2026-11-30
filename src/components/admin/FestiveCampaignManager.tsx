@@ -256,9 +256,6 @@ export default function FestiveCampaignManager() {
     if (!asDraft) {
       const newErrors: Record<string, string> = {};
 
-      if (!formData.name.trim()) {
-        newErrors.name = "Campaign Name is required.";
-      }
       if (!formData.festival_type.trim()) {
         newErrors.festival_type = "Festival / Occasion is required.";
       } else if (formData.festival_type === "Custom Occasion" && !formData.custom_festival.trim()) {
@@ -272,6 +269,9 @@ export default function FestiveCampaignManager() {
       }
       if (!formData.message.trim()) {
         newErrors.message = "Promotional Message is required.";
+      }
+      if (formData.sendTiming === "scheduled" && !formData.scheduled_at) {
+        newErrors.scheduled_at = "Please select a date and time for scheduled dispatch.";
       }
 
       if (Object.keys(newErrors).length > 0) {
@@ -1139,11 +1139,11 @@ export default function FestiveCampaignManager() {
               {/* Campaign Name */}
               <div id="field-name">
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
-                  Campaign Name *
+                  Campaign Name (Optional)
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. New Year 2027 Mega Flower Sale"
+                  placeholder="e.g. New Year 2027 Mega Flower Sale (auto-generated if left blank)"
                   value={formData.name}
                   onChange={(e) => {
                     setFormData({ ...formData, name: e.target.value });
@@ -1553,22 +1553,33 @@ export default function FestiveCampaignManager() {
                 </div>
 
                 {formData.sendTiming === "scheduled" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Calendar size={18} color="#D97706" />
-                    <input
-                      type="datetime-local"
-                      value={formData.scheduled_at}
-                      onChange={(e) => setFormData({ ...formData, scheduled_at: e.target.value })}
-                      style={{
-                        padding: "8px 12px",
-                        borderRadius: 8,
-                        border: "1px solid #D1D5DB",
-                        fontSize: 14,
-                      }}
-                    />
-                    <span style={{ fontSize: 12, color: "#6B7280" }}>
-                      Emails will automatically trigger on scheduled date.
-                    </span>
+                  <div id="field-scheduled_at" style={{ marginTop: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <Calendar size={18} color="#D97706" />
+                      <input
+                        type="datetime-local"
+                        value={formData.scheduled_at}
+                        onChange={(e) => {
+                          setFormData({ ...formData, scheduled_at: e.target.value });
+                          if (fieldErrors.scheduled_at) setFieldErrors((p) => ({ ...p, scheduled_at: "" }));
+                        }}
+                        style={{
+                          padding: "8px 12px",
+                          borderRadius: 8,
+                          border: fieldErrors.scheduled_at ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
+                          fontSize: 14,
+                        }}
+                      />
+                      <span style={{ fontSize: 12, color: "#6B7280" }}>
+                        Emails will automatically trigger on scheduled date.
+                      </span>
+                    </div>
+                    {fieldErrors.scheduled_at && (
+                      <div style={{ color: "#EF4444", fontSize: 12, marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                        <AlertCircle size={13} />
+                        <span>{fieldErrors.scheduled_at}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

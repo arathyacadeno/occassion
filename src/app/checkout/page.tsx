@@ -81,6 +81,10 @@ export default function CheckoutPage() {
 
   const handleProceedToPayment = () => {
     if (displayItems.length === 0) return;
+    if (deliveryDistance !== null && deliveryDistance > 50) {
+      alert("Sorry! Delivery is currently available only within 50 km of Calicut.");
+      return;
+    }
     router.push("/payment");
   };
 

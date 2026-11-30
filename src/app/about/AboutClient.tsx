@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
-import { Star, Heart, Check } from "lucide-react";
+import { Star, Heart, Check, MapPin, Truck, CheckCircle2 } from "lucide-react";
 import styles from "./about.module.css";
 
 export default function AboutClient() {
@@ -405,6 +405,62 @@ export default function AboutClient() {
                 className={styles.missionInteriorImg}
                 loading="lazy"
               />
+            </div>
+          </div>
+        </section>
+
+        {/* ================= SECTION 5: OUR DELIVERY COVERAGE ================= */}
+        <section
+          id="delivery-coverage"
+          className={styles.deliverySection}
+          aria-label="Our Delivery Coverage"
+        >
+          <div className={styles.deliveryContainer}>
+            <div className={styles.deliveryHeader}>
+              <h2 className={styles.deliveryHeading}>Our Delivery Coverage</h2>
+              <p className={styles.deliverySubtitle}>
+                Occasions with Flowers provides prompt doorstep delivery of fresh bouquets, floral arrangements, and celebration gifts in and around Calicut.
+              </p>
+            </div>
+
+
+            {/* Slabs Grid */}
+            <div className={styles.slabsGrid}>
+              {/* Slab 1: Up to 5 km */}
+              <div className={`${styles.slabCard} ${styles.slabCardFeatured}`}>
+                <div className={styles.slabDistance}>Up to 5 km</div>
+                <div className={`${styles.slabPrice} ${styles.slabPriceFree}`}>Free</div>
+              </div>
+
+              {/* Slab 2: Above 5–20 km */}
+              <div className={styles.slabCard}>
+                <div className={styles.slabDistance}>Above 5–20 km</div>
+                <div className={styles.slabPrice}>₹150</div>
+              </div>
+
+              {/* Slab 3: Above 20–30 km */}
+              <div className={styles.slabCard}>
+                <div className={styles.slabDistance}>Above 20–30 km</div>
+                <div className={styles.slabPrice}>₹300</div>
+              </div>
+
+              {/* Slab 4: Above 30–40 km */}
+              <div className={styles.slabCard}>
+                <div className={styles.slabDistance}>Above 30–40 km</div>
+                <div className={styles.slabPrice}>₹400</div>
+              </div>
+
+              {/* Slab 5: Above 40–50 km */}
+              <div className={styles.slabCard}>
+                <div className={styles.slabDistance}>Above 40–50 km</div>
+                <div className={styles.slabPrice}>₹500</div>
+              </div>
+
+              {/* Slab 6: Beyond 50 km */}
+              <div className={`${styles.slabCard} ${styles.slabCardUnavailable}`}>
+                <div className={styles.slabDistance}>Beyond 50 km</div>
+                <div className={styles.slabPriceUnavailable}>Delivery Unavailable</div>
+              </div>
             </div>
           </div>
         </section>

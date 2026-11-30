@@ -149,7 +149,7 @@ export async function GET(request: Request) {
 
     const querySql = `
       SELECT
-        p.id, p.name, p.slug, p.description, p.images, p.price, p.discount_price,
+        p.id, p.name, p.slug, p.description, p.instructions, p.images, p.price, p.discount_price,
         p.stock, p.sku, p.featured, p.active, p.rating, p.reviews_count,
         p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
         p.type, p.status, p.short_description, p.tags, p.low_stock_threshold,
@@ -211,6 +211,7 @@ export async function GET(request: Request) {
         name: r.name,
         slug: r.slug,
         description: r.description,
+        instructions: r.instructions || "",
         shortDescription: r.short_description || "",
         price: Number(r.price),
         originalPrice: r.discount_price ? Number(r.discount_price) : undefined,
@@ -287,6 +288,7 @@ export async function POST(request: Request) {
       name,
       slug,
       description,
+      instructions,
       shortDescription,
       images,
       price,
@@ -342,6 +344,16 @@ export async function POST(request: Request) {
     }
 
     const id = body.id || `prod-${cleanSlug}`;
+
+    // Prevent duplicate product records by checking existing ID
+    const existingProductById = await sql`SELECT id, name FROM products WHERE id = ${id} LIMIT 1`;
+    if (existingProductById && existingProductById.length > 0) {
+      return NextResponse.json({
+        success: false,
+        error: `A product with ID "${id}" already exists ("${existingProductById[0].name}"). Please edit the existing product instead of creating a duplicate.`,
+      }, { status: 400 });
+    }
+
     const DEFAULT_CLOUDINARY_IMAGE = "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647383/occasions/products/flower-bouquet/flower-bouquet-sunshine-and-peach-orchids.jpg";
     const imageArray = Array.isArray(images) && images.length > 0
       ? images.filter((img: any) => typeof img === "string" && img.trim().length > 0)
@@ -386,13 +398,13 @@ export async function POST(request: Request) {
 
     await sql`
       INSERT INTO products (
-        id, name, slug, description, short_description, images, price, discount_price,
+        id, name, slug, description, instructions, short_description, images, price, discount_price,
         stock, low_stock_threshold, sku, category_id, flower_type_id, occasion_id,
         featured, active, rating, reviews_count, delivery_info,
         offers, includes, badge, type, status, tags, seo_title, seo_description,
         attributes, addon_category, created_at, updated_at
       ) VALUES (
-        ${id}, ${name.trim()}, ${cleanSlug}, ${description || ""}, ${shortDescription || ""},
+        ${id}, ${name.trim()}, ${cleanSlug}, ${description || ""}, ${instructions || ""}, ${shortDescription || ""},
         ${JSON.stringify(imageArray)}, ${numPrice}, ${originalPrice ? Number(originalPrice) : null},
         ${stock !== undefined ? Number(stock) : 45}, ${lowStockThreshold !== undefined ? Number(lowStockThreshold) : 5},
         ${sku || `SKU-${id.toUpperCase()}`}, ${categoryId || "cat-flower-bouquet"}, ${flowerTypeId || "ft-mixed-flowers"},

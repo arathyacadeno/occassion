@@ -541,8 +541,17 @@ export default function ProductInfo({
     if (!pinCode) {
       errors.location = "Please enter a valid Delivery Location pincode before proceeding.";
       isValid = false;
-    } else if (deliveryStatus.serviceable === false) {
-      errors.location = deliveryStatus.message || "Sorry, we cannot deliver to this location.";
+    } else if (deliveryStatus.loading) {
+      errors.location = "Please wait while we verify delivery serviceability for your location.";
+      isValid = false;
+    } else if (
+      deliveryStatus.serviceable === false ||
+      (deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50)
+    ) {
+      errors.location =
+        deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50
+          ? "Sorry! Delivery is currently available only within 50 km of Calicut."
+          : deliveryStatus.message || "Sorry! Delivery is currently available only within 50 km of Calicut.";
       isValid = false;
     }
 
@@ -1131,25 +1140,35 @@ export default function ProductInfo({
           </div>
         )}
 
-        {/* Display Verified Delivery Charge and Distance */}
-        {!deliveryStatus.loading && deliveryStatus.serviceable === true && typeof deliveryStatus.delivery_charge === "number" && (
-          <div className={styles.deliverySuccessCallout}>
-            <CheckCircle2 size={13} strokeWidth={2.5} color="#15803d" />
-            <span>
-              {deliveryStatus.delivery_charge === 0
-                ? `Free Delivery (${deliveryStatus.distance_km} km from shop)`
-                : `₹${deliveryStatus.delivery_charge} Delivery charge (${deliveryStatus.distance_km} km from shop)`}
-            </span>
-          </div>
-        )}
+        {/* Display Verified Delivery Charge and Distance (Strictly within 50 km) */}
+        {!deliveryStatus.loading &&
+          deliveryStatus.serviceable === true &&
+          (deliveryStatus.distance_km === null || deliveryStatus.distance_km <= 50) &&
+          typeof deliveryStatus.delivery_charge === "number" && (
+            <div className={styles.deliverySuccessCallout}>
+              <CheckCircle2 size={13} strokeWidth={2.5} color="#15803d" />
+              <span>
+                {deliveryStatus.delivery_charge === 0
+                  ? `Free Delivery (${deliveryStatus.distance_km} km from shop)`
+                  : `₹${deliveryStatus.delivery_charge} Delivery charge (${deliveryStatus.distance_km} km from shop)`}
+              </span>
+            </div>
+          )}
 
-        {/* Display Serviceability Error only if unserviceable and not already shown above */}
-        {!deliveryStatus.loading && deliveryStatus.serviceable === false && !validationErrors.location && (
-          <div className={styles.validationError}>
-            <AlertTriangle size={13} strokeWidth={2.5} color="#d9381e" />
-            <span>{deliveryStatus.message || "Sorry, we cannot deliver to this location."}</span>
-          </div>
-        )}
+        {/* Display Serviceability Error only if unserviceable or beyond 50 km and not already shown above */}
+        {!deliveryStatus.loading &&
+          (deliveryStatus.serviceable === false ||
+            (deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50)) &&
+          !validationErrors.location && (
+            <div className={styles.validationError}>
+              <AlertTriangle size={13} strokeWidth={2.5} color="#d9381e" />
+              <span>
+                {deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50
+                  ? "Sorry! Delivery is currently available only within 50 km of Calicut."
+                  : deliveryStatus.message || "Sorry! Delivery is currently available only within 50 km of Calicut."}
+              </span>
+            </div>
+          )}
 
         {/* Genuine Product Stock Availability Warning (Only if item is genuinely out of stock) */}
         {product.stock !== undefined && product.stock <= 0 && (
@@ -1235,10 +1254,19 @@ export default function ProductInfo({
 
             {openAccordions.description && (
               <div className={styles.accordionBody}>
-                <p className={styles.bodyParagraph}>
-                  {product.description ||
-                    "Brighten their special day with the cheerful charm of radiant flowers beautifully arranged to spread happiness, warmth, and joy. A vibrant bouquet perfect for making celebrations feel extra special."}
-                </p>
+                {product.description ? (
+                  product.description.includes("\n") ? (
+                    product.description
+                      .split("\n")
+                      .map((p, i) => p.trim() && <p key={i} className={styles.bodyParagraph}>{p.trim()}</p>)
+                  ) : (
+                    <p className={styles.bodyParagraph}>{product.description}</p>
+                  )
+                ) : (
+                  <p className={styles.bodyParagraph}>
+                    Brighten their special day with the cheerful charm of radiant flowers beautifully arranged to spread happiness, warmth, and joy. A vibrant bouquet perfect for making celebrations feel extra special.
+                  </p>
+                )}
 
                 {product.includes && product.includes.length > 0 && (
                   <>
@@ -1272,24 +1300,40 @@ export default function ProductInfo({
 
             {openAccordions.instructions && (
               <div className={styles.accordionBody}>
-                <ul className={styles.bulletList}>
-                  <li>
-                    When your flowers arrive, simply cut the stems and put them in fresh water.
-                  </li>
-                  <li>
-                    Cut the stems at 45 degrees, about 1-2 inches from the bottom.
-                  </li>
-                  <li>Remove the leaves below the waterline.</li>
-                  <li>Check the water level every day and add more if necessary.</li>
-                  <li>Do not place flowers in direct sunlight or near excessive heat.</li>
-                  <li>All flowers benefit from a daily mist of fresh water.</li>
-                  <li>Enjoy your flowers!</li>
-                </ul>
+                {product.instructions ? (
+                  product.instructions.includes("\n") ? (
+                    <ul className={styles.bulletList}>
+                      {product.instructions
+                        .split("\n")
+                        .map((line) => line.trim().replace(/^[-*•]\s*/, ""))
+                        .filter(Boolean)
+                        .map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                    </ul>
+                  ) : (
+                    <p className={styles.bodyParagraph}>{product.instructions}</p>
+                  )
+                ) : (
+                  <ul className={styles.bulletList}>
+                    <li>
+                      When your flowers arrive, simply cut the stems and put them in fresh water.
+                    </li>
+                    <li>
+                      Cut the stems at 45 degrees, about 1-2 inches from the bottom.
+                    </li>
+                    <li>Remove the leaves below the waterline.</li>
+                    <li>Check the water level every day and add more if necessary.</li>
+                    <li>Do not place flowers in direct sunlight or near excessive heat.</li>
+                    <li>All flowers benefit from a daily mist of fresh water.</li>
+                    <li>Enjoy your flowers!</li>
+                  </ul>
+                )}
                 <h4 className={styles.bodySubHeading} style={{ marginTop: "14px" }}>
-                  Care &amp; Delivery:
+                  Care &amp; Quality:
                 </h4>
                 <p className={styles.bodyParagraph} style={{ marginBottom: 0 }}>
-                  Handcrafted fresh floral arrangements by Occassions Florist, Calicut.
+                  Handcrafted with utmost care and fresh blooms by Occasions, Calicut.
                 </p>
               </div>
             )}
@@ -1313,23 +1357,50 @@ export default function ProductInfo({
 
             {openAccordions.delivery && (
               <div className={styles.accordionBody}>
-                <ul className={styles.bulletList}>
-                  <li>
-                    The image displayed is indicative in nature. Actual product may vary in design based on availability.
-                  </li>
-                  <li>
-                    Flowers may be delivered in fully bloomed, semi-bloomed, or bud stage for maximum vase life.
-                  </li>
-                  <li>
-                    The chosen delivery time is an estimate and depends on local availability and distance.
-                  </li>
-                  <li>
-                    Since fresh flowers are perishable, we attempt delivery of your order once to the designated location.
-                  </li>
-                  <li>
-                    This product is hand delivered directly By Occasions.
-                  </li>
-                </ul>
+                {product.deliveryInfo || product.deliveryText ? (
+                  (product.deliveryInfo || product.deliveryText)!.includes("\n") ? (
+                    <ul className={styles.bulletList}>
+                      {(product.deliveryInfo || product.deliveryText)!
+                        .split("\n")
+                        .map((line) => line.trim().replace(/^[-*•]\s*/, ""))
+                        .filter(Boolean)
+                        .map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                    </ul>
+                  ) : (
+                    <ul className={styles.bulletList}>
+                      <li>{product.deliveryInfo || product.deliveryText}</li>
+                      <li>
+                        The image displayed is indicative in nature. Actual product may vary in design based on availability.
+                      </li>
+                      <li>
+                        The chosen delivery time is an estimate and depends on local availability and distance from our Calicut shop (PIN 673001).
+                      </li>
+                      <li>
+                        This product is hand delivered directly by Occasions.
+                      </li>
+                    </ul>
+                  )
+                ) : (
+                  <ul className={styles.bulletList}>
+                    <li>
+                      The image displayed is indicative in nature. Actual product may vary in design based on availability.
+                    </li>
+                    <li>
+                      Flowers may be delivered in fully bloomed, semi-bloomed, or bud stage for maximum vase life.
+                    </li>
+                    <li>
+                      The chosen delivery time is an estimate and depends on local availability and distance from our Calicut shop (PIN 673001).
+                    </li>
+                    <li>
+                      Since fresh flowers are perishable, we attempt delivery of your order once to the designated location.
+                    </li>
+                    <li>
+                      This product is hand delivered directly by Occasions.
+                    </li>
+                  </ul>
+                )}
               </div>
             )}
           </div>

@@ -586,14 +586,15 @@ export default function SinglePageCheckoutPayment() {
     checkDeliveryPin,
   ]);
 
-  // Compute discount and final total with verified delivery charge
+  // Compute discount and final total with verified delivery charge (Strictly within 50 km)
   const discountAmount = couponApplied ? couponDiscount : 0;
-  const baseDeliveryCharge =
-    deliveryStatus.serviceable && deliveryStatus.delivery_charge !== null
-      ? deliveryStatus.delivery_charge
-      : 0;
-  const customDeliveryFee = isCustomDelivery ? CUSTOM_DELIVERY_FEE : 0;
-  const deliveryCharge = baseDeliveryCharge + customDeliveryFee;
+  const isWithinLimit =
+    deliveryStatus.serviceable === true &&
+    deliveryStatus.delivery_charge !== null &&
+    (deliveryStatus.distance_km === null || deliveryStatus.distance_km <= 50);
+  const baseDeliveryCharge = isWithinLimit ? deliveryStatus.delivery_charge! : 0;
+  const customDeliveryFee = isCustomDelivery && isWithinLimit ? CUSTOM_DELIVERY_FEE : 0;
+  const deliveryCharge = isWithinLimit ? baseDeliveryCharge + customDeliveryFee : 0;
   const finalTotal = Math.max(0, subtotal - discountAmount) + deliveryCharge;
 
   // Dynamic UPI Payment QR Code generated for the actual order total
@@ -707,11 +708,40 @@ export default function SinglePageCheckoutPayment() {
       return;
     }
 
-    if (deliveryStatus.serviceable !== true || deliveryStatus.delivery_charge === null || deliveryStatus.distance_km === null) {
+    if (
+      deliveryStatus.serviceable !== true ||
+      deliveryStatus.delivery_charge === null ||
+      deliveryStatus.distance_km === null ||
+      deliveryStatus.distance_km > 50
+    ) {
       alert(
-        deliveryStatus.message ||
-        "Sorry, delivery distance could not be verified for this PIN code. Please enter a valid delivery PIN code."
+        deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50
+          ? "Sorry! Delivery is currently available only within 50 km of Calicut."
+          : deliveryStatus.message ||
+            "Sorry, delivery is not available to this location. Delivery is currently available only within 50 km of Calicut."
       );
+      return;
+    }
+
+    // Validate sender address PIN if provided
+    if (senderPinCode && senderPinCode.replace(/\D/g, "").length !== 6) {
+      alert("Please enter a valid 6-digit sender PIN code.");
+      return;
+    }
+
+    // Validate receiver destination details
+    if (!receiverName.trim()) {
+      alert("Please enter the receiver's full name.");
+      return;
+    }
+
+    if (!receiverMobile.replace(/\D/g, "") || receiverMobile.replace(/\D/g, "").length < 10) {
+      alert("Please enter a valid 10-digit mobile number for the receiver.");
+      return;
+    }
+
+    if (!houseBuilding.trim() || !street.trim()) {
+      alert("Please enter the complete delivery address (House/Building and Street).");
       return;
     }
 
@@ -1951,6 +1981,7 @@ export default function SinglePageCheckoutPayment() {
                 isSubmitting ||
                 deliveryStatus.serviceable !== true ||
                 deliveryStatus.delivery_charge === null ||
+                (deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50) ||
                 deliveryStatus.loading ||
                 !pinCode ||
                 pinCode.length !== 6
@@ -1959,8 +1990,8 @@ export default function SinglePageCheckoutPayment() {
               title={
                 !pinCode || pinCode.length !== 6
                   ? "Please enter a valid 6-digit delivery PIN code."
-                  : deliveryStatus.serviceable !== true
-                  ? "Please enter a valid delivery PIN code with verified serviceability."
+                  : deliveryStatus.serviceable !== true || (deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50)
+                  ? "Sorry! Delivery is currently available only within 50 km of Calicut."
                   : undefined
               }
             >
@@ -1969,8 +2000,8 @@ export default function SinglePageCheckoutPayment() {
                   <div className={styles.spinner} />
                   <span>Processing Payment...</span>
                 </>
-              ) : deliveryStatus.serviceable === false ? (
-                <span>Location Not Serviceable</span>
+              ) : deliveryStatus.serviceable === false || (deliveryStatus.distance_km !== null && deliveryStatus.distance_km > 50) ? (
+                <span>Location Not Serviceable (Max 50 km)</span>
               ) : !pinCode || pinCode.length !== 6 ? (
                 <span>Enter Delivery PIN Code</span>
               ) : !isAuthenticated ? (

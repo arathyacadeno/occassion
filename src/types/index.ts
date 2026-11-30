@@ -13,6 +13,8 @@ export interface Bouquet {
   reviewsCount: number;
   stems: string[];
   description: string;
+  instructions?: string;
+  deliveryInfo?: string;
   flowerCount: string;
   scent: 'Subtle & Sweet' | 'Heirloom Rose' | 'Fresh & Green' | 'Exotic Musk';
   badge?: string;

@@ -152,13 +152,13 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!deliveryCheck.serviceable || deliveryCheck.delivery_charge === null || deliveryCheck.distance_km === null) {
+    if (!deliveryCheck.serviceable || deliveryCheck.delivery_charge === null || deliveryCheck.distance_km === null || deliveryCheck.distance_km > 50) {
       return NextResponse.json(
         {
           success: false,
           error:
             deliveryCheck.message ||
-            "Sorry, delivery distance could not be verified for this PIN code. Please enter another delivery location.",
+            "Sorry! Delivery is currently available only within 50 km of Calicut.",
           deliveryCheck,
         },
         { status: 400 }

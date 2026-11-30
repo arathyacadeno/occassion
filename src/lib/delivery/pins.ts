@@ -150,6 +150,12 @@ export const PIN_COORDS: Record<string, PinCoords> = {
   // ── Malappuram District (676xxx / 673xxx / 679xxx) ──────────────────────
   "673647": { lat: 11.1360, lng: 75.9500, area: "Karipur Airport",             district: "Malappuram", state: "Kerala" },
   "673638": { lat: 11.1480, lng: 75.9620, area: "Kondotty",                    district: "Malappuram", state: "Kerala" },
+  "676305": { lat: 11.1900, lng: 75.8950, area: "Chelembra",                   district: "Malappuram", state: "Kerala" },
+  "676306": { lat: 11.1350, lng: 75.8900, area: "Calicut University / Tenhipalam", district: "Malappuram", state: "Kerala" },
+  "676317": { lat: 11.1200, lng: 75.8450, area: "Vallikkunnu",                 district: "Malappuram", state: "Kerala" },
+  "676303": { lat: 11.0500, lng: 75.8600, area: "Parappanangadi",              district: "Malappuram", state: "Kerala" },
+  "676301": { lat: 11.0450, lng: 75.9250, area: "Tirurangadi",                 district: "Malappuram", state: "Kerala" },
+  "676319": { lat: 11.2350, lng: 76.0500, area: "Areekode",                    district: "Malappuram", state: "Kerala" },
   "676101": { lat: 10.9100, lng: 75.9220, area: "Tirur",                       district: "Malappuram", state: "Kerala" },
   "676121": { lat: 11.1200, lng: 76.1200, area: "Manjeri",                     district: "Malappuram", state: "Kerala" },
   "676505": { lat: 11.0730, lng: 76.0740, area: "Malappuram Town",             district: "Malappuram", state: "Kerala" },

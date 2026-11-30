@@ -1012,7 +1012,7 @@ export const FLOWER_PRODUCTS: FlowerProduct[] = [
       "White Satin Ribbon",
     ],
     description:
-      "A peaceful and dignified tribute offering quiet solace. Crisp white lilies and carnations arranged with gentle grace for heartfelt condolences and respectful honors.",
+      "A dignified and serene tribute offering quiet solace. Crisp white lilies and carnations arranged with gentle grace for heartfelt condolences and respectful honors.",
     flowerCount: "6 Stems / 12 Stems / Custom Stems",
     scent: "Subtle & Sweet",
     badge: "Serenity",
@@ -1020,7 +1020,7 @@ export const FLOWER_PRODUCTS: FlowerProduct[] = [
     colors: ["Pure White"],
     details: [
       "Includes condolence card handwritten with utmost respect",
-      "Direct venue or residence delivery available across Calicut",
+      "Direct venue or residence delivery available in and around Calicut",
     ],
     variants: [
       {
