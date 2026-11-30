@@ -1,0 +1,147 @@
+import { CATALOG_PRODUCTS } from "../data/catalog";
+import { sql } from "./db/neon";
+
+let lastSyncTimestamp = 0;
+const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+
+export async function syncMissingCatalogProducts(force = false): Promise<number> {
+  const nowMs = Date.now();
+  if (!force && nowMs - lastSyncTimestamp < SYNC_INTERVAL_MS) {
+    return 0;
+  }
+  lastSyncTimestamp = nowMs;
+
+  try {
+    const existingRows = await sql`SELECT id, slug FROM products`;
+    const existingIds = new Set(existingRows.map((r: any) => r.id));
+    const existingSlugs = new Set(existingRows.map((r: any) => (r.slug || "").toLowerCase()));
+
+    const toInsert = CATALOG_PRODUCTS.filter(
+      (p) => !existingIds.has(p.id) && !existingSlugs.has(p.slug.toLowerCase())
+    );
+
+    if (toInsert.length === 0) {
+      return 0;
+    }
+
+    const now = new Date().toISOString();
+    let insertedCount = 0;
+
+    for (const p of toInsert) {
+      let categoryId = "cat-flower-bouquet";
+      let type = "flower";
+
+      if (p.category === "wreaths") {
+        categoryId = "cat-wreath";
+        type = "wreath";
+      } else if (p.category === "table-decor") {
+        categoryId = "cat-table-decor";
+        type = "decor";
+      } else if (p.category === "cakes") {
+        categoryId = "cat-cakes";
+        type = "cake";
+      } else if (p.category === "flower-basket") {
+        categoryId = "cat-flower-basket";
+        type = "basket";
+      } else if (p.id.startsWith("addon-")) {
+        categoryId = "cat-addons";
+        type = "general";
+      }
+
+      // Flower type inference
+      let flowerTypeId: string | null = null;
+      const lower = (p.name + " " + (p.description || "")).toLowerCase();
+      if (lower.includes("chrysanthemum")) flowerTypeId = "ft-chrysanthemums";
+      else if (lower.includes("rose")) flowerTypeId = "ft-roses";
+      else if (lower.includes("lil")) flowerTypeId = "ft-lilies";
+      else if (lower.includes("carnation")) flowerTypeId = "ft-carnations";
+      else if (lower.includes("gerbera")) flowerTypeId = "ft-gerberas";
+      else if (lower.includes("orchid")) flowerTypeId = "ft-orchids";
+      else if (lower.includes("sunflower")) flowerTypeId = "ft-sunflowers";
+      else if (lower.includes("gladiolus")) flowerTypeId = "ft-gladiolus";
+      else if (lower.includes("heliconia")) flowerTypeId = "ft-heliconia";
+      else if (lower.includes("rajnigandha") || lower.includes("tuberose")) flowerTypeId = "ft-rajnigandha";
+
+      const allImages: string[] = [];
+      if (p.image) allImages.push(p.image);
+      if (Array.isArray(p.images)) {
+        for (const img of p.images) {
+          if (img && !allImages.includes(img)) allImages.push(img);
+        }
+      }
+      if (allImages.length === 0) {
+        allImages.push(
+          "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg"
+        );
+      }
+
+      const sku = p.sku || `SKU-${p.id.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`;
+      const instructions =
+        p.instructions ||
+        (type === "wreath"
+          ? "Keep foliage and floral foam hydrated with fresh water misting daily. Place away from direct sunlight or intense heat."
+          : type === "cake"
+          ? "Store in a cool and dry place. Keep refrigerated until serving."
+          : "Trim stems at a 45-degree angle before placing in fresh water. Change water daily.");
+
+      const deliveryInfo =
+        p.deliveryInfo ||
+        (type === "wreath"
+          ? "Respectful, punctual priority delivery directly to memorial service, chapel, or family home in and around Calicut."
+          : "Same-day Calicut express delivery available");
+
+      try {
+        await sql`
+          INSERT INTO products (
+            id, name, slug, description, instructions, images, price, discount_price,
+            stock, low_stock_threshold, sku, category_id, flower_type_id, occasion_id,
+            featured, active, rating, reviews_count, delivery_info,
+            offers, includes, badge, type, status, tags, seo_title, seo_description,
+            attributes, addon_category, created_at, updated_at
+          ) VALUES (
+            ${p.id},
+            ${p.name},
+            ${p.slug},
+            ${p.description || ""},
+            ${instructions},
+            ${JSON.stringify(allImages)},
+            ${Number(p.price) || 999},
+            ${p.originalPrice ? Number(p.originalPrice) : null},
+            ${p.stock !== undefined ? Number(p.stock) : 45},
+            5,
+            ${sku},
+            ${categoryId},
+            ${flowerTypeId},
+            ${"occ-birthday"},
+            ${p.badge ? 1 : 0},
+            1,
+            ${Number(p.rating) || 4.9},
+            ${Number(p.reviewsCount) || 20},
+            ${deliveryInfo},
+            ${JSON.stringify(p.offers || [])},
+            ${JSON.stringify(p.includes || [])},
+            ${p.badge || null},
+            ${type},
+            ${"published"},
+            ${JSON.stringify([])},
+            ${p.name},
+            ${p.description || ""},
+            ${JSON.stringify({})},
+            ${p.id.startsWith("addon-") ? "Chocolates" : null},
+            ${now},
+            ${now}
+          )
+          ON CONFLICT (id) DO NOTHING
+        `;
+        insertedCount++;
+      } catch (insertErr) {
+        console.error(`Error syncing product ${p.id}:`, insertErr);
+      }
+    }
+
+    return insertedCount;
+  } catch (error) {
+    console.error("Failed to sync catalog products with Neon:", error);
+    return 0;
+  }
+}

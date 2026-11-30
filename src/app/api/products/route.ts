@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { syncMissingCatalogProducts } from "@/lib/catalogSync";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,11 @@ export async function GET(request: Request) {
 
     const auth = getAuthenticatedUser(request);
     const isAdmin = auth?.role === "admin";
+
+    // Auto-sync missing catalog products when accessed by admin
+    if (isAdmin) {
+      await syncMissingCatalogProducts();
+    }
 
     const whereClauses: string[] = [];
     const params: any[] = [];
@@ -61,16 +67,32 @@ export async function GET(request: Request) {
     // Category filter
     if (category && category !== "all") {
       const cleanCat = category.replace(/^cat-/, "");
+      const cleanSingular = cleanCat.replace(/s$/, "");
+      const cleanPlural = `${cleanSingular}s`;
       const catWithPrefix = `cat-${cleanCat}`;
+      const catWithPrefixSingular = `cat-${cleanSingular}`;
+      const catWithPrefixPlural = `cat-${cleanPlural}`;
       const p1 = addParam(category);
       const p2 = addParam(cleanCat);
       const p3 = addParam(catWithPrefix);
-      whereClauses.push(`(c.slug = ${p1} OR c.slug = ${p2} OR p.category_id = ${p1} OR p.category_id = ${p2} OR p.category_id = ${p3})`);
+      const p4 = addParam(cleanSingular);
+      const p5 = addParam(cleanPlural);
+      const p6 = addParam(catWithPrefixSingular);
+      const p7 = addParam(catWithPrefixPlural);
+      whereClauses.push(
+        `(c.slug = ${p1} OR c.slug = ${p2} OR c.slug = ${p4} OR c.slug = ${p5} OR p.category_id = ${p1} OR p.category_id = ${p2} OR p.category_id = ${p3} OR p.category_id = ${p4} OR p.category_id = ${p5} OR p.category_id = ${p6} OR p.category_id = ${p7})`
+      );
     }
 
     // Product Type filter
     if (productType && productType !== "all") {
-      whereClauses.push(`p.type = ${addParam(productType)}`);
+      const cleanType = productType.toLowerCase();
+      const normTypeSingular = cleanType.replace(/s$/, "");
+      const normTypePlural = `${normTypeSingular}s`;
+      const pT1 = addParam(cleanType);
+      const pT2 = addParam(normTypeSingular);
+      const pT3 = addParam(normTypePlural);
+      whereClauses.push(`(p.type = ${pT1} OR p.type = ${pT2} OR p.type = ${pT3})`);
     }
 
     // Flower type filter
