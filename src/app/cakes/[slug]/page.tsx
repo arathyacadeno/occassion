@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description =
     product.description && product.description.length >= 100
       ? (product.description.length > 160 ? product.description.slice(0, 157) + "..." : product.description)
-      : `Order ${product.name} online from Occasions. Freshly baked artisan cake with same-day delivery across Calicut and Kozhikode.`;
+      : `Order ${product.name} online from Occasions. Beautifully arranged cake for birthdays and celebrations, with convenient doorstep delivery across Calicut and Kozhikode.`;
 
   const canonicalUrl = `${SITE_URL}/cakes/${encodeURIComponent(resolvedParams.slug)}`;
   const imageUrl = product.image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647382/occasions/products/cakes/cake-belgian-chocolate-truffle.png";
@@ -31,9 +31,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: description.slice(0, 160),
     keywords: [
       product.name,
-      "online cake delivery in Calicut",
+      "cake delivery in Calicut",
       "birthday cake in Calicut",
-      "cake shop in Kozhikode",
+      "cake arrangement Calicut",
+      "celebration cakes Calicut",
       "Occasions Calicut",
     ],
     alternates: {
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           url: imageUrl,
           width: 800,
           height: 800,
-          alt: `${product.name} - Occasions online cake delivery in Calicut`,
+          alt: `${product.name} - Occasions cake delivery in Calicut`,
         },
       ],
     },
@@ -75,7 +76,7 @@ export default async function CakeProductDetailPage({ params }: PageProps) {
   const productUrl = `${SITE_URL}/cakes/${encodeURIComponent(resolvedParams.slug)}`;
   const productJsonLd = getProductSchema({
     name: product.name,
-    description: product.description || `Freshly baked cake by Occasions Calicut.`,
+    description: product.description || `Beautifully arranged celebration cake delivered by Occasions Calicut.`,
     image: product.image,
     images: product.images,
     price: product.price,

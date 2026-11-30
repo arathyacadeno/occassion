@@ -8,14 +8,16 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "Funeral Wreath in Calicut | Occasions Florist",
+  title: "Funeral Wreaths – Flowers in and around Calicut | Occasions",
   description:
-    "Order a dignified funeral wreath in Calicut. Respectful condolence wreath Kozhikode, sacred funeral flowers Calicut & RIP wreath Calicut delivery across Kerala.",
+    "Order a dignified funeral wreath from Occasions – Flowers in and around Calicut. Handcrafted condolence wreath tributes, standing easels, and funeral flowers delivered in Calicut and surrounding areas.",
   keywords: [
     "funeral wreath in Calicut",
+    "Flowers in and around Calicut",
     "condolence wreath Kozhikode",
     "funeral flowers Calicut",
-    "wreath online Kerala",
+    "funeral wreath delivery Calicut",
+    "wreaths Calicut and surrounding areas",
     "RIP wreath Calicut",
     "Occasions Calicut",
   ],
@@ -27,9 +29,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: `${SITE_URL}/wreaths`,
     siteName: "Occasions Calicut",
-    title: "Funeral Wreath in Calicut | Occasions Florist",
+    title: "Funeral Wreaths – Flowers in and around Calicut | Occasions",
     description:
-      "Order a dignified funeral wreath in Calicut. Respectful condolence wreath Kozhikode, sacred funeral flowers Calicut & RIP wreath Calicut delivery across Kerala.",
+      "Order a dignified funeral wreath from Occasions – Flowers in and around Calicut. Handcrafted condolence wreath tributes, standing easels, and funeral flowers delivered in Calicut and surrounding areas.",
     images: [
       {
         url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/wreaths/wreath-sacred-cross-peace.png",
@@ -41,9 +43,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Funeral Wreath in Calicut | Occasions Florist",
+    title: "Funeral Wreaths – Flowers in and around Calicut | Occasions",
     description:
-      "Funeral wreath in Calicut. Condolence wreath in Kozhikode, funeral flowers in Calicut & RIP wreaths across Kerala.",
+      "Funeral wreaths and sympathy flowers in and around Calicut. Respectful condolence tributes and funeral flowers delivered across Calicut and surrounding areas.",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/wreaths/wreath-sacred-cross-peace.png",
     ],
@@ -72,8 +74,8 @@ export default async function WreathsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <CategoryPage
-        title="Funeral Wreath in Calicut"
-        description="Express your deepest condolences with a gracefully handcrafted funeral wreath in Calicut by Occasions. We arrange peaceful condolence wreath Kozhikode tributes, standing easels, and dignified funeral flowers Calicut. Order your RIP wreath Calicut or wreath online Kerala with prompt, compassionate delivery."
+        title="Funeral Wreaths – Flowers in and around Calicut"
+        description="Express your deepest condolences with a gracefully handcrafted funeral wreath by Occasions – Flowers in and around Calicut. We arrange dignified condolence tributes, standing easels, and respectful funeral flower arrangements with prompt, compassionate delivery in Calicut and surrounding areas."
         products={wreathProducts}
         filterTabs={wreathTabs}
         categorySlug="wreaths"

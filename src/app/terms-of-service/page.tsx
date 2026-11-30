@@ -110,7 +110,7 @@ export default function TermsOfServicePage() {
               5. Cancellation, Replacement &amp; Refunds
             </h2>
             <p className={styles.paragraph}>
-              Due to the perishable nature of freshly cut flowers and custom-baked cakes, special cancellation guidelines apply:
+              Due to the perishable nature of freshly cut flowers and celebration cakes, special cancellation guidelines apply:
             </p>
             <ul className={styles.bulletList}>
               <li className={styles.bulletItem}>

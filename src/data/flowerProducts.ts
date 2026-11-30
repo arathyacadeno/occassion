@@ -471,7 +471,7 @@ export const FLOWER_PRODUCTS: FlowerProduct[] = [
       "Personalized Calicut Greeting Card",
     ],
     description:
-      "Our signature online combo delivered anywhere in Kozhikode city. A vibrant fresh flower bouquet paired with a delectable freshly baked chocolate truffle cake.",
+      "Our signature online combo delivered anywhere in Kozhikode city. A vibrant fresh flower bouquet paired with a delectable, carefully selected chocolate truffle cake.",
     flowerCount: "20 stems + 1/2 kg Cake",
     scent: "Fresh & Green",
     badge: "Bestseller Combo",
@@ -479,7 +479,7 @@ export const FLOWER_PRODUCTS: FlowerProduct[] = [
     colors: ["Vibrant Medley", "Pastel Sun"],
     details: [
       "Delivered simultaneously by specialized delivery executive",
-      "Cake freshly baked on the morning of delivery",
+      "Cake carefully arranged and chilled for delivery",
     ],
   },
   {

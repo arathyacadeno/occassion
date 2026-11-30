@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     "flower shop in Kozhikode",
     "florist and event decorators Calicut",
     "about Occasions",
-    "Occasions flower and cake shop Calicut",
+    "Occasions flowers and cakes Calicut",
   ],
   alternates: {
     canonical: `${SITE_URL}/about`,

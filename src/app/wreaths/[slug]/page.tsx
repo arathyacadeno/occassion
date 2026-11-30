@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description =
     product.description && product.description.length >= 100
       ? (product.description.length > 160 ? product.description.slice(0, 157) + "..." : product.description)
-      : `Dignified floral tribute ${product.name} crafted by Occasions Calicut. Funeral wreath delivery in Kozhikode and sympathy flowers in Kerala.`;
+      : `Dignified floral tribute ${product.name} crafted by Occasions – Flowers in and around Calicut. Funeral wreath delivery and sympathy flowers in Calicut and surrounding areas.`;
 
   const canonicalUrl = `${SITE_URL}/wreaths/${encodeURIComponent(resolvedParams.slug)}`;
   const imageUrl = product.image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/wreaths/wreath-sacred-cross-peace.png";
@@ -32,8 +32,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     keywords: [
       product.name,
       "funeral wreath in Calicut",
+      "Flowers in and around Calicut",
       "condolence wreath Kozhikode",
       "funeral flowers Calicut",
+      "funeral wreath delivery Calicut",
+      "sympathy flowers in and around Calicut",
       "Occasions Calicut",
     ],
     alternates: {
@@ -75,7 +78,7 @@ export default async function WreathDetailPage({ params }: PageProps) {
   const productUrl = `${SITE_URL}/wreaths/${encodeURIComponent(resolvedParams.slug)}`;
   const productJsonLd = getProductSchema({
     name: product.name,
-    description: product.description || `Handcrafted sympathy wreath by Occasions Calicut.`,
+    description: product.description || `Handcrafted sympathy wreath by Occasions – Flowers in and around Calicut.`,
     image: product.image,
     images: product.images,
     price: product.price,

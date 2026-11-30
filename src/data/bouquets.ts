@@ -17,7 +17,7 @@ export const BOUQUETS_DATA: Bouquet[] = [
       "500g Fresh Cream Truffle Cake",
       "Personalized Calicut Greeting Card"
     ],
-    description: "Our signature online combo delivered anywhere in Kozhikode city. A vibrant fresh flower bouquet paired with a delectable freshly baked cake.",
+    description: "Our signature online combo delivered anywhere in Kozhikode city. A vibrant fresh flower bouquet paired with a delectable, carefully selected cake.",
     flowerCount: "20 stems + 1/2 kg Cake",
     scent: "Fresh & Green",
     badge: "Bestseller",

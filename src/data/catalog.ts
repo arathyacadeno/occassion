@@ -2214,7 +2214,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     reviewsCount: 88,
     description:
       "Dreamy baby-pink heart-shaped cake featuring intricate Victorian lace piping, delicate ribbon rosettes, and sweet raspberry vanilla compote sponge layered with cream cheese.",
-    deliveryInfo: "Fresh morning bake; same-day delivery across Calicut.",
+    deliveryInfo: "Carefully selected and arranged; same-day delivery across Calicut.",
     offers: ["Custom retro piped lettering included"],
     includes: [
       "1kg Strawberry Raspberry Heart Cake",
@@ -2241,7 +2241,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     reviewsCount: 96,
     description:
       "Ultra-modern matte obsidian buttercream cake adorned with sleek metallic spheres, gold dust splatters, and celebratory candles. An avant-garde luxury statement for landmark birthdays and milestones.",
-    deliveryInfo: "Freshly baked on order; express 3-hour chilled delivery across Calicut.",
+    deliveryInfo: "Carefully arranged for your special occasion; express 3-hour chilled delivery across Calicut.",
     offers: [
       "Free celebration candle & wooden knife",
       "Use code SWEET10 for 10% off",
@@ -2960,7 +2960,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 144,
     description:
-      "The top-selling Occasions combo: Freshly baked truffle gateau paired with a hand-tied meadow bouquet of sunflowers, roses, and daisies.",
+      "The top-selling Occasions combo: Rich chocolate truffle gateau paired with a hand-tied meadow bouquet of sunflowers, roses, and daisies.",
     deliveryInfo: "Delivered together seamlessly in a keepsake presentation box.",
     offers: ["Free customized wax-sealed celebration card"],
     includes: [
@@ -3609,7 +3609,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 5.0,
     reviewsCount: 46,
     description: "Graceful circular standing tribute wreath handcrafted with snowy white chrysanthemums, delicate pink garden roses, ethereal gypsophila baby's breath, and fresh green foliage. A tender and solemn expression of love, honor, and heartfelt remembrance.",
-    deliveryInfo: "Dignified, respectful priority delivery directly to church, memorial hall, or residence across Calicut.",
+    deliveryInfo: "Dignified, respectful priority delivery directly to church, memorial hall, or residence in and around Calicut.",
     offers: ["Complimentary personalized memorial ribbon banner", "Free handwritten condolence card"],
     includes: [
       "28-Inch Circular Memorial Wreath Ring",
@@ -3636,8 +3636,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 5.0,
     reviewsCount: 39,
-    description: "Solemn and majestic handcrafted 3ft / 2ft sacred standing floral cross paired with two matching circular tribute bouquets, densely woven with pristine white chrysanthemums, delicate white roses, ethereal gypsophila baby's breath, and subtle emerald leaves. A complete ceremonial tribute ensemble offering profound reverence and timeless peace.",
-    deliveryInfo: "Dignified, punctual priority delivery and on-site easel positioning directly at church, memorial chapel, or residence across Calicut.",
+    description: "Solemn and majestic handcrafted 3ft / 2ft sacred standing floral cross paired with two matching circular tribute bouquets, densely woven with pristine white chrysanthemums, delicate white roses, ethereal gypsophila baby's breath, and subtle emerald leaves. A complete ceremonial tribute ensemble offering profound reverence and timeless grace.",
+    deliveryInfo: "Dignified, punctual priority delivery and on-site easel positioning directly at church, memorial chapel, or residence in and around Calicut.",
     offers: ["Complimentary personalized gold-lettered tribute sash", "Free heartfelt sympathy note card"],
     includes: [
       "3ft x 2ft Handcrafted Solid Floral Cross",
@@ -3664,8 +3664,8 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 5.0,
     reviewsCount: 45,
-    description: "Reverent and stately standing sacred floral cross handcrafted with a vibrant central crucifix of rich red roses embraced by a dense border of snowy white chrysanthemums, delicate gypsophila baby's breath, and subtle greenery. A poignant tribute symbolizing divine love, everlasting devotion, and peaceful rest.",
-    deliveryInfo: "Dignified, punctual priority delivery and on-site easel presentation directly to church, chapel, or residence across Calicut.",
+    description: "Reverent and stately standing sacred floral cross handcrafted with a vibrant central crucifix of rich red roses embraced by a dense border of snowy white chrysanthemums, delicate gypsophila baby's breath, and subtle greenery. A poignant tribute symbolizing divine love, everlasting devotion, and eternal grace.",
+    deliveryInfo: "Dignified, punctual priority delivery and on-site easel presentation directly to church, chapel, or residence in and around Calicut.",
     offers: ["Complimentary custom printed sympathy sash", "Free handwritten condolence note card"],
     includes: [
       "Handcrafted Sacred Floral Cross Wreath",
@@ -3693,7 +3693,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 38,
     description: "Serene circular dome memorial tribute arrangement handcrafted with fresh snowy white chrysanthemums, velvety peach avalanche roses, and rich evergreen foliage. A graceful expression of sympathy, warmth, and enduring love.",
-    deliveryInfo: "Respectful, punctual priority delivery directly to memorial service, chapel, or family home across Calicut.",
+    deliveryInfo: "Respectful, punctual priority delivery directly to memorial service, chapel, or family home in and around Calicut.",
     offers: ["Complimentary printed condolence ribbon", "Free heartfelt memorial note card"],
     includes: [
       "Circular Dome Memorial Floral Tribute",
@@ -3721,7 +3721,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 5.0,
     reviewsCount: 52,
     description: "Magnificent grand luxury spherical dome memorial floral arrangement meticulously handcrafted with hundreds of premium pink roses, purple and lavender chrysanthemums, vibrant pink gerberas, delicate gypsophila baby's breath, and rich evergreen cedar foliage. An awe-inspiring tribute masterpiece offering the highest expression of honor, reverence, and enduring legacy.",
-    deliveryInfo: "VIP white-glove priority delivery in dedicated vehicle with on-site memorial placement across Calicut.",
+    deliveryInfo: "VIP white-glove priority delivery in dedicated vehicle with on-site memorial placement in and around Calicut.",
     offers: ["Complimentary luxury custom gold-embossed silk tribute ribbon", "Personalized archival condolence keepsake book"],
     includes: [
       "Grand Luxury Circular Dome Floral Tribute",
@@ -3749,7 +3749,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 5.0,
     reviewsCount: 41,
     description: "Elegant circular memorial tribute wreath ring artfully hand-woven with soft lavender and white daisy chrysanthemums, blush pink and cream roses, airy gypsophila baby's breath, and a customizable sky-blue memorial tribute sash across the center. A dignified and comforting expression of sympathy, remembrance, and devotion.",
-    deliveryInfo: "Dignified, punctual priority delivery directly to church, memorial service, or family home across Calicut.",
+    deliveryInfo: "Dignified, punctual priority delivery directly to church, memorial service, or family home in and around Calicut.",
     offers: ["Complimentary customized printed memorial banner sash", "Free handwritten condolence card"],
     includes: [
       "26-Inch Circular Tribute Wreath Ring",
@@ -3777,7 +3777,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 5.0,
     reviewsCount: 58,
     description: "Prestigious grand circular memorial tribute wreath densely handcrafted with immaculate Avalanche white roses, snowy white chrysanthemums, delicate gypsophila baby's breath, and deep emerald foliage, highlighted by an official institutional tribute ribbon sash across the center. A distinguished floral tribute crafted for dignitaries, medical & academic institutions, and prominent memorial services.",
-    deliveryInfo: "VIP white-glove priority delivery and on-site ceremonial easel placement directly at venue across Calicut.",
+    deliveryInfo: "VIP white-glove priority delivery and on-site ceremonial easel placement directly at venue in and around Calicut.",
     offers: ["Complimentary customized institutional printed tribute ribbon", "Personalized gold-embossed condolence message card"],
     includes: [
       "30-Inch Grand Circular Memorial Tribute Wreath",
