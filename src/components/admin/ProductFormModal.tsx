@@ -729,7 +729,7 @@ export default function ProductFormModal({
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 14 }}>
+            <div style={{ marginBottom: 14 }}>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                   <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#475569" }}>
@@ -778,26 +778,6 @@ export default function ProductFormModal({
                 <div style={{ marginTop: 5, fontSize: "0.74rem", color: "#64748b" }}>
                   Storefront URL: <span style={{ fontFamily: "monospace", color: slug ? "#c2185b" : "#94a3b8", fontWeight: 600 }}>/{slug || (name ? formatSlug(name) : "your-product-slug")}</span>
                 </div>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                  Storefront Badge / Tag (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Bestseller, Fresh Harvest, Atelier Special"
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px",
-                    borderRadius: 10,
-                    border: "1.5px solid #e2e8f0",
-                    fontSize: "0.92rem",
-                    boxSizing: "border-box",
-                  }}
-                />
               </div>
             </div>
 

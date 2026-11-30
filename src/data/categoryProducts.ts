@@ -966,7 +966,6 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647403/occasions/products/flower-bouquet/flower-bouquet-side-view-43-04_back_view.jpg",
     ],
     price: "₹1,600",
-    tag: "Exotic Grandeur",
     description: "An enchanting, opulent presentation of royal purple dendrobium orchids seamlessly paired with tender blush-pink roses, delicate gypsophila, and fresh emerald fern foliage, swathed in sky-blue scalloped paper with a cascading pink satin ribbon bow.",
   },
 ];

@@ -1904,7 +1904,6 @@ export const CATALOG_PRODUCTS: Product[] = [
       "Sky Blue Origami Wrap with Scalloped Edges",
       "Silken Baby Pink Satin Ribbon Bow",
     ],
-    badge: "Exotic Grandeur",
   },
   
 
