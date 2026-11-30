@@ -54,11 +54,17 @@ export default function ProductGallery({
     (index: number) => {
       setSelectedIndex((index + total) % total);
       setIsModalZoomed(false);
+      setZoom({ active: false, x: 50, y: 50 });
     },
     [total]
   );
   const goPrev = useCallback(() => goTo(selectedIndex - 1), [goTo, selectedIndex]);
   const goNext = useCallback(() => goTo(selectedIndex + 1), [goTo, selectedIndex]);
+
+  // Reset hover zoom whenever selected image changes
+  useEffect(() => {
+    setZoom({ active: false, x: 50, y: 50 });
+  }, [selectedIndex]);
 
   // Sync when a variant is picked in ProductInfo
   useEffect(() => {
@@ -97,44 +103,39 @@ export default function ProductGallery({
 
   // Hover zoom (mouse devices only)
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!window.matchMedia("(hover: hover)").matches) return;
+    if (typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches) {
+      return;
+    }
 
     const target = e.target as HTMLElement;
-    // Cursor is over any button or interactive element -> reset to normal
+    // Cursor is over slider buttons, wishlist button, or interactive controls -> keep image at normal size
     if (
       target.closest("button") ||
       target.closest(`.${styles.wishlistBtn}`) ||
-      target.closest(`.${styles.arrowBtn}`) ||
-      target.closest(`.${styles.counter}`)
+      target.closest(`.${styles.arrowBtn}`)
     ) {
-      setZoom((z) => (z.active ? { ...z, active: false } : z));
+      setZoom((z) => (z.active ? { active: false, x: 50, y: 50 } : z));
       return;
     }
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+    if (rect.width <= 0 || rect.height <= 0) return;
 
-    // Proximity buffer: when reaching near the Like button (top-right)
-    // or near the Slide Left / Slide Right buttons (left/right edges), reset image to normal
-    const isNearLikeBtn = mouseX > rect.width - 80 && mouseY < 80;
-    const isNearLeftArrow = mouseX < 75 && Math.abs(mouseY - rect.height / 2) < 65;
-    const isNearRightArrow = mouseX > rect.width - 75 && Math.abs(mouseY - rect.height / 2) < 65;
-    const isNearCounter = mouseX < 95 && mouseY > rect.height - 65;
+    const mouseX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const mouseY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
 
-    if (isNearLikeBtn || isNearLeftArrow || isNearRightArrow || isNearCounter) {
-      setZoom((z) => (z.active ? { ...z, active: false } : z));
-      return;
-    }
-
-    const x = (mouseX / rect.width) * 100;
-    const y = (mouseY / rect.height) * 100;
+    const x = Math.max(0, Math.min(100, (mouseX / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, (mouseY / rect.height) * 100));
     setZoom({ active: true, x, y });
   };
-  const handleMouseLeave = () => setZoom((z) => ({ ...z, active: false }));
+
+  const handleMouseLeave = () => {
+    setZoom({ active: false, x: 50, y: 50 });
+  };
 
   // Swipe (touch devices)
   const handleTouchStart = (e: React.TouchEvent) => {
+    setZoom({ active: false, x: 50, y: 50 });
     touchStartX.current = e.touches[0].clientX;
   };
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -210,7 +211,18 @@ export default function ProductGallery({
           onMouseLeave={handleMouseLeave}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          onClick={() => setIsZoomOpen(true)}
+          onClick={(e) => {
+            const target = e.target as HTMLElement;
+            if (
+              target.closest("button") ||
+              target.closest(`.${styles.wishlistBtn}`) ||
+              target.closest(`.${styles.arrowBtn}`)
+            ) {
+              return;
+            }
+            setZoom({ active: false, x: 50, y: 50 });
+            setIsZoomOpen(true);
+          }}
         >
           <img
             src={currentImage}
@@ -218,7 +230,7 @@ export default function ProductGallery({
             className={`${styles.mainImage} ${isBouquet ? styles.bouquetMainImage : ""} ${isFlowerBasket ? styles.basketMainImage : ""}`}
             draggable={false}
             style={{
-              transformOrigin: `${zoom.x}% ${zoom.y}%`,
+              transformOrigin: zoom.active ? `${zoom.x}% ${zoom.y}%` : "50% 50%",
               transform: zoom.active ? `scale(${ZOOM_SCALE})` : `scale(${isBouquet ? 1.22 : 1.05})`,
             }}
           />
@@ -231,11 +243,11 @@ export default function ProductGallery({
             onClick={handleToggleWishlist}
             onMouseEnter={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             onMouseMove={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
             title={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
@@ -252,11 +264,11 @@ export default function ProductGallery({
             }}
             onMouseEnter={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             onMouseMove={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             aria-label="Previous image"
           >
@@ -271,28 +283,18 @@ export default function ProductGallery({
             }}
             onMouseEnter={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             onMouseMove={(e) => {
               e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
+              setZoom({ active: false, x: 50, y: 50 });
             }}
             aria-label="Next image"
           >
             <ChevronRight size={20} />
           </button>
 
-          <span
-            className={styles.counter}
-            onMouseEnter={(e) => {
-              e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
-            }}
-            onMouseMove={(e) => {
-              e.stopPropagation();
-              setZoom((z) => ({ ...z, active: false }));
-            }}
-          >
+          <span className={styles.counter}>
             {selectedIndex + 1} / {total}
           </span>
         </div>

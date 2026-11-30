@@ -741,97 +741,7 @@ export default function AdminPage() {
       <Navbar />
 
       <main className={styles.mainContainer}>
-        {/* Header */}
-        <div className={styles.adminHeader}>
-          <div className={styles.titleArea}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <h1>Occasions Management Console</h1>
-            </div>
-            <p>Real-time orders, floral inventory, coupons, and delivery logistics</p>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              type="button"
-              className={styles.actionBtn}
-              onClick={fetchAdminData}
-              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-            >
-              <RefreshCw size={14} /> Refresh Data
-            </button>
-          </div>
-        </div>
-
-        {/* Stats Row */}
-        <div className={styles.statsGrid}>
-          <div className={styles.statCard}>
-            <div className={styles.statIconBox}>
-              <TrendingUp size={24} />
-            </div>
-            <div>
-              <div className={styles.statValue}>
-                {statsLoading && !stats ? (
-                  <span style={{ opacity: 0.35 }}>...</span>
-                ) : (
-                  `₹${Number(stats?.totalRevenue ?? 0).toLocaleString("en-IN", {
-                    maximumFractionDigits: 2,
-                  })}`
-                )}
-              </div>
-              <div className={styles.statLabel}>Total Paid Revenue</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIconBox}>
-              <Package size={24} />
-            </div>
-            <div>
-              <div className={styles.statValue}>
-                {statsLoading && !stats ? (
-                  <span style={{ opacity: 0.35 }}>...</span>
-                ) : (
-                  Number(stats?.totalOrders ?? 0).toLocaleString("en-IN")
-                )}
-              </div>
-              <div className={styles.statLabel}>Total Orders Placed</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIconBox}>
-              <ShoppingBag size={24} />
-            </div>
-            <div>
-              <div className={styles.statValue}>
-                {statsLoading && !stats ? (
-                  <span style={{ opacity: 0.35 }}>...</span>
-                ) : (
-                  Number(stats?.activeProducts ?? 0).toLocaleString("en-IN")
-                )}
-              </div>
-              <div className={styles.statLabel}>Active Catalog Products</div>
-            </div>
-          </div>
-
-          <div className={styles.statCard}>
-            <div className={styles.statIconBox}>
-              <Users size={24} />
-            </div>
-            <div>
-              <div className={styles.statValue}>
-                {statsLoading && !stats ? (
-                  <span style={{ opacity: 0.35 }}>...</span>
-                ) : (
-                  Number(stats?.totalCustomers ?? 0).toLocaleString("en-IN")
-                )}
-              </div>
-              <div className={styles.statLabel}>Registered Customers</div>
-            </div>
-          </div>
-        </div>
-
-                {/* Two-Column Sidebar Dashboard Layout */}
+        {/* Two-Column Sidebar Dashboard Layout */}
         <div className={styles.dashboardLayout}>
           {/* Left Sidebar Navigation */}
           <aside className={styles.sidebar} aria-label="Admin Navigation">
@@ -1025,7 +935,97 @@ export default function AdminPage() {
 
           {/* Right Main Content Area */}
           <div className={styles.contentArea}>
-{/* TAB 1: Orders */}
+            {/* Header */}
+            <div className={styles.adminHeader}>
+              <div className={styles.titleArea}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <h1>Occasions Management Console</h1>
+                </div>
+                <p>Real-time orders, floral inventory, coupons, and delivery logistics</p>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button
+                  type="button"
+                  className={styles.actionBtn}
+                  onClick={fetchAdminData}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                >
+                  <RefreshCw size={14} /> Refresh Data
+                </button>
+              </div>
+            </div>
+
+            {/* Stats Row */}
+            <div className={styles.statsGrid}>
+              <div className={styles.statCard}>
+                <div className={styles.statIconBox}>
+                  <TrendingUp size={24} />
+                </div>
+                <div>
+                  <div className={styles.statValue}>
+                    {statsLoading && !stats ? (
+                      <span style={{ opacity: 0.35 }}>...</span>
+                    ) : (
+                      `₹${Number(stats?.totalRevenue ?? 0).toLocaleString("en-IN", {
+                        maximumFractionDigits: 2,
+                      })}`
+                    )}
+                  </div>
+                  <div className={styles.statLabel}>Total Paid Revenue</div>
+                </div>
+              </div>
+
+              <div className={styles.statCard}>
+                <div className={styles.statIconBox}>
+                  <Package size={24} />
+                </div>
+                <div>
+                  <div className={styles.statValue}>
+                    {statsLoading && !stats ? (
+                      <span style={{ opacity: 0.35 }}>...</span>
+                    ) : (
+                      Number(stats?.totalOrders ?? 0).toLocaleString("en-IN")
+                    )}
+                  </div>
+                  <div className={styles.statLabel}>Total Orders Placed</div>
+                </div>
+              </div>
+
+              <div className={styles.statCard}>
+                <div className={styles.statIconBox}>
+                  <ShoppingBag size={24} />
+                </div>
+                <div>
+                  <div className={styles.statValue}>
+                    {statsLoading && !stats ? (
+                      <span style={{ opacity: 0.35 }}>...</span>
+                    ) : (
+                      Number(stats?.activeProducts ?? 0).toLocaleString("en-IN")
+                    )}
+                  </div>
+                  <div className={styles.statLabel}>Active Catalog Products</div>
+                </div>
+              </div>
+
+              <div className={styles.statCard}>
+                <div className={styles.statIconBox}>
+                  <Users size={24} />
+                </div>
+                <div>
+                  <div className={styles.statValue}>
+                    {statsLoading && !stats ? (
+                      <span style={{ opacity: 0.35 }}>...</span>
+                    ) : (
+                      Number(stats?.totalCustomers ?? 0).toLocaleString("en-IN")
+                    )}
+                  </div>
+                  <div className={styles.statLabel}>Registered Customers</div>
+                </div>
+              </div>
+            </div>
+
+            {/* TAB 1: Orders */}
         {activeTab === "orders" && (
           <div className={styles.panelCard}>
             <h2 style={{ fontFamily: "var(--font-serif)", color: "#831843", fontSize: "1.3rem", margin: "0 0 16px" }}>

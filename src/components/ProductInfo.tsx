@@ -508,24 +508,32 @@ export default function ProductInfo({
     checkDelivery(item.pinCode);
   };
 
-  // Restore saved delivery PIN on mount and sync across navigations
+  // Restore saved delivery PIN on mount and sync across navigations (never populate shop default PIN 673001)
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
         const storedPin = localStorage.getItem("occassions_delivery_pincode");
-        if (storedPin && /^\d{6}$/.test(storedPin)) {
+        if (storedPin && /^\d{6}$/.test(storedPin) && storedPin !== "673001") {
           setPinCode(storedPin);
           const storedText = localStorage.getItem("occassions_delivery_location_text");
           if (storedText) {
             setTypedInput(storedText);
           }
           checkDelivery(storedPin);
+        } else if (storedPin === "673001") {
+          // Purge shop's registered default pincode so product detail pages always start empty
+          localStorage.removeItem("occassions_delivery_pincode");
+          localStorage.removeItem("occassions_delivery_area");
+          localStorage.removeItem("occassions_delivery_location_text");
+          setPinCode("");
+          setTypedInput("");
+          setDeliveryStatus(EMPTY_DELIVERY_STATUS);
         }
       } catch {}
 
       const handlePinUpdated = (e: any) => {
         const newPin = e?.detail?.pinCode || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_pincode") : null);
-        if (newPin && /^\d{6}$/.test(newPin)) {
+        if (newPin && /^\d{6}$/.test(newPin) && newPin !== "673001") {
           setPinCode(newPin);
           const storedText = localStorage.getItem("occassions_delivery_location_text");
           if (storedText) {
@@ -1082,7 +1090,7 @@ export default function ProductInfo({
                 }
               }}
               className={styles.pillInput}
-              placeholder="Enter PIN code or Location"
+              placeholder="Enter your delivery pincode"
               aria-label="Delivery Location"
               role="combobox"
               aria-expanded={showSuggestions}
