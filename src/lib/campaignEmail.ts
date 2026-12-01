@@ -175,6 +175,10 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
           to: sub.email,
           subject: c.email_subject,
           html,
+          headers: {
+            "List-Unsubscribe": `<${unsubscribeUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
         });
 
         if (sendResult.success) {

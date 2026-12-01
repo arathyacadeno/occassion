@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { signUserToken } from "@/lib/auth/jwt";
+import { sendCustomerRegistrationEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -66,6 +67,14 @@ export async function POST(request: Request) {
       `;
       const created = await sql`SELECT * FROM users WHERE id = ${userId} LIMIT 1`;
       user = created[0];
+
+      // Send welcome email for newly registered Google customer
+      sendCustomerRegistrationEmail({
+        name: cleanName,
+        email: cleanEmail,
+      }).catch((emailErr) => {
+        console.warn("[Email Service] Failed to send welcome email to new Google user:", emailErr?.message || emailErr);
+      });
     }
 
     const userData = {

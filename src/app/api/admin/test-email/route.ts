@@ -16,9 +16,8 @@ import {
 export async function POST(request: Request) {
   try {
     const auth = getAuthenticatedUser(request);
-    // Allow admin access or local development test access
-    if (auth && auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Admin access required" }, { status: 403 });
+    if (!auth || auth.role !== "admin") {
+      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));

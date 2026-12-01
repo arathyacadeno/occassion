@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
+import { sendCustomerPaymentConfirmationEmail, sendAdminPaymentNotification } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,8 @@ export async function POST(request: Request) {
       const cleanId = String(appOrderId).trim().replace(/^#+/, "");
 
       if (event === "payment.captured" || event === "order.paid") {
-        // Mark payment as paid and confirmed
-        await sql`
+        // Atomically mark payment as paid and confirmed only if not already paid (prevents duplicate emails)
+        const transitioned = await sql`
           UPDATE orders
           SET payment_status = 'paid',
               order_status = 'confirmed',
@@ -70,9 +71,39 @@ export async function POST(request: Request) {
                 ELSE notes || ' | ' || ${paymentId ? 'Razorpay Webhook: ' + paymentId : 'Razorpay Webhook'}
               END,
               updated_at = NOW()
-          WHERE id = ${cleanId} OR id = ${"#" + cleanId}
+          WHERE (id = ${cleanId} OR id = ${"#" + cleanId})
+            AND COALESCE(payment_status, '') != 'paid'
+          RETURNING *
         `;
-        console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'paid' via webhook.`);
+        console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'paid' via webhook (transitioned: ${transitioned.length > 0}).`);
+
+        if (transitioned.length > 0) {
+          const order = transitioned[0];
+          let paymentMethodLabel = "Razorpay Online";
+          try {
+            const pm = typeof order.payment_method === "string" ? JSON.parse(order.payment_method) : order.payment_method;
+            if (pm?.type) paymentMethodLabel = String(pm.type).toUpperCase();
+          } catch {}
+
+          const paymentEmailData = {
+            orderId: cleanId,
+            customerName: order.customer_name || "Customer",
+            customerEmail: order.customer_email || "",
+            amount: Number(order.final_amount) || 0,
+            paymentId: String(paymentId || "Verified via Razorpay Webhook"),
+            paymentMethod: paymentMethodLabel,
+          };
+
+          if (order.customer_email && String(order.customer_email).includes("@")) {
+            sendCustomerPaymentConfirmationEmail(paymentEmailData).catch((err) =>
+              console.warn("[Email Service] Webhook customer payment confirmation failed:", err?.message || err)
+            );
+          }
+
+          sendAdminPaymentNotification(paymentEmailData).catch((err) =>
+            console.warn("[Email Service] Webhook admin payment notification failed:", err?.message || err)
+          );
+        }
       } else if (event === "payment.failed") {
         const errorDesc = paymentEntity?.error_description || "Transaction failed";
         await sql`

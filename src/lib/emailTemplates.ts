@@ -649,3 +649,82 @@ export function adminPaymentNotificationHtml(data: {
     content,
   });
 }
+
+/**
+ * 6. Admin Contact Form Notification Email Template
+ */
+export function contactNotificationHtml(data: {
+  name: string;
+  email: string;
+  phone?: string | null;
+  subject?: string;
+  message: string;
+}): string {
+  const safeName = escapeHtml(data.name);
+  const safeEmail = escapeHtml(data.email);
+  const safePhone = data.phone ? escapeHtml(data.phone) : "";
+  const inquirySubject = data.subject ? data.subject.trim() : "General Website Inquiry";
+  const safeSubject = escapeHtml(inquirySubject);
+  const safeMessage = escapeHtml(data.message).replace(/\r?\n/g, "<br/>");
+
+  const content = `
+    <div style="text-align: center; margin-bottom: 22px;">
+      <div style="display: inline-block; background-color: #fdf2f8; color: #be185d; border: 1px solid #fce7f3; font-size: 12px; font-weight: 700; padding: 4px 14px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
+        Customer Inquiry
+      </div>
+      <h2 style="font-family: Georgia, serif; color: #831843; font-size: 22px; margin: 0 0 6px;">
+        New Contact Form Message
+      </h2>
+      <p style="color: #64748b; font-size: 14px; margin: 0;">
+        Submitted via the Occasions website contact page.
+      </p>
+    </div>
+
+    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin-bottom: 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 14px;">
+        <tr>
+          <td style="padding: 12px 16px; font-weight: 600; color: #64748b; width: 125px; border-bottom: 1px solid #e2e8f0;">Name:</td>
+          <td style="padding: 12px 16px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${safeName}</td>
+        </tr>
+        <tr style="background-color: #ffffff;">
+          <td style="padding: 12px 16px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Email:</td>
+          <td style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0;">
+            <a href="mailto:${encodeURIComponent(data.email)}" style="color: #be185d; text-decoration: none; font-weight: 600;">${safeEmail}</a>
+          </td>
+        </tr>
+        ${
+          safePhone
+            ? `<tr>
+          <td style="padding: 12px 16px; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">Phone:</td>
+          <td style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0;">
+            <a href="tel:${safePhone}" style="color: #0f172a; text-decoration: none; font-weight: 600;">${safePhone}</a>
+          </td>
+        </tr>`
+            : ""
+        }
+        <tr style="background-color: ${safePhone ? "#ffffff" : "#f8fafc"};">
+          <td style="padding: 12px 16px; font-weight: 600; color: #64748b;">Subject:</td>
+          <td style="padding: 12px 16px; color: #0f172a;">${safeSubject}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="background-color: #fdf2f8; border-left: 4px solid #be185d; padding: 16px 18px; margin: 20px 0 26px; border-radius: 6px;">
+      <div style="margin: 0 0 8px 0; color: #831843; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Message:</div>
+      <div style="margin: 0; color: #1e293b; line-height: 1.65; font-size: 14px;">${safeMessage}</div>
+    </div>
+
+    <div style="text-align: center; margin: 24px 0 8px;">
+      <a href="mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent(`Re: ${inquirySubject}`)}" 
+         style="display: inline-block; background: linear-gradient(135deg, #be185d 0%, #831843 100%); color: #ffffff; padding: 12px 28px; border-radius: 9999px; text-decoration: none; font-weight: 700; font-size: 14px;">
+        Reply to ${safeName}
+      </a>
+    </div>
+  `;
+
+  return emailLayout({
+    title: `[Contact Inquiry] ${data.name} - ${inquirySubject}`,
+    preheader: `New message from ${data.name} (${data.email}): ${inquirySubject}`,
+    content,
+  });
+}

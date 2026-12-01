@@ -560,8 +560,8 @@ export async function POST(request: Request) {
         isCustomDelivery,
         discount: verifiedDiscount,
         finalAmount,
-        paymentMethod: isCod ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
-        paymentStatus: isCod ? "pending" : "pending",
+        paymentMethod: isCOD ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
+        paymentStatus: "pending",
         notes: notes || "",
         createdAt: now,
       });
@@ -607,8 +607,8 @@ export async function POST(request: Request) {
         deliveryCharge: verifiedDeliveryCharge,
         discount: verifiedDiscount,
         finalAmount,
-        paymentMethod: isCod ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
-        paymentStatus: isCod ? "pending" : "pending",
+        paymentMethod: isCOD ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
+        paymentStatus: "pending",
         deliveryAddress: {
           receiverName: delivery?.receiverName || delivery?.fullName || customerName,
           receiverMobile: delivery?.receiverMobile || delivery?.phone || customerPhone,

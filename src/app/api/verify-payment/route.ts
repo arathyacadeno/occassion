@@ -66,7 +66,8 @@ export async function POST(request: Request) {
         });
       }
 
-      await sql`
+      // Atomic transition check: only the request that transitions payment_status to 'paid' triggers notifications
+      const transitionedRows = await sql`
         UPDATE orders
         SET payment_status = 'paid',
             order_status = 'confirmed',
@@ -75,15 +76,30 @@ export async function POST(request: Request) {
               WHEN notes LIKE ${'%' + payment_id + '%'} THEN notes
               ELSE notes || ' | Razorpay: ' || ${payment_id}
             END
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
+        WHERE (id = ${cleanOrderId} OR id = ${"#" + cleanOrderId})
+          AND COALESCE(payment_status, '') != 'paid'
+        RETURNING *
       `;
 
-      // Query order data from Neon to send full WhatsApp confirmation to admin (ADMIN_WHATSAPP_NUMBER)
-      let order: any = null;
+      const didTransitionToPaid = transitionedRows && transitionedRows.length > 0;
+
+      if (!didTransitionToPaid) {
+        // Ensure notes still records payment_id if order was marked paid earlier without it
+        await sql`
+          UPDATE orders
+          SET notes = CASE 
+                WHEN notes IS NULL OR notes = '' THEN ${'Razorpay: ' + payment_id}
+                WHEN notes LIKE ${'%' + payment_id + '%'} THEN notes
+                ELSE notes || ' | Razorpay: ' || ${payment_id}
+              END
+          WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
+        `;
+      }
+
+      // Query order data from Neon to send confirmations ONLY if this request transitioned the order to paid
+      let order: any = didTransitionToPaid ? transitionedRows[0] : null;
       let orderItems: any[] = [];
-      const neonRes = await sql`SELECT * FROM orders WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId} LIMIT 1`;
-      if (neonRes && neonRes.length > 0) {
-        order = neonRes[0];
+      if (order) {
         orderItems = await sql`SELECT * FROM order_items WHERE order_id = ${order.id}`;
       }
 
