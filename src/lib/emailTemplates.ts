@@ -198,20 +198,25 @@ export function customerOrderConfirmationHtml(data: OrderEmailData): string {
     .join("");
 
   const d = data.deliveryAddress || {};
-  const addressFormatted = [d.houseBuilding, d.street, d.landmark, d.city, d.pinCode]
+  const addressParts = [d.houseBuilding, d.street, d.landmark, d.city, d.state]
     .filter(Boolean)
     .join(", ");
+  const fullAddress = d.pinCode
+    ? addressParts
+      ? `${addressParts} - ${d.pinCode}`
+      : `Pincode: ${d.pinCode}`
+    : addressParts;
 
   const content = `
     <div style="text-align: center; margin-bottom: 24px;">
       <div style="display: inline-block; background-color: #fdf2f8; color: #be185d; border: 1px solid #fce7f3; font-size: 12px; font-weight: 700; padding: 4px 14px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
         Order Confirmed
       </div>
-      <h2 style="font-family: Georgia, serif; color: #831843; font-size: 24px; margin: 0 0 6px;">
-        Thank You for Your Order!
+      <h2 style="font-family: Georgia, serif; color: #831843; font-size: 24px; margin: 0 0 8px;">
+        Thank You for Choosing Occasions!
       </h2>
-      <p style="color: #64748b; font-size: 14.5px; margin: 0;">
-        Hello <strong>${escapeHtml(data.customerName)}</strong>, we are preparing your flowers with love and care.
+      <p style="color: #475569; font-size: 14.5px; line-height: 1.6; margin: 0;">
+        Dear <strong>${escapeHtml(data.customerName)}</strong>, thank you for placing your order with <strong>Occasions</strong>! Our floral artisans are preparing your order with fresh blooms and utmost care.
       </p>
     </div>
 
@@ -223,9 +228,18 @@ export function customerOrderConfirmationHtml(data: OrderEmailData): string {
             Order ID: <strong style="color: #581c87; font-family: monospace; font-size: 15px;">#${escapeHtml(data.orderId.replace(/^#+/, ""))}</strong>
           </td>
           <td align="right" style="font-size: 13px; color: #6b21a8;">
-            Payment: <span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; text-transform: uppercase; ${isPaid ? "background: #dcfce7; color: #15803d;" : "background: #fef9c3; color: #854d0e;"}">${isPaid ? "PAID" : "COD / PENDING"}</span>
+            Payment: <span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; text-transform: uppercase; ${isPaid ? "background: #dcfce7; color: #15803d;" : "background: #fef9c3; color: #854d0e;"}">${isPaid ? "PAID" : "CASH ON DELIVERY"}</span>
           </td>
         </tr>
+        ${
+          data.paymentId
+            ? `<tr>
+          <td colspan="2" style="padding-top: 6px; font-size: 12px; color: #6b21a8;">
+            Transaction ID: <code style="background: #ffffff; padding: 1px 6px; border-radius: 4px; border: 1px solid #e9d5ff; color: #581c87;">${escapeHtml(data.paymentId)}</code>
+          </td>
+        </tr>`
+            : ""
+        }
       </table>
     </div>
 
@@ -268,14 +282,14 @@ export function customerOrderConfirmationHtml(data: OrderEmailData): string {
             : ""
         }
         <tr>
-          <td style="padding: 10px 0 0; border-top: 1.5px solid #cbd5e1; font-size: 16px; color: #831843; font-weight: 700;">Total Payable</td>
+          <td style="padding: 10px 0 0; border-top: 1.5px solid #cbd5e1; font-size: 16px; color: #831843; font-weight: 700;">Total Amount</td>
           <td align="right" style="padding: 10px 0 0; border-top: 1.5px solid #cbd5e1; font-size: 19px; color: #be185d; font-weight: 800;">${formatPrice(data.finalAmount)}</td>
         </tr>
       </table>
     </div>
 
     <!-- Delivery & Recipient Details -->
-    <div style="background-color: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 18px 20px; margin-bottom: 28px;">
+    <div style="background-color: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 18px 20px; margin-bottom: 24px;">
       <h3 style="color: #831843; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 10px;">
         Delivery Information
       </h3>
@@ -285,26 +299,33 @@ export function customerOrderConfirmationHtml(data: OrderEmailData): string {
           <td><strong>${escapeHtml(d.receiverName || data.customerName)}</strong> ${d.receiverMobile ? `(${escapeHtml(d.receiverMobile)})` : ""}</td>
         </tr>
         ${
-          addressFormatted
+          fullAddress
             ? `<tr>
-          <td style="color: #64748b; font-weight: 600; vertical-align: top; padding-top: 4px;">Address:</td>
-          <td style="padding-top: 4px;">${escapeHtml(addressFormatted)}</td>
+          <td style="color: #64748b; font-weight: 600; vertical-align: top; padding-top: 4px;">Delivery Address:</td>
+          <td style="padding-top: 4px;">${escapeHtml(fullAddress)}</td>
         </tr>`
             : ""
         }
-        ${
-          d.deliveryDate
-            ? `<tr>
-          <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Scheduled Date:</td>
-          <td style="padding-top: 4px;"><strong>${escapeHtml(d.deliveryDate)}</strong> ${d.deliveryTime ? `&bull; ${escapeHtml(d.deliveryTime)}` : ""}</td>
-        </tr>`
-            : ""
-        }
+        <tr>
+          <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Delivery Date:</td>
+          <td style="padding-top: 4px;"><strong>${escapeHtml(d.deliveryDate || "Standard Same-Day / Next Available")}</strong></td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Delivery Time:</td>
+          <td style="padding-top: 4px;"><strong>${escapeHtml(d.deliveryTime || "Standard Delivery Slot")}</strong></td>
+        </tr>
         <tr>
           <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Payment Method:</td>
           <td style="padding-top: 4px;">${escapeHtml(data.paymentMethod)}</td>
         </tr>
       </table>
+    </div>
+
+    <!-- Thank-You Note -->
+    <div style="background-color: #fdf2f8; border: 1px solid #fce7f3; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; text-align: center;">
+      <p style="margin: 0; font-size: 13.5px; color: #831843; line-height: 1.6;">
+        Thank you once again for trusting <strong>Occasions</strong> with your special moments. We look forward to brightening your day!
+      </p>
     </div>
 
     <!-- Action Buttons -->
@@ -451,17 +472,25 @@ export function customerWelcomeHtml(data: { name: string; email: string }): stri
  */
 export function adminNewOrderAlertHtml(data: OrderEmailData): string {
   const isPaid = data.paymentStatus === "paid";
+  const paymentStatusLabel = isPaid
+    ? "Paid"
+    : data.paymentStatus === "failed"
+    ? "Failed"
+    : "Pending";
   const itemsHtml = data.items
     .map(
       (it) => `
     <tr>
-      <td style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #0f172a;">
+      <td style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #0f172a;">
         <strong>${escapeHtml(it.name)}</strong>
       </td>
-      <td align="center" style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #475569;">
+      <td align="right" style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #475569;">
+        ${formatPrice(it.price)}
+      </td>
+      <td align="center" style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #475569;">
         &times;${it.quantity}
       </td>
-      <td align="right" style="padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; font-weight: 700; color: #0f172a;">
+      <td align="right" style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; font-weight: 700; color: #0f172a;">
         ${formatPrice(it.subtotal)}
       </td>
     </tr>
@@ -470,7 +499,7 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
     .join("");
 
   const d = data.deliveryAddress || {};
-  const addressFormatted = [d.houseBuilding, d.street, d.landmark, d.city, d.pinCode]
+  const completeAddress = [d.houseBuilding, d.street, d.landmark, d.city, d.state]
     .filter(Boolean)
     .join(", ");
 
@@ -493,23 +522,37 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
       </table>
     </div>
 
-    <!-- Customer Details -->
+    <!-- Customer & Payment Details -->
     <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
       <h3 style="font-size: 13px; text-transform: uppercase; color: #475569; margin: 0 0 10px; font-weight: 700;">
-        Customer Information
+        Customer &amp; Payment Details
       </h3>
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13.5px; color: #1e293b; line-height: 1.6;">
         <tr>
-          <td style="width: 120px; color: #64748b;">Customer Name:</td>
+          <td style="width: 135px; color: #64748b;">Customer Name:</td>
           <td><strong>${escapeHtml(data.customerName)}</strong></td>
         </tr>
         <tr>
-          <td style="color: #64748b;">Phone:</td>
+          <td style="color: #64748b;">Mobile Number:</td>
           <td><a href="tel:${escapeHtml(data.customerPhone || "")}" style="color: #be185d; text-decoration: none; font-weight: 600;">${escapeHtml(data.customerPhone || "N/A")}</a></td>
         </tr>
         <tr>
-          <td style="color: #64748b;">Email:</td>
-          <td><a href="mailto:${escapeHtml(data.customerEmail)}" style="color: #be185d; text-decoration: none;">${escapeHtml(data.customerEmail)}</a></td>
+          <td style="color: #64748b;">Customer Email:</td>
+          <td>${
+            data.customerEmail
+              ? `<a href="mailto:${escapeHtml(data.customerEmail)}" style="color: #be185d; text-decoration: none;">${escapeHtml(data.customerEmail)}</a>`
+              : "N/A"
+          }</td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; padding-top: 4px;">Payment Method:</td>
+          <td style="padding-top: 4px;"><strong>${escapeHtml(data.paymentMethod)}</strong></td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; padding-top: 4px;">Payment Status:</td>
+          <td style="padding-top: 4px;"><strong style="color: ${isPaid ? "#15803d" : "#b45309"};">${escapeHtml(paymentStatusLabel)}</strong>${
+    data.paymentId ? ` (<code style="font-size: 12px;">${escapeHtml(data.paymentId)}</code>)` : ""
+  }</td>
         </tr>
       </table>
     </div>
@@ -517,25 +560,33 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
     <!-- Delivery Destination -->
     <div style="background-color: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
       <h3 style="font-size: 13px; text-transform: uppercase; color: #475569; margin: 0 0 10px; font-weight: 700;">
-        Delivery Destination
+        Delivery Details
       </h3>
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13.5px; color: #1e293b; line-height: 1.6;">
         <tr>
-          <td style="width: 120px; color: #64748b;">Recipient:</td>
+          <td style="width: 135px; color: #64748b;">Recipient:</td>
           <td><strong>${escapeHtml(d.receiverName || data.customerName)}</strong> ${d.receiverMobile ? `(${escapeHtml(d.receiverMobile)})` : ""}</td>
         </tr>
         <tr>
-          <td style="color: #64748b; vertical-align: top;">Address:</td>
-          <td>${escapeHtml(addressFormatted || "N/A")}</td>
+          <td style="color: #64748b; vertical-align: top;">Delivery Address:</td>
+          <td>${escapeHtml(completeAddress || "N/A")}</td>
         </tr>
         <tr>
-          <td style="color: #64748b;">Delivery Slot:</td>
-          <td><strong style="color: #be185d;">${escapeHtml(d.deliveryDate || "ASAP")}</strong> ${d.deliveryTime ? `&bull; ${escapeHtml(d.deliveryTime)}` : ""}</td>
+          <td style="color: #64748b;">Pincode:</td>
+          <td><strong>${escapeHtml(d.pinCode || "N/A")}</strong></td>
+        </tr>
+        <tr>
+          <td style="color: #64748b;">Delivery Date:</td>
+          <td><strong style="color: #be185d;">${escapeHtml(d.deliveryDate || "ASAP")}</strong></td>
+        </tr>
+        <tr>
+          <td style="color: #64748b;">Delivery Time:</td>
+          <td><strong>${escapeHtml(d.deliveryTime || "Standard Slot")}</strong></td>
         </tr>
         ${
           data.notes
             ? `<tr>
-          <td style="color: #64748b; vertical-align: top;">Notes:</td>
+          <td style="color: #64748b; vertical-align: top;">Order Notes:</td>
           <td style="color: #d97706; font-style: italic;">${escapeHtml(data.notes)}</td>
         </tr>`
             : ""
@@ -543,12 +594,13 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
       </table>
     </div>
 
-    <!-- Items -->
+    <!-- Ordered Items -->
     <div style="margin-bottom: 20px;">
       <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #f1f5f9; border-radius: 10px; overflow: hidden;">
         <thead>
           <tr style="background-color: #f8fafc;">
             <th align="left" style="padding: 8px 10px; font-size: 12px; color: #475569; text-transform: uppercase;">Product</th>
+            <th align="right" style="padding: 8px 10px; font-size: 12px; color: #475569; text-transform: uppercase;">Price</th>
             <th align="center" style="padding: 8px 10px; font-size: 12px; color: #475569; text-transform: uppercase;">Qty</th>
             <th align="right" style="padding: 8px 10px; font-size: 12px; color: #475569; text-transform: uppercase;">Subtotal</th>
           </tr>
@@ -559,12 +611,28 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
       </table>
     </div>
 
-    <!-- Total -->
-    <div style="background-color: #fdf2f8; border: 1.5px solid #fce7f3; border-radius: 10px; padding: 14px 18px; margin-bottom: 26px;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+    <!-- Totals Breakdown -->
+    <div style="background-color: #fdf2f8; border: 1.5px solid #fce7f3; border-radius: 12px; padding: 14px 18px; margin-bottom: 26px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13.5px; color: #831843;">
         <tr>
-          <td style="font-size: 15px; font-weight: 700; color: #831843;">Total Order Value</td>
-          <td align="right" style="font-size: 20px; font-weight: 800; color: #be185d;">${formatPrice(data.finalAmount)}</td>
+          <td style="padding: 3px 0;">Subtotal</td>
+          <td align="right" style="padding: 3px 0; font-weight: 600;">${formatPrice(data.subtotal)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 3px 0;">Delivery Charge</td>
+          <td align="right" style="padding: 3px 0; font-weight: 600;">${data.deliveryCharge > 0 ? formatPrice(data.deliveryCharge) : "FREE"}</td>
+        </tr>
+        ${
+          data.discount && data.discount > 0
+            ? `<tr>
+          <td style="padding: 3px 0; color: #15803d;">Discount</td>
+          <td align="right" style="padding: 3px 0; color: #15803d; font-weight: 700;">-${formatPrice(data.discount)}</td>
+        </tr>`
+            : ""
+        }
+        <tr>
+          <td style="padding: 10px 0 0; border-top: 1.5px solid #fbcfe8; font-size: 15px; font-weight: 700; color: #831843;">Total Order Amount</td>
+          <td align="right" style="padding: 10px 0 0; border-top: 1.5px solid #fbcfe8; font-size: 20px; font-weight: 800; color: #be185d;">${formatPrice(data.finalAmount)}</td>
         </tr>
       </table>
     </div>
@@ -725,6 +793,282 @@ export function contactNotificationHtml(data: {
   return emailLayout({
     title: `[Contact Inquiry] ${data.name} - ${inquirySubject}`,
     preheader: `New message from ${data.name} (${data.email}): ${inquirySubject}`,
+    content,
+  });
+}
+
+/**
+ * Normalizes order status values (e.g. "Out for Delivery", "out-for-delivery", "preparing")
+ */
+export function normalizeOrderStatus(status?: string | null): string {
+  const raw = String(status || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (raw === "outfordelivery") return "out_for_delivery";
+  return raw;
+}
+
+export interface OrderStatusEmailMeta {
+  normalizedStatus: string;
+  label: string;
+  subject: string;
+  headline: string;
+  message: string;
+  badgeBg: string;
+  badgeColor: string;
+  badgeBorder: string;
+}
+
+/**
+ * Returns tailored subject, heading, badge styling, and message for each order status
+ */
+export function getOrderStatusEmailMeta(orderId: string, status: string): OrderStatusEmailMeta {
+  const cleanId = String(orderId || "").replace(/^#+/, "");
+  const norm = normalizeOrderStatus(status);
+
+  switch (norm) {
+    case "pending":
+      return {
+        normalizedStatus: "pending",
+        label: "Pending",
+        subject: `Order Pending Confirmation: #${cleanId} - Occasions`,
+        headline: "Your Order Status is Pending",
+        message:
+          "We have received your order and it is currently awaiting confirmation. We will notify you right away as soon as your order moves forward.",
+        badgeBg: "#fef9c3",
+        badgeColor: "#854d0e",
+        badgeBorder: "#fde68a",
+      };
+
+    case "confirmed":
+      return {
+        normalizedStatus: "confirmed",
+        label: "Confirmed",
+        subject: `Order Confirmed: #${cleanId} - Occasions`,
+        headline: "Your Order Has Been Confirmed!",
+        message:
+          "Great news! Your order has been confirmed by our Calicut studio team and queued for fresh floral preparation.",
+        badgeBg: "#dbeafe",
+        badgeColor: "#1e40af",
+        badgeBorder: "#bfdbfe",
+      };
+
+    case "processing":
+    case "preparing":
+      return {
+        normalizedStatus: norm,
+        label: "Processing",
+        subject: `Your Order #${cleanId} is Being Crafted - Occasions`,
+        headline: "Your Flowers Are Being Prepared",
+        message:
+          "Our floral designers are currently crafting and inspecting your arrangement using today's freshest blooms to ensure everything looks extraordinary.",
+        badgeBg: "#ede9fe",
+        badgeColor: "#6d28d9",
+        badgeBorder: "#ddd6fe",
+      };
+
+    case "shipped":
+      return {
+        normalizedStatus: "shipped",
+        label: "Shipped",
+        subject: `Your Order #${cleanId} Has Been Shipped - Occasions`,
+        headline: "Your Order Has Been Dispatched",
+        message:
+          "Your Occasions order has been carefully packed and dispatched from our florist studio toward the delivery destination.",
+        badgeBg: "#e0f2fe",
+        badgeColor: "#0369a1",
+        badgeBorder: "#bae6fd",
+      };
+
+    case "out_for_delivery":
+      return {
+        normalizedStatus: "out_for_delivery",
+        label: "Out for Delivery",
+        subject: `Your Order #${cleanId} is Out for Delivery! - Occasions`,
+        headline: "Your Flowers Are On the Way!",
+        message:
+          "Our delivery executive is currently en route with your fresh Occasions order. Please ensure someone is available at the delivery address to receive it.",
+        badgeBg: "#fdf2f8",
+        badgeColor: "#be185d",
+        badgeBorder: "#fbcfe8",
+      };
+
+    case "delivered":
+      return {
+        normalizedStatus: "delivered",
+        label: "Delivered",
+        subject: `Your Order #${cleanId} Has Been Delivered 🌸 - Occasions`,
+        headline: "Delivered with Love from Occasions",
+        message:
+          "Your Occasions order has been successfully delivered! Thank you for letting us be part of your celebration — we hope our blooms brighten your day.",
+        badgeBg: "#dcfce7",
+        badgeColor: "#15803d",
+        badgeBorder: "#bbf7d0",
+      };
+
+    case "cancelled":
+      return {
+        normalizedStatus: "cancelled",
+        label: "Cancelled",
+        subject: `Order Cancelled: #${cleanId} - Occasions`,
+        headline: "Your Order Has Been Cancelled",
+        message:
+          "Your Occasions order has been cancelled. If a payment was captured online, any applicable refund will be processed to your original payment method within 3–5 business days. Please contact us if you need any assistance.",
+        badgeBg: "#fee2e2",
+        badgeColor: "#991b1b",
+        badgeBorder: "#fecaca",
+      };
+
+    default: {
+      const readable = norm.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Updated";
+      return {
+        normalizedStatus: norm || "updated",
+        label: readable,
+        subject: `Order Status Update (#${cleanId}): ${readable} - Occasions`,
+        headline: `Your Order Status is Now ${readable}`,
+        message: `There is a new update on your Occasions order #${cleanId}. Your latest order status is ${readable}.`,
+        badgeBg: "#f1f5f9",
+        badgeColor: "#334155",
+        badgeBorder: "#cbd5e1",
+      };
+    }
+  }
+}
+
+/**
+ * 7. Customer Order Status Update Email Template
+ */
+export function customerOrderStatusUpdateHtml(
+  data: OrderEmailData & { orderStatus: string }
+): string {
+  const cleanId = data.orderId.replace(/^#+/, "");
+  const meta = getOrderStatusEmailMeta(cleanId, data.orderStatus);
+
+  const itemsHtml = data.items
+    .map(
+      (item) => `
+    <tr>
+      <td style="padding: 11px 10px; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #1e293b;">
+        <strong style="color: #0f172a;">${escapeHtml(item.name)}</strong>
+      </td>
+      <td style="padding: 11px 10px; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #475569; text-align: center;">
+        &times;${item.quantity}
+      </td>
+      <td style="padding: 11px 10px; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #1e293b; text-align: right; font-weight: 600;">
+        ${formatPrice(item.subtotal)}
+      </td>
+    </tr>
+  `
+    )
+    .join("");
+
+  const d = data.deliveryAddress || {};
+  const addressParts = [d.houseBuilding, d.street, d.landmark, d.city, d.state]
+    .filter(Boolean)
+    .join(", ");
+  const fullAddress = d.pinCode
+    ? addressParts
+      ? `${addressParts} - ${d.pinCode}`
+      : `Pincode: ${d.pinCode}`
+    : addressParts;
+
+  const content = `
+    <div style="text-align: center; margin-bottom: 24px;">
+      <div style="display: inline-block; background-color: ${meta.badgeBg}; color: ${meta.badgeColor}; border: 1px solid ${meta.badgeBorder}; font-size: 12px; font-weight: 700; padding: 5px 16px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+        Status: ${escapeHtml(meta.label)}
+      </div>
+      <h2 style="font-family: Georgia, serif; color: #831843; font-size: 24px; margin: 0 0 8px;">
+        ${escapeHtml(meta.headline)}
+      </h2>
+      <p style="color: #475569; font-size: 14.5px; line-height: 1.6; margin: 0;">
+        Dear <strong>${escapeHtml(data.customerName)}</strong>, ${escapeHtml(meta.message)}
+      </p>
+    </div>
+
+    <!-- Order Status Summary Pill Box -->
+    <div style="background-color: #fdf2f8; border: 1px solid #fce7f3; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="font-size: 13.5px; color: #831843;">
+            Order ID: <strong style="font-family: monospace; font-size: 15px;">#${escapeHtml(cleanId)}</strong>
+          </td>
+          <td align="right" style="font-size: 13px; color: #831843;">
+            Current Status: <span style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 11.5px; text-transform: uppercase; background: ${meta.badgeBg}; color: ${meta.badgeColor}; border: 1px solid ${meta.badgeBorder};">${escapeHtml(meta.label)}</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Ordered Items -->
+    <div style="margin-bottom: 22px;">
+      <h3 style="color: #831843; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 10px; border-bottom: 2px solid #fdf2f8; padding-bottom: 6px;">
+        Order Summary
+      </h3>
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border: 1px solid #f1f5f9; border-radius: 10px; overflow: hidden;">
+        <thead>
+          <tr style="background-color: #f8fafc;">
+            <th align="left" style="padding: 10px; font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 700;">Item</th>
+            <th align="center" style="padding: 10px; font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 700;">Qty</th>
+            <th align="right" style="padding: 10px; font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 700;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemsHtml}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Total Amount Box -->
+    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="font-size: 15px; color: #831843; font-weight: 700;">Total Amount</td>
+          <td align="right" style="font-size: 18px; color: #be185d; font-weight: 800;">${formatPrice(data.finalAmount)}</td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Delivery Details -->
+    <div style="background-color: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 18px 20px; margin-bottom: 26px;">
+      <h3 style="color: #831843; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 10px;">
+        Delivery Details
+      </h3>
+      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13.5px; color: #334155; line-height: 1.6;">
+        <tr>
+          <td style="width: 130px; color: #64748b; font-weight: 600;">Recipient:</td>
+          <td><strong>${escapeHtml(d.receiverName || data.customerName)}</strong> ${d.receiverMobile ? `(${escapeHtml(d.receiverMobile)})` : ""}</td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; font-weight: 600; vertical-align: top; padding-top: 4px;">Delivery Address:</td>
+          <td style="padding-top: 4px;">${escapeHtml(fullAddress || "Standard Delivery Address")}</td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Delivery Date:</td>
+          <td style="padding-top: 4px;"><strong>${escapeHtml(d.deliveryDate || "Standard Same-Day / Next Available")}</strong></td>
+        </tr>
+        <tr>
+          <td style="color: #64748b; font-weight: 600; padding-top: 4px;">Delivery Time:</td>
+          <td style="padding-top: 4px;"><strong>${escapeHtml(d.deliveryTime || "Standard Delivery Slot")}</strong></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Track Order CTA -->
+    <div style="text-align: center; margin: 26px 0 10px;">
+      <a href="${STORE_URL}/track-order?orderId=${encodeURIComponent(cleanId)}" 
+         style="display: inline-block; background: linear-gradient(135deg, #be185d 0%, #831843 100%); color: #ffffff; padding: 13px 32px; border-radius: 9999px; text-decoration: none; font-weight: 700; font-size: 14.5px; box-shadow: 0 4px 12px rgba(190, 24, 93, 0.25);">
+        Track Your Order
+      </a>
+      <div style="margin-top: 14px; font-size: 13px; color: #64748b;">
+        Questions about your delivery? Contact us at <a href="mailto:${SUPPORT_EMAIL}" style="color: #be185d; text-decoration: none; font-weight: 600;">${SUPPORT_EMAIL}</a>
+      </div>
+    </div>
+  `;
+
+  return emailLayout({
+    title: meta.subject,
+    preheader: `Order #${cleanId} status updated to ${meta.label}.`,
     content,
   });
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyPaymentSignature } from "@/lib/payment/razorpay";
 import { sql } from "@/lib/db/neon";
 import { sendWhatsAppToOwner, sendCustomerOrderNotification } from "@/lib/whatsapp/service";
-import { sendCustomerPaymentConfirmationEmail, sendAdminPaymentNotification } from "@/lib/email";
+import { dispatchOrderEmailsFromDb } from "@/lib/email";
 import { isSpecificOrCustomSlot } from "@/lib/delivery/schedule";
 
 export async function POST(request: Request) {
@@ -175,28 +175,14 @@ export async function POST(request: Request) {
           console.warn("WhatsApp notification error in verify-payment:", wpErr);
         }
 
-        // Send payment confirmation email to customer & notification to admin via Resend
+        // Send 1 admin new-order alert & 1 customer order confirmation email from DB records via Resend
         try {
-          const paymentEmailData = {
-            orderId: cleanOrderId,
-            customerName: order.customer_name || "Customer",
-            customerEmail: order.customer_email || "",
-            amount: Number(order.final_amount) || 0,
+          await dispatchOrderEmailsFromDb(cleanOrderId, {
             paymentId: String(payment_id),
-            paymentMethod: paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Razorpay Online",
-          };
-
-          if (order.customer_email && order.customer_email.includes("@")) {
-            sendCustomerPaymentConfirmationEmail(paymentEmailData).catch((err) =>
-              console.warn("[Email Service] Failed sending customer payment confirmation email:", err?.message || err)
-            );
-          }
-
-          sendAdminPaymentNotification(paymentEmailData).catch((err) =>
-            console.warn("[Email Service] Failed sending admin payment notification email:", err?.message || err)
-          );
-        } catch (emailErr) {
-          console.warn("[Email Service] Error preparing payment confirmation emails:", emailErr);
+            source: "Razorpay Verification",
+          });
+        } catch (emailErr: any) {
+          console.warn("[Email Service] Non-blocking error sending verified order emails:", emailErr?.message || emailErr);
         }
       }
     }

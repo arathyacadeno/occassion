@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { dispatchOrderStatusUpdateEmailFromDb } from "@/lib/email";
+import { normalizeOrderStatus } from "@/lib/emailTemplates";
 
 export async function GET(
   request: Request,
@@ -226,8 +228,22 @@ export async function PATCH(
       );
     }
 
-    const validStatuses = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"];
-    const newStatus = status && validStatuses.includes(status) ? status : order.order_status;
+    const validStatuses = [
+      "pending",
+      "confirmed",
+      "preparing",
+      "processing",
+      "shipped",
+      "out_for_delivery",
+      "delivered",
+      "cancelled",
+    ];
+    const normalizedInputStatus = status ? normalizeOrderStatus(status) : "";
+    const previousStatus = normalizeOrderStatus(order.order_status);
+    const newStatus =
+      normalizedInputStatus && validStatuses.includes(normalizedInputStatus)
+        ? normalizedInputStatus
+        : previousStatus;
 
     // Update tracking timeline to mark steps up to newStatus as completed only if status was provided
     let timeline: any[] = [];
@@ -237,9 +253,25 @@ export async function PATCH(
       timeline = [];
     }
 
-    if (status && validStatuses.includes(status)) {
-      const statusOrder = ["pending", "confirmed", "preparing", "out_for_delivery", "delivered"];
-      const targetIdx = statusOrder.indexOf(newStatus);
+    if (normalizedInputStatus && validStatuses.includes(normalizedInputStatus)) {
+      const statusOrder = [
+        "pending",
+        "confirmed",
+        "preparing",
+        "processing",
+        "shipped",
+        "out_for_delivery",
+        "delivered",
+      ];
+      const canonicalTimelineStatus =
+        newStatus === "processing"
+          ? "preparing"
+          : newStatus === "shipped"
+          ? "out_for_delivery"
+          : newStatus;
+      const targetIdx = statusOrder.indexOf(
+        statusOrder.includes(newStatus) ? newStatus : canonicalTimelineStatus
+      );
 
       if (targetIdx !== -1) {
         timeline = timeline.map((step: any) => {
@@ -256,32 +288,59 @@ export async function PATCH(
       }
     }
 
-    await sql`
-      UPDATE orders
-      SET order_status = ${newStatus},
-          tracking_timeline = ${JSON.stringify(timeline)},
-          updated_at = ${now}
-      WHERE id = ${order.id}
-    `;
+    // Atomic transition: update & notify ONLY if status actually changed (prevents duplicate notifications)
+    let didStatusChange = false;
+    if (newStatus !== previousStatus) {
+      const updatedRows = await sql`
+        UPDATE orders
+        SET order_status = ${newStatus},
+            tracking_timeline = ${JSON.stringify(timeline)},
+            updated_at = ${now}
+        WHERE id = ${order.id}
+          AND LOWER(REPLACE(REPLACE(TRIM(COALESCE(order_status, '')), ' ', '_'), '-', '_')) != ${newStatus}
+        RETURNING id
+      `;
+      didStatusChange = Boolean(updatedRows && updatedRows.length > 0);
+    }
 
-    // Dispatch automated WhatsApp status notification to customer
-    if (newStatus !== order.order_status && newStatus !== "pending") {
+    let emailNotificationResult: {
+      sent: boolean;
+      messageId?: string;
+      error?: string;
+      skippedDuplicate?: boolean;
+    } | null = null;
+
+    if (didStatusChange) {
+      // 1. Dispatch Customer-Only Order Status Email Notification via Resend (never sent to admin)
       try {
-        const { sendOrderStatusWhatsAppNotification } = await import("@/lib/whatsapp/service");
-        sendOrderStatusWhatsAppNotification({
-          orderId: cleanId,
-          status: newStatus as any,
-        }).catch((err) => console.warn("[WhatsApp] Status update notification notice:", err));
-      } catch (wpErr) {
-        console.warn("[WhatsApp] Could not trigger status update notification:", wpErr);
+        emailNotificationResult = await dispatchOrderStatusUpdateEmailFromDb(cleanId, newStatus);
+      } catch (emailErr: any) {
+        console.warn("[Order Status Email] Non-blocking dispatch error:", emailErr?.message || emailErr);
+      }
+
+      // 2. Dispatch automated WhatsApp status notification to customer
+      if (newStatus !== "pending") {
+        try {
+          const { sendOrderStatusWhatsAppNotification } = await import("@/lib/whatsapp/service");
+          sendOrderStatusWhatsAppNotification({
+            orderId: cleanId,
+            status: newStatus as any,
+          }).catch((err) => console.warn("[WhatsApp] Status update notification notice:", err));
+        } catch (wpErr) {
+          console.warn("[WhatsApp] Could not trigger status update notification:", wpErr);
+        }
       }
     }
 
     return NextResponse.json({
       success: true,
-      message: `Order fulfillment status updated to ${newStatus}`,
+      message: didStatusChange
+        ? `Order fulfillment status updated to ${newStatus}`
+        : `Order fulfillment status is already ${newStatus}`,
       orderStatus: newStatus,
       paymentStatus: order.payment_status,
+      statusChanged: didStatusChange,
+      emailNotification: emailNotificationResult,
     });
   } catch (error: any) {
     console.error("Order PATCH error:", error);

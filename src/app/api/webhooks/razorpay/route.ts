@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
-import { sendCustomerPaymentConfirmationEmail, sendAdminPaymentNotification } from "@/lib/email";
+import { dispatchOrderEmailsFromDb } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -78,31 +78,14 @@ export async function POST(request: Request) {
         console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'paid' via webhook (transitioned: ${transitioned.length > 0}).`);
 
         if (transitioned.length > 0) {
-          const order = transitioned[0];
-          let paymentMethodLabel = "Razorpay Online";
           try {
-            const pm = typeof order.payment_method === "string" ? JSON.parse(order.payment_method) : order.payment_method;
-            if (pm?.type) paymentMethodLabel = String(pm.type).toUpperCase();
-          } catch {}
-
-          const paymentEmailData = {
-            orderId: cleanId,
-            customerName: order.customer_name || "Customer",
-            customerEmail: order.customer_email || "",
-            amount: Number(order.final_amount) || 0,
-            paymentId: String(paymentId || "Verified via Razorpay Webhook"),
-            paymentMethod: paymentMethodLabel,
-          };
-
-          if (order.customer_email && String(order.customer_email).includes("@")) {
-            sendCustomerPaymentConfirmationEmail(paymentEmailData).catch((err) =>
-              console.warn("[Email Service] Webhook customer payment confirmation failed:", err?.message || err)
-            );
+            await dispatchOrderEmailsFromDb(cleanId, {
+              paymentId: paymentId ? String(paymentId) : null,
+              source: "Razorpay Webhook",
+            });
+          } catch (emailErr: any) {
+            console.warn("[Email Service] Non-blocking webhook order email error:", emailErr?.message || emailErr);
           }
-
-          sendAdminPaymentNotification(paymentEmailData).catch((err) =>
-            console.warn("[Email Service] Webhook admin payment notification failed:", err?.message || err)
-          );
         }
       } else if (event === "payment.failed") {
         const errorDesc = paymentEntity?.error_description || "Transaction failed";
