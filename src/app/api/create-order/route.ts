@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRazorpayClient } from "@/lib/payment/razorpay";
+import { sql } from "@/lib/db/neon";
+import { cleanOrderIdValue } from "@/lib/payment/verifyOrderPayment";
 
 export async function POST(request: Request) {
   try {
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const amountInPaise = Math.round(Number(amount));
+    let amountInPaise = Math.round(Number(amount));
 
     // Validate minimum amount is at least 100 paise (₹1.00)
     if (amountInPaise < 100) {
@@ -34,15 +36,99 @@ export async function POST(request: Request) {
     }
 
     const razorpay = getRazorpayClient();
+    const rawAppOrderId = body.appOrderId || body.app_order_id || notes?.appOrderId;
+    const cleanAppOrderId = rawAppOrderId ? cleanOrderIdValue(rawAppOrderId) : "";
+
+    let dbOrder: any = null;
+    let dbPaymentMethod: Record<string, any> = {};
+
+    if (cleanAppOrderId) {
+      const existingRows = await sql`
+        SELECT * FROM orders
+        WHERE id = ${cleanAppOrderId} OR id = ${"#" + cleanAppOrderId}
+        LIMIT 1
+      `;
+      dbOrder = existingRows[0] || null;
+      if (dbOrder) {
+        if (dbOrder.payment_status === "paid") {
+          return NextResponse.json(
+            {
+              success: false,
+              alreadyPaid: true,
+              error: "This order has already been paid.",
+            },
+            { status: 409 }
+          );
+        }
+
+        // Enforce authoritative server order total from database
+        const dbPaise = Math.round(Number(dbOrder.final_amount) * 100);
+        if (dbPaise >= 100) {
+          amountInPaise = dbPaise;
+        }
+
+        try {
+          dbPaymentMethod =
+            typeof dbOrder.payment_method === "string"
+              ? JSON.parse(dbOrder.payment_method || "{}")
+              : dbOrder.payment_method || {};
+        } catch {
+          dbPaymentMethod = {};
+        }
+
+        // Reuse existing unpaid Razorpay order if amount matches
+        if (dbPaymentMethod.razorpay_order_id) {
+          try {
+            const existingRzpOrder = await razorpay.orders.fetch(
+              dbPaymentMethod.razorpay_order_id
+            );
+            if (
+              existingRzpOrder &&
+              existingRzpOrder.status !== "paid" &&
+              Number(existingRzpOrder.amount) === amountInPaise
+            ) {
+              return NextResponse.json({
+                success: true,
+                order_id: existingRzpOrder.id,
+                id: existingRzpOrder.id,
+                amount: existingRzpOrder.amount,
+                currency: existingRzpOrder.currency,
+                receipt: existingRzpOrder.receipt,
+                reused: true,
+              });
+            }
+          } catch {
+            // Create a fresh Razorpay order below if fetch fails
+          }
+        }
+      }
+    }
 
     const orderOptions = {
       amount: amountInPaise,
       currency: currency.toUpperCase(),
-      receipt: receipt || `rcpt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      notes: notes || {},
+      receipt: receipt || `rcpt_${cleanAppOrderId || Date.now()}`,
+      notes: {
+        ...(notes || {}),
+        ...(cleanAppOrderId ? { appOrderId: cleanAppOrderId } : {}),
+      },
     };
 
     const order = await razorpay.orders.create(orderOptions);
+
+    if (dbOrder) {
+      const updatedMethod = {
+        ...dbPaymentMethod,
+        razorpay_order_id: order.id,
+      };
+      await sql`
+        UPDATE orders
+        SET payment_method = ${JSON.stringify(updatedMethod)},
+            updated_at = NOW()
+        WHERE id = ${dbOrder.id}
+          AND COALESCE(payment_status, '') != 'paid'
+      `.catch(() => null);
+    }
 
     return NextResponse.json({
       success: true,

@@ -9,6 +9,7 @@ import {
   formatDateString,
   parseDateString,
   SUNDAY_REASON_MESSAGE,
+  SUNDAY_CLOSED_MESSAGE,
 } from "@/lib/delivery/schedule";
 
 interface DateModalProps {
@@ -47,14 +48,14 @@ export default function DateModal({
         }
       } else {
         setSelected(null);
-        setReasonNotice(null);
+        setReasonNotice(ist.isPast9Am ? SUNDAY_CLOSED_MESSAGE : null);
       }
     }
-  }, [isOpen, selectedDate]);
+  }, [isOpen, selectedDate, ist.isPast9Am]);
 
   if (!isOpen) return null;
 
-  const today = new Date();
+  const today = parseDateString(ist.dateString);
   today.setHours(0, 0, 0, 0);
 
   const monthNames = [
@@ -84,7 +85,7 @@ export default function DateModal({
     const schedule = resolveDeliverySchedule(clickedDateStr);
 
     if (schedule.wasAutoAdjusted) {
-      // It was today's Sunday after 10 AM -> auto-shift to Monday and show reason
+      // It was today's Sunday after 9 AM IST -> auto-shift to Monday and show reason
       setReasonNotice(schedule.reason || SUNDAY_REASON_MESSAGE);
       const adjustedDate = parseDateString(schedule.effectiveDate);
       setSelected(adjustedDate);
@@ -109,10 +110,10 @@ export default function DateModal({
       const date = new Date(year, month, d);
       const isPast = date < today;
       const dateStr = formatDateString(date);
-      const isTodaySundayPast10 =
+      const isTodaySundayPast9 =
         date.getDay() === 0 &&
         dateStr === ist.dateString &&
-        ist.isPast10Am;
+        ist.isPast9Am;
 
       const isSelected = selected && 
                          selected.getDate() === d && 
@@ -124,14 +125,14 @@ export default function DateModal({
           key={d}
           type="button"
           onClick={() => handleDateClick(d)}
-          disabled={isPast || isTodaySundayPast10}
+          disabled={isPast || isTodaySundayPast9}
           title={
-            isTodaySundayPast10
-              ? "Sunday deliveries close after 10:00 AM. Click to schedule for Monday."
+            isTodaySundayPast9
+              ? "The Sunday order window has closed (orders accepted until 9:00 AM IST)."
               : undefined
           }
           className={`${styles.dayCell} ${
-            isPast || isTodaySundayPast10 ? styles.disabledDay : ""
+            isPast || isTodaySundayPast9 ? styles.disabledDay : ""
           } ${isSelected ? styles.selectedDay : ""}`}
         >
           {d < 10 ? `0${d}` : d}
@@ -152,12 +153,12 @@ export default function DateModal({
           </button>
         </div>
 
-        {/* Reason banner when Sunday past 10 AM was automatically changed */}
+        {/* Reason banner when Sunday order window has closed */}
         {reasonNotice && (
           <div className={styles.sundayAlertNotice}>
             <AlertCircle size={18} className={styles.sundayAlertIcon} />
             <div>
-              <strong>Order rescheduled to Monday:</strong> {reasonNotice}
+              <strong>Sunday Order Window Closed:</strong> {reasonNotice}
             </div>
           </div>
         )}
@@ -189,7 +190,7 @@ export default function DateModal({
           <div className={styles.bottomBanner}>
             <Clock size={18} className={styles.bannerIcon} />
             <span>
-              Sunday deliveries: <strong>8:00 AM – 10:00 AM only</strong> (orders after 10 AM shift to Monday). Mon–Sat: 9:00 AM – 6:30 PM.
+              Sunday deliveries: <strong>8:00 AM – 9:00 AM only</strong> (orders accepted until 9:00 AM IST). Mon–Sat: 9:00 AM – 6:30 PM.
             </span>
           </div>
         </div>

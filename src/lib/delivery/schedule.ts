@@ -2,14 +2,13 @@
  * Delivery Scheduling and Cutoff Rules
  *
  * Rules:
- * - Sundays have special operating hours: 8:00 AM – 10:00 AM only.
- * - For Sunday deliveries, the only available time slot is "8:00 AM – 10:00 AM".
- * - If an order is placed on Sunday after 10:00 AM, same-day Sunday delivery is closed.
- *   The delivery date is automatically moved to the next day (Monday), with a clear reason
- *   presented to the customer.
+ * - Sundays have special operating hours: 8:00 AM – 9:00 AM only (IST).
+ * - For Sunday deliveries, the only available time slot is "8:00 AM – 9:00 AM".
+ * - On Sundays, orders can only be placed until 9:00 AM IST. After 9:00 AM IST,
+ *   the Sunday order window is closed and same-day Sunday orders are blocked.
  */
 
-export const SUNDAY_TIME_SLOTS = ["8:00 AM – 10:00 AM"];
+export const SUNDAY_TIME_SLOTS = ["8:00 AM – 9:00 AM"];
 
 export const MORNING_SLOT = "9:00 AM – 2:00 PM";
 export const AFTERNOON_SLOT = "2:00 PM – 7:00 PM";
@@ -40,10 +39,13 @@ export const REGULAR_TIME_SLOTS = [
 export const CUSTOM_DELIVERY_FEE = 100;
 
 export const SUNDAY_REASON_MESSAGE =
-  "Sunday deliveries operate strictly between 8:00 AM and 10:00 AM. Since it is past 10:00 AM, your delivery has been automatically scheduled for Monday.";
+  "The Sunday order window has closed. Orders for Sunday delivery can only be placed until 9:00 AM IST (delivery window: 8:00 AM – 9:00 AM), so delivery has been scheduled for Monday.";
+
+export const SUNDAY_CLOSED_MESSAGE =
+  "The Sunday order window has closed. Orders for Sunday delivery can only be placed until 9:00 AM IST.";
 
 export const SUNDAY_NOTICE_MESSAGE =
-  "Sunday deliveries operate exclusively from 8:00 AM to 10:00 AM.";
+  "Sunday deliveries operate exclusively from 8:00 AM to 9:00 AM (orders accepted until 9:00 AM IST).";
 
 export interface DeliveryScheduleCheck {
   isSunday: boolean;
@@ -80,15 +82,15 @@ export function formatDateString(date: Date): string {
 /**
  * Get current time in Indian Standard Time (IST / Asia/Kolkata)
  */
-export function getNowIST(): {
+export function getNowIST(referenceDate: Date = new Date()): {
   date: Date;
   dateString: string;
   isSunday: boolean;
-  isPast10Am: boolean;
+  isPast9Am: boolean;
   hour: number;
   minute: number;
 } {
-  const now = new Date();
+  const now = referenceDate;
 
   try {
     const formatter = new Intl.DateTimeFormat("en-US", {
@@ -116,25 +118,25 @@ export function getNowIST(): {
     const minute = parseInt(map.minute, 10);
 
     const isSunday = map.weekday === "Sun";
-    const isPast10Am = isSunday && (hour > 10 || (hour === 10 && minute > 0));
+    const isPast9Am = isSunday && hour >= 9;
     const dateString = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
     return {
       date: new Date(year, month - 1, day, hour, minute),
       dateString,
       isSunday,
-      isPast10Am,
+      isPast9Am,
       hour,
       minute,
     };
   } catch {
     const isSunday = now.getDay() === 0;
-    const isPast10Am = isSunday && (now.getHours() > 10 || (now.getHours() === 10 && now.getMinutes() > 0));
+    const isPast9Am = isSunday && now.getHours() >= 9;
     return {
       date: now,
       dateString: formatDateString(now),
       isSunday,
-      isPast10Am,
+      isPast9Am,
       hour: now.getHours(),
       minute: now.getMinutes(),
     };
@@ -142,15 +144,56 @@ export function getNowIST(): {
 }
 
 /**
- * Checks whether a requested date is Sunday, checks Sunday 10:00 AM cutoff,
- * and automatically adjusts to Monday if past cutoff.
+ * Normalize a date input ("YYYY-MM-DD" or ISO date/timestamp) into an IST calendar string "YYYY-MM-DD".
+ * Returns null if invalid or empty.
  */
-export function resolveDeliverySchedule(requestedDateStr?: string | null): DeliveryScheduleCheck {
-  const ist = getNowIST();
+export function normalizeDeliveryDateToISTString(dateStr?: string | null): string | null {
+  if (!dateStr || typeof dateStr !== "string") return null;
+  const trimmed = dateStr.trim();
+  if (!trimmed) return null;
 
-  let targetStr = requestedDateStr?.trim();
+  const ymdMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (ymdMatch) {
+    const y = Number(ymdMatch[1]);
+    const m = Number(ymdMatch[2]);
+    const d = Number(ymdMatch[3]);
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (
+      check.getUTCFullYear() === y &&
+      check.getUTCMonth() === m - 1 &&
+      check.getUTCDate() === d
+    ) {
+      return trimmed;
+    }
+    return null;
+  }
+
+  const parsed = new Date(trimmed);
+  if (isNaN(parsed.getTime())) return null;
+  return getNowIST(parsed).dateString;
+}
+
+/**
+ * Timezone-safe day-of-week helper (0 = Sunday .. 6 = Saturday) for a YYYY-MM-DD string.
+ */
+export function getDayOfWeekFromDateString(dateStr: string): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay();
+}
+
+/**
+ * Checks whether a requested date is Sunday, checks Sunday 9:00 AM IST cutoff,
+ * and automatically adjusts to Monday if today is Sunday past 9:00 AM IST.
+ */
+export function resolveDeliverySchedule(
+  requestedDateStr?: string | null,
+  referenceDate?: Date
+): DeliveryScheduleCheck {
+  const ist = getNowIST(referenceDate);
+
+  let targetStr = normalizeDeliveryDateToISTString(requestedDateStr) ?? undefined;
   if (!targetStr) {
-    if (ist.isPast10Am) {
+    if (ist.isPast9Am) {
       const mon = parseDateString(ist.dateString);
       mon.setDate(mon.getDate() + 1);
       targetStr = formatDateString(mon);
@@ -169,12 +212,12 @@ export function resolveDeliverySchedule(requestedDateStr?: string | null): Deliv
   }
 
   const targetDate = parseDateString(targetStr);
-  const isSunday = targetDate.getDay() === 0;
+  const isSunday = getDayOfWeekFromDateString(targetStr) === 0;
   const isToday = targetStr === ist.dateString;
 
   if (isSunday) {
-    // If it's today Sunday and past 10 AM:
-    if (isToday && ist.isPast10Am) {
+    // If it's today Sunday and past 9 AM IST:
+    if (isToday && ist.isPast9Am) {
       const monday = new Date(targetDate);
       monday.setDate(monday.getDate() + 1);
       const mondayStr = formatDateString(monday);
@@ -190,7 +233,7 @@ export function resolveDeliverySchedule(requestedDateStr?: string | null): Deliv
       };
     }
 
-    // A valid Sunday (either today before 10 AM or upcoming Sunday)
+    // A valid Sunday (either today before 9 AM IST or upcoming Sunday)
     return {
       isSunday: true,
       isTodaySundayPastCutoff: false,
@@ -198,7 +241,7 @@ export function resolveDeliverySchedule(requestedDateStr?: string | null): Deliv
       wasAutoAdjusted: false,
       notice: SUNDAY_NOTICE_MESSAGE,
       availableSlots: SUNDAY_TIME_SLOTS,
-      defaultSlot: "8:00 AM – 10:00 AM",
+      defaultSlot: "8:00 AM – 9:00 AM",
     };
   }
 
@@ -263,9 +306,9 @@ export function isSlotPassedToday(
     // 7:00 PM = 19:00 (1140 mins)
     return currentMinutes >= 19 * 60;
   }
-  if (slot === "8:00 AM – 10:00 AM") {
-    // 10:00 AM = 600 mins
-    return currentMinutes >= 10 * 60;
+  if (slot === "8:00 AM – 9:00 AM" || slot === "8:00 AM – 10:00 AM") {
+    // 9:00 AM = 540 mins
+    return currentMinutes >= 9 * 60;
   }
 
   // One-hour specific slots pass as soon as the start time has arrived
@@ -339,11 +382,11 @@ export function validateCustomDeliveryTime(
 
   if (isSunday) {
     const sundayOpen = 8 * 60;
-    const sundayClose = 10 * 60;
+    const sundayClose = 9 * 60;
     if (minutes < sundayOpen || minutes > sundayClose) {
       return {
         isValid: false,
-        error: "Sunday delivery time must be between 8:00 AM and 10:00 AM.",
+        error: "Sunday delivery time must be between 8:00 AM and 9:00 AM.",
       };
     }
   } else {
@@ -376,4 +419,123 @@ export function validateCustomDeliveryTime(
     minutes,
   };
 }
+
+export function normalizeSlotString(slot?: string | null): string {
+  if (!slot || typeof slot !== "string") return "";
+  return slot
+    .trim()
+    .replace(/\s*[-–—]\s*/g, " – ")
+    .replace(/\s+/g, " ");
+}
+
+export interface OrderDeliveryValidationResult {
+  isValid: boolean;
+  error?: string;
+  isSunday?: boolean;
+  isSundayWindowClosed?: boolean;
+  normalizedDate?: string;
+  normalizedTime?: string;
+}
+
+/**
+ * Authoritative frontend & backend validation for delivery date and time slot.
+ * Enforces Sunday rules in Asia/Kolkata (IST):
+ * - Today's Sunday orders are closed from 9:00 AM IST onwards.
+ * - Any Sunday delivery (today before 9:00 AM IST or future Sundays) only accepts "8:00 AM – 9:00 AM".
+ * - Monday to Saturday delivery schedules remain unchanged.
+ */
+export function validateDeliveryScheduleOrder(
+  deliveryDate?: string | null,
+  deliveryTime?: string | null,
+  referenceDate?: Date
+): OrderDeliveryValidationResult {
+  const ist = getNowIST(referenceDate);
+  const normalizedDate = normalizeDeliveryDateToISTString(deliveryDate);
+
+  if (!normalizedDate) {
+    return {
+      isValid: false,
+      error: "Please select a valid delivery date.",
+    };
+  }
+
+  if (normalizedDate < ist.dateString) {
+    return {
+      isValid: false,
+      error: "Selected delivery date cannot be in the past.",
+    };
+  }
+
+  const isSunday = getDayOfWeekFromDateString(normalizedDate) === 0;
+  const normalizedTime = normalizeSlotString(deliveryTime);
+
+  if (isSunday) {
+    if (normalizedDate === ist.dateString && ist.isPast9Am) {
+      return {
+        isValid: false,
+        isSunday: true,
+        isSundayWindowClosed: true,
+        normalizedDate,
+        error: SUNDAY_CLOSED_MESSAGE,
+      };
+    }
+
+    if (!normalizedTime) {
+      return {
+        isValid: false,
+        isSunday: true,
+        isSundayWindowClosed: false,
+        normalizedDate,
+        error: "Please select the Sunday delivery slot (8:00 AM – 9:00 AM).",
+      };
+    }
+
+    if (!SUNDAY_TIME_SLOTS.includes(normalizedTime)) {
+      return {
+        isValid: false,
+        isSunday: true,
+        isSundayWindowClosed: false,
+        normalizedDate,
+        error: "Only the 8:00 AM – 9:00 AM delivery slot is available on Sundays.",
+      };
+    }
+
+    return {
+      isValid: true,
+      isSunday: true,
+      isSundayWindowClosed: false,
+      normalizedDate,
+      normalizedTime,
+    };
+  }
+
+  if (!normalizedTime) {
+    return {
+      isValid: false,
+      isSunday: false,
+      normalizedDate,
+      error: "Please select a delivery time slot.",
+    };
+  }
+
+  if (
+    SUNDAY_TIME_SLOTS.includes(normalizedTime) ||
+    normalizedTime === "8:00 AM – 10:00 AM"
+  ) {
+    return {
+      isValid: false,
+      isSunday: false,
+      normalizedDate,
+      error: "The selected Sunday time slot is not available from Monday to Saturday.",
+    };
+  }
+
+  return {
+    isValid: true,
+    isSunday: false,
+    normalizedDate,
+    normalizedTime,
+  };
+}
+
 

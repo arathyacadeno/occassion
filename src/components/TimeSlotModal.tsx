@@ -10,6 +10,8 @@ import {
   isSpecificOrCustomSlot,
   isSlotPassedToday,
   getNowIST,
+  normalizeDeliveryDateToISTString,
+  SUNDAY_CLOSED_MESSAGE,
 } from "@/lib/delivery/schedule";
 
 interface TimeSlotModalProps {
@@ -28,6 +30,12 @@ export default function TimeSlotModal({
   onConfirm,
 }: TimeSlotModalProps) {
   const ist = getNowIST();
+  const normalizedSelectedDate = normalizeDeliveryDateToISTString(selectedDate);
+  const isExplicitTodaySundayClosed = Boolean(
+    normalizedSelectedDate &&
+      normalizedSelectedDate === ist.dateString &&
+      ist.isPast9Am
+  );
   const schedule = resolveDeliverySchedule(selectedDate || undefined);
   const isToday = schedule.effectiveDate === ist.dateString;
 
@@ -36,13 +44,15 @@ export default function TimeSlotModal({
   // Synchronize slot when opened
   useEffect(() => {
     if (isOpen) {
-      if (currentSlot && schedule.availableSlots.includes(currentSlot)) {
+      if (isExplicitTodaySundayClosed) {
+        setSelectedSlot("");
+      } else if (currentSlot && schedule.availableSlots.includes(currentSlot)) {
         setSelectedSlot(currentSlot);
-      } else if (!currentSlot) {
+      } else {
         setSelectedSlot("");
       }
     }
-  }, [isOpen, currentSlot, schedule.availableSlots]);
+  }, [isOpen, currentSlot, schedule.availableSlots, isExplicitTodaySundayClosed]);
 
   if (!isOpen) return null;
 
@@ -56,7 +66,7 @@ export default function TimeSlotModal({
     : "Select Date";
 
   const handleConfirm = () => {
-    if (selectedSlot) {
+    if (selectedSlot && !isExplicitTodaySundayClosed) {
       const isSpecific = isSpecificOrCustomSlot(selectedSlot);
       onConfirm(
         isSpecific ? "Specific" : "Standard",
@@ -83,25 +93,41 @@ export default function TimeSlotModal({
         </div>
 
         {/* Sunday Notification Banner */}
-        {schedule.isSunday && (
+        {isExplicitTodaySundayClosed ? (
           <div className={styles.sundayBanner}>
             <Clock size={16} className={styles.sundayBannerIcon} />
             <span>
-              <strong>Sunday Delivery Hours:</strong> Sunday orders are delivered strictly between <strong>8:00 AM and 10:00 AM</strong>.
+              <strong>Sunday Order Window Closed:</strong> {SUNDAY_CLOSED_MESSAGE} Please select Monday or a later delivery date.
             </span>
           </div>
-        )}
+        ) : schedule.isSunday ? (
+          <div className={styles.sundayBanner}>
+            <Clock size={16} className={styles.sundayBannerIcon} />
+            <span>
+              <strong>Sunday Delivery Hours:</strong> Sunday orders are delivered strictly between <strong>8:00 AM and 9:00 AM</strong> (orders accepted until 9:00 AM IST).
+            </span>
+          </div>
+        ) : null}
 
         {/* Time Slots */}
-        {schedule.isSunday ? (
+        {isExplicitTodaySundayClosed ? (
+          <div className={styles.singleSundayCol} style={{ color: "#991b1b", fontSize: "0.9rem", padding: "12px 0" }}>
+            No delivery slots are available for today&apos;s Sunday after 9:00 AM IST.
+          </div>
+        ) : schedule.isSunday ? (
           <div className={styles.singleSundayCol}>
             {schedule.availableSlots.map((slot) => {
-              const isChecked = selectedSlot === slot;
+              const isPassed = isToday && isSlotPassedToday(slot, ist.hour, ist.minute);
+              const isChecked = selectedSlot === slot && !isPassed;
               return (
-                <label key={slot} className={styles.sundaySlotPill}>
+                <label
+                  key={slot}
+                  className={`${styles.sundaySlotPill} ${isPassed ? styles.slotPassed : ""}`}
+                >
                   <div>
                     <strong style={{ color: "#e4004b", display: "block", fontSize: "0.95rem" }}>
                       {slot}
+                      {isPassed && <span className={styles.passedBadge}> (Closed)</span>}
                     </strong>
                     <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
                       Exclusive Sunday Morning Delivery Slot
@@ -112,7 +138,10 @@ export default function TimeSlotModal({
                     name="timeSlot"
                     value={slot}
                     checked={isChecked}
-                    onChange={(e) => setSelectedSlot(e.target.value)}
+                    disabled={isPassed}
+                    onChange={(e) => {
+                      if (!isPassed) setSelectedSlot(e.target.value);
+                    }}
                     className={styles.radioInput}
                   />
                   <span className={styles.customRadio}></span>
@@ -204,7 +233,7 @@ export default function TimeSlotModal({
             type="button"
             className={styles.confirmBtn}
             onClick={handleConfirm}
-            disabled={!selectedSlot}
+            disabled={!selectedSlot || isExplicitTodaySundayClosed}
           >
             Confirm time-slot
           </button>

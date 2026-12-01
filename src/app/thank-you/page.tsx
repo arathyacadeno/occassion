@@ -111,8 +111,8 @@ export default function ThankYouPage() {
               unitPrice: firstItem?.product_price || o.final_amount,
               mobileNumber: o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "",
               paymentMethod: o.paymentMethod?.type || "Online Payment",
-              paymentStatus: "success",
-              orderStatus: "confirmed",
+              paymentStatus: o.payment_status === "paid" ? "success" : (o.payment_status || "pending"),
+              orderStatus: o.order_status || "pending",
               createdAt: o.created_at,
               estimatedDelivery: "Today in 2–4 hours (Same-Day Express Delivery)",
             });

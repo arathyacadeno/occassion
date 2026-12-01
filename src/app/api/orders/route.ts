@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { checkDeliveryAsync } from "@/lib/delivery/service";
-import { isSpecificOrCustomSlot, CUSTOM_DELIVERY_FEE } from "@/lib/delivery/schedule";
+import {
+  isSpecificOrCustomSlot,
+  CUSTOM_DELIVERY_FEE,
+  validateDeliveryScheduleOrder,
+} from "@/lib/delivery/schedule";
 import { ADDON_PRODUCTS } from "@/data/addons";
 import { sendWhatsAppToOwner, sendCustomerOrderNotification } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
@@ -128,7 +132,7 @@ export async function POST(request: Request) {
   try {
     const auth = getAuthenticatedUser(request);
     const body = await request.json();
-    const { items, delivery, paymentMethod, couponCode, notes } = body;
+    const { items, delivery, paymentMethod, couponCode, notes, reuseOrderId } = body;
 
     // 1. Validate items
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -161,6 +165,26 @@ export async function POST(request: Request) {
             deliveryCheck.message ||
             "Sorry! Delivery is currently available only within 50 km of Calicut.",
           deliveryCheck,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Validate delivery date & time slot (Sunday 9:00 AM IST cutoff & 8:00 AM – 9:00 AM slot only)
+    const scheduleValidation = validateDeliveryScheduleOrder(
+      delivery?.deliveryDate,
+      delivery?.deliveryTime
+    );
+    if (!scheduleValidation.isValid) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            scheduleValidation.error ||
+            "Invalid delivery date or time slot selected.",
+          code: scheduleValidation.isSundayWindowClosed
+            ? "SUNDAY_WINDOW_CLOSED"
+            : "INVALID_DELIVERY_SCHEDULE",
         },
         { status: 400 }
       );
@@ -339,7 +363,90 @@ export async function POST(request: Request) {
       ""
     ).trim();
 
-    // 6a. Duplicate Order Prevention (Idempotency check within last 60 seconds)
+    // 6a. Duplicate Order Prevention (reuse pending/failed order or dedup within last 60 seconds)
+    if (reuseOrderId) {
+      const cleanReuseId = String(reuseOrderId).trim().replace(/^#+/, "");
+      const reuseRows = await sql`
+        SELECT * FROM orders
+        WHERE id = ${cleanReuseId} OR id = ${"#" + cleanReuseId}
+        LIMIT 1
+      `;
+      const reusable = reuseRows[0];
+      if (reusable) {
+        const ownsReusable = auth?.userId
+          ? String(reusable.user_id) === String(auth.userId)
+          : !reusable.user_id &&
+            reusable.customer_email === customerEmail &&
+            reusable.customer_phone === customerPhone;
+
+        if (ownsReusable) {
+          if (reusable.payment_status === "paid") {
+            return NextResponse.json(
+              {
+                success: false,
+                alreadyPaid: true,
+                orderId: reusable.id,
+                error: "This order has already been paid.",
+              },
+              { status: 409 }
+            );
+          }
+
+          if (
+            (reusable.payment_status === "pending" ||
+              reusable.payment_status === "failed") &&
+            Number(reusable.final_amount) === finalAmount
+          ) {
+            let prevPaymentMethod: Record<string, any> = {};
+            try {
+              prevPaymentMethod =
+                typeof reusable.payment_method === "string"
+                  ? JSON.parse(reusable.payment_method || "{}")
+                  : reusable.payment_method || {};
+            } catch {}
+
+            const mergedPaymentMethod = {
+              ...prevPaymentMethod,
+              ...(paymentMethod || {}),
+            };
+
+            await sql`
+              UPDATE orders
+              SET delivery_address = ${JSON.stringify({
+                ...(delivery || {}),
+                pinCode: deliveryCheck.pinCode || pinCode,
+                distance_km: deliveryCheck.distance_km,
+                delivery_charge: verifiedDeliveryCharge,
+                area: deliveryCheck.area || delivery?.landmark || delivery?.city,
+                district: deliveryCheck.district,
+                state: deliveryCheck.state || delivery?.state || "Kerala",
+                tier_label: deliveryCheck.tier_label,
+              })},
+                  payment_method = ${JSON.stringify(mergedPaymentMethod)},
+                  payment_status = 'pending',
+                  updated_at = ${now}
+              WHERE id = ${reusable.id}
+                AND COALESCE(payment_status, '') != 'paid'
+            `;
+
+            return NextResponse.json({
+              success: true,
+              orderId: reusable.id,
+              reused: true,
+              message: "Order ready for payment",
+              status: reusable.order_status || "pending",
+              subtotal: verifiedSubtotal,
+              deliveryCharge: verifiedDeliveryCharge,
+              discount: verifiedDiscount,
+              finalAmount,
+              deliveryDistanceKm: deliveryCheck.distance_km,
+              createdAt: reusable.created_at,
+            });
+          }
+        }
+      }
+    }
+
     const sixtySecsAgo = new Date(Date.now() - 60000).toISOString();
     let existingRecentOrder: any = null;
 
@@ -348,6 +455,7 @@ export async function POST(request: Request) {
         SELECT id, final_amount, created_at FROM orders 
         WHERE user_id = ${auth.userId}
           AND final_amount = ${finalAmount}
+          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
           AND created_at >= ${sixtySecsAgo}
         ORDER BY created_at DESC LIMIT 1
       `;
@@ -359,6 +467,7 @@ export async function POST(request: Request) {
           AND customer_phone = ${customerPhone}
           AND customer_email = ${customerEmail}
           AND final_amount = ${finalAmount}
+          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
           AND created_at >= ${sixtySecsAgo}
         ORDER BY created_at DESC LIMIT 1
       `;
@@ -370,8 +479,9 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         orderId: existingRecentOrder.id,
+        reused: true,
         message: "Order placed successfully",
-        status: "confirmed",
+        status: "pending",
         subtotal: verifiedSubtotal,
         deliveryCharge: verifiedDeliveryCharge,
         discount: verifiedDiscount,

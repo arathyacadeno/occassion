@@ -1,9 +1,50 @@
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
-import { dispatchOrderEmailsFromDb } from "@/lib/email";
+import { verifyWebhookSignature } from "@/lib/payment/razorpay";
+import {
+  cleanOrderIdValue,
+  markOrderPaymentFailed,
+  markOrderPaymentPaid,
+  verifyRazorpayAmountAndCurrency,
+} from "@/lib/payment/verifyOrderPayment";
 
 export const dynamic = "force-dynamic";
+
+async function findOrderByGatewayIds(params: {
+  appOrderId?: string | null;
+  razorpayOrderId?: string | null;
+  razorpayQrId?: string | null;
+}) {
+  if (params.appOrderId) {
+    const cleanId = cleanOrderIdValue(params.appOrderId);
+    const rows = await sql`
+      SELECT * FROM orders
+      WHERE id = ${cleanId} OR id = ${"#" + cleanId}
+      LIMIT 1
+    `;
+    if (rows[0]) return rows[0];
+  }
+
+  if (params.razorpayQrId) {
+    const rows = await sql`
+      SELECT * FROM orders
+      WHERE payment_method LIKE ${"%" + params.razorpayQrId + "%"}
+      LIMIT 1
+    `;
+    if (rows[0]) return rows[0];
+  }
+
+  if (params.razorpayOrderId) {
+    const rows = await sql`
+      SELECT * FROM orders
+      WHERE payment_method LIKE ${"%" + params.razorpayOrderId + "%"}
+      LIMIT 1
+    `;
+    if (rows[0]) return rows[0];
+  }
+
+  return null;
+}
 
 export async function POST(request: Request) {
   try {
@@ -11,102 +52,116 @@ export async function POST(request: Request) {
     const signature = request.headers.get("x-razorpay-signature");
 
     if (!signature) {
-      return NextResponse.json({ success: false, error: "Missing x-razorpay-signature header" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Missing x-razorpay-signature header" },
+        { status: 400 }
+      );
     }
 
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    const webhookSecret =
+      process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
     if (!webhookSecret) {
-      console.error("[Razorpay Webhook] Neither RAZORPAY_WEBHOOK_SECRET nor RAZORPAY_KEY_SECRET is configured.");
-      return NextResponse.json({ success: false, error: "Webhook secret not configured" }, { status: 500 });
+      console.error(
+        "[Razorpay Webhook] Neither RAZORPAY_WEBHOOK_SECRET nor RAZORPAY_KEY_SECRET is configured."
+      );
+      return NextResponse.json(
+        { success: false, error: "Webhook secret not configured" },
+        { status: 500 }
+      );
     }
 
-    // Verify HMAC-SHA256 signature
-    const expectedSignature = crypto
-      .createHmac("sha256", webhookSecret)
-      .update(rawBody)
-      .digest("hex");
-
-    let isMatch = false;
-    try {
-      isMatch =
-        expectedSignature.length === signature.length &&
-        crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature));
-    } catch {
-      isMatch = expectedSignature === signature;
-    }
-
-    if (!isMatch) {
+    if (!verifyWebhookSignature(rawBody, signature, webhookSecret)) {
       console.warn("[Razorpay Webhook] Signature verification failed.");
-      return NextResponse.json({ success: false, error: "Invalid webhook signature" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: "Invalid webhook signature" },
+        { status: 400 }
+      );
     }
 
     const payload = JSON.parse(rawBody);
-    const event = payload.event;
+    const event: string = payload.event;
     console.log(`[Razorpay Webhook] Received verified event: ${event}`);
 
-    // Extract order id
     const paymentEntity = payload?.payload?.payment?.entity;
     const orderEntity = payload?.payload?.order?.entity;
+    const qrEntity = payload?.payload?.qr_code?.entity;
 
     const appOrderId =
       paymentEntity?.notes?.appOrderId ||
       orderEntity?.notes?.appOrderId ||
-      (paymentEntity?.receipt?.startsWith("rcpt_") ? paymentEntity.receipt.replace("rcpt_", "") : null) ||
-      (orderEntity?.receipt?.startsWith("rcpt_") ? orderEntity.receipt.replace("rcpt_", "") : null);
+      qrEntity?.notes?.appOrderId ||
+      (paymentEntity?.receipt?.startsWith("rcpt_")
+        ? paymentEntity.receipt.replace("rcpt_", "")
+        : null) ||
+      (orderEntity?.receipt?.startsWith("rcpt_")
+        ? orderEntity.receipt.replace("rcpt_", "")
+        : null);
 
-    const paymentId = paymentEntity?.id;
+    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || qrEntity?.notes?.razorpay_order_id || null;
+    const razorpayQrId = qrEntity?.id || paymentEntity?.notes?.qr_code_id || null;
+    const paymentId = paymentEntity?.id || null;
 
-    if (appOrderId) {
-      const cleanId = String(appOrderId).trim().replace(/^#+/, "");
+    const dbOrder = await findOrderByGatewayIds({
+      appOrderId,
+      razorpayOrderId,
+      razorpayQrId,
+    });
 
-      if (event === "payment.captured" || event === "order.paid") {
-        // Atomically mark payment as paid and confirmed only if not already paid (prevents duplicate emails)
-        const transitioned = await sql`
-          UPDATE orders
-          SET payment_status = 'paid',
-              order_status = 'confirmed',
-              notes = CASE 
-                WHEN notes IS NULL OR notes = '' THEN ${paymentId ? 'Razorpay Webhook: ' + paymentId : 'Razorpay Webhook'}
-                WHEN notes LIKE ${paymentId ? '%' + paymentId + '%' : '%Razorpay%'} THEN notes
-                ELSE notes || ' | ' || ${paymentId ? 'Razorpay Webhook: ' + paymentId : 'Razorpay Webhook'}
-              END,
-              updated_at = NOW()
-          WHERE (id = ${cleanId} OR id = ${"#" + cleanId})
-            AND COALESCE(payment_status, '') != 'paid'
-          RETURNING *
-        `;
-        console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'paid' via webhook (transitioned: ${transitioned.length > 0}).`);
+    if (dbOrder) {
+      const cleanId = cleanOrderIdValue(dbOrder.id);
 
-        if (transitioned.length > 0) {
-          try {
-            await dispatchOrderEmailsFromDb(cleanId, {
-              paymentId: paymentId ? String(paymentId) : null,
-              source: "Razorpay Webhook",
-            });
-          } catch (emailErr: any) {
-            console.warn("[Email Service] Non-blocking webhook order email error:", emailErr?.message || emailErr);
-          }
+      if (
+        event === "payment.captured" ||
+        event === "order.paid" ||
+        event === "qr_code.credited"
+      ) {
+        const paidPaise = paymentEntity?.amount ?? orderEntity?.amount_paid;
+        const paidCurrency = paymentEntity?.currency || orderEntity?.currency || "INR";
+
+        if (
+          paidPaise !== undefined &&
+          !verifyRazorpayAmountAndCurrency(paidPaise, paidCurrency, dbOrder.final_amount)
+        ) {
+          console.error(
+            `[Razorpay Webhook] Amount mismatch on Order #${cleanId}: paid=${paidPaise} ${paidCurrency}, expected=${dbOrder.final_amount} INR`
+          );
+          return NextResponse.json({ status: "ignored_amount_mismatch" });
         }
+
+        const res = await markOrderPaymentPaid({
+          orderId: cleanId,
+          razorpayPaymentId: paymentId,
+          razorpayOrderId,
+          razorpayQrId,
+          source: event === "qr_code.credited" ? "Razorpay QR Webhook" : "Razorpay Webhook",
+        });
+        console.log(
+          `[Razorpay Webhook] Order #${cleanId} processed (${event}, transitioned: ${res.transitioned}).`
+        );
       } else if (event === "payment.failed") {
         const errorDesc = paymentEntity?.error_description || "Transaction failed";
-        await sql`
-          UPDATE orders
-          SET payment_status = 'failed',
-              notes = CASE 
-                WHEN notes IS NULL OR notes = '' THEN ${'Payment failed: ' + errorDesc}
-                ELSE notes || ' | Payment failed: ' || ${errorDesc}
-              END,
-              updated_at = NOW()
-          WHERE (id = ${cleanId} OR id = ${"#" + cleanId})
-            AND payment_status != 'paid'
-        `;
+        await markOrderPaymentFailed({
+          orderId: cleanId,
+          reason: `Payment failed: ${errorDesc}`,
+        });
         console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'failed' via webhook.`);
-      } else if (event === "refund.processed" || event === "refund.created" || event === "payment.refunded") {
+      } else if (event === "qr_code.closed" && qrEntity?.close_reason !== "paid") {
+        await markOrderPaymentFailed({
+          orderId: cleanId,
+          reason: `UPI QR closed (${qrEntity?.close_reason || "expired"}) before payment completed`,
+          qrStatus: "expired",
+        });
+        console.log(`[Razorpay Webhook] Order #${cleanId} QR closed/expired.`);
+      } else if (
+        event === "refund.processed" ||
+        event === "refund.created" ||
+        event === "payment.refunded"
+      ) {
         await sql`
           UPDATE orders
           SET payment_status = 'refunded',
               updated_at = NOW()
-          WHERE id = ${cleanId} OR id = ${"#" + cleanId}
+          WHERE id = ${dbOrder.id}
         `;
         console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'refunded' via webhook.`);
       }
@@ -115,6 +170,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "ok" });
   } catch (error: any) {
     console.error("[Razorpay Webhook] Error processing event:", error);
-    return NextResponse.json({ success: false, error: error?.message || "Webhook handling error" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: error?.message || "Webhook handling error" },
+      { status: 500 }
+    );
   }
 }

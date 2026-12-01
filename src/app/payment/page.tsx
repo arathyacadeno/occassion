@@ -11,6 +11,9 @@ import DateModal from "@/components/DateModal";
 import {
   resolveDeliverySchedule,
   SUNDAY_REASON_MESSAGE,
+  SUNDAY_CLOSED_MESSAGE,
+  SUNDAY_TIME_SLOTS,
+  validateDeliveryScheduleOrder,
   parseDateString,
   isSpecificOrCustomSlot,
   CUSTOM_DELIVERY_FEE,
@@ -20,7 +23,6 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import Script from "next/script";
 import { loadRazorpayScript } from "@/components/RazorpayPayButton";
-import { generateUpiQrDataUrl } from "@/lib/payment/qr";
 import {
   Smartphone,
   CreditCard,
@@ -182,7 +184,21 @@ export default function SinglePageCheckoutPayment() {
   const [cardCvv, setCardCvv] = useState("");
   const [upiId, setUpiId] = useState("");
   const [selectedBank, setSelectedBank] = useState("HDFC Bank");
-  const [showQrCode, setShowQrCode] = useState(true);
+  const [showQrCode, setShowQrCode] = useState(false);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [qrUnavailableCode, setQrUnavailableCode] = useState<string | null>(null);
+  const [qrPaymentData, setQrPaymentData] = useState<{
+    orderId: string;
+    qrId: string;
+    razorpayOrderId: string;
+    imageUrl: string;
+    amount: number;
+    closeBy: number | null;
+    status: "active" | "pending" | "paid" | "expired" | "failed";
+  } | null>(null);
+  const [qrSecondsLeft, setQrSecondsLeft] = useState<number | null>(null);
 
   // Coupon State
   const [couponCode, setCouponCode] = useState("");
@@ -353,10 +369,20 @@ export default function SinglePageCheckoutPayment() {
           setDeliveryDate(schedule.effectiveDate);
           if (schedule.wasAutoAdjusted) {
             setSundayAdjustmentReason(schedule.reason || SUNDAY_REASON_MESSAGE);
+            localStorage.setItem("occassions_delivery_date", schedule.effectiveDate);
           }
           if (storedTime) {
-            setDeliveryTime(storedTime);
-            setIsCustomDelivery(storedIsCustom === "true" || isSpecificOrCustomSlot(storedTime));
+            const isSundaySlot = SUNDAY_TIME_SLOTS.includes(storedTime) || storedTime === "8:00 AM – 10:00 AM";
+            const isCompatible = schedule.isSunday ? SUNDAY_TIME_SLOTS.includes(storedTime) : !isSundaySlot;
+            if (isCompatible) {
+              setDeliveryTime(storedTime);
+              setIsCustomDelivery(storedIsCustom === "true" || isSpecificOrCustomSlot(storedTime));
+            } else {
+              setDeliveryTime("");
+              setIsCustomDelivery(false);
+              localStorage.removeItem("occassions_delivery_time");
+              localStorage.removeItem("occassions_delivery_is_custom");
+            }
           }
         }
       }
@@ -597,24 +623,89 @@ export default function SinglePageCheckoutPayment() {
   const deliveryCharge = isWithinLimit ? baseDeliveryCharge + customDeliveryFee : 0;
   const finalTotal = Math.max(0, subtotal - discountAmount) + deliveryCharge;
 
-  // Dynamic UPI Payment QR Code generated for the actual order total
-  const upiQrDataUrl = useMemo(() => {
-    try {
-      const merchantUpiId =
-        process.env.NEXT_PUBLIC_MERCHANT_UPI_ID ||
-        process.env.NEXT_PUBLIC_UPI_ID ||
-        "8606464700@okbizaxis";
-      return generateUpiQrDataUrl({
-        upiId: merchantUpiId,
-        payeeName: "Occasions Flowers & Gifts",
-        amount: finalTotal > 0 ? finalTotal : 1,
-        transactionNote: "Occasions Floral Order",
-      });
-    } catch (qrErr) {
-      console.warn("UPI QR generation error:", qrErr);
-      return "";
+  // Invalidate generated QR if order total, pincode, delivery slot, or coupon changes
+  useEffect(() => {
+    setQrPaymentData(null);
+    setQrError(null);
+    setQrUnavailableCode(null);
+    setShowQrCode(false);
+  }, [finalTotal, pinCode, deliveryDate, deliveryTime, appliedCouponCode]);
+
+  // Countdown timer for active QR code expiration
+  useEffect(() => {
+    if (!qrPaymentData?.closeBy || qrPaymentData.status === "paid" || qrPaymentData.status === "expired") {
+      setQrSecondsLeft(null);
+      return;
     }
-  }, [finalTotal]);
+    const updateRemaining = () => {
+      const secs = Math.max(0, Math.floor(qrPaymentData.closeBy! - Date.now() / 1000));
+      setQrSecondsLeft(secs);
+      if (secs === 0) {
+        setQrPaymentData((prev) => (prev && prev.status !== "paid" ? { ...prev, status: "expired" } : prev));
+        setQrError("This UPI QR code has expired. Click 'Regenerate QR' to generate a fresh code.");
+      }
+    };
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
+    return () => clearInterval(timer);
+  }, [qrPaymentData?.closeBy, qrPaymentData?.status]);
+
+  const formatCountdown = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const rem = seconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  };
+
+  // Helper: Check QR payment status on backend (polling & manual verify)
+  const checkQrPaymentStatus = useCallback(async () => {
+    if (!qrPaymentData || (qrPaymentData.status !== "active" && qrPaymentData.status !== "pending")) {
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/payment/razorpay/qr/status?orderId=${encodeURIComponent(qrPaymentData.orderId)}&qrId=${encodeURIComponent(qrPaymentData.qrId)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      if (!res.ok) return;
+
+      if (data.status === "paid") {
+        setQrPaymentData((prev) => (prev ? { ...prev, status: "paid" } : prev));
+        const formattedDelivery =
+          deliveryDate && deliveryTime
+            ? `${new Date(deliveryDate).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })} (${deliveryTime})`
+            : undefined;
+        completeOrder("UPI", qrPaymentData.orderId, formattedDelivery);
+        clearCart();
+        setIsSubmitting(false);
+        router.push(`/thank-you?orderId=${qrPaymentData.orderId}`);
+      } else if (data.status === "expired" || data.status === "failed") {
+        setQrPaymentData((prev) => (prev ? { ...prev, status: data.status } : prev));
+        setQrError(
+          data.error ||
+            (data.status === "expired"
+              ? "This UPI QR code has expired. Please regenerate a new QR code."
+              : "UPI payment failed. Please regenerate QR or try another payment method.")
+        );
+      }
+    } catch {
+      // Non-blocking poll error; next tick will retry
+    }
+  }, [qrPaymentData, deliveryDate, deliveryTime, completeOrder, clearCart, router]);
+
+  useEffect(() => {
+    if (!qrPaymentData || (qrPaymentData.status !== "active" && qrPaymentData.status !== "pending")) {
+      return;
+    }
+    const poll = setInterval(() => {
+      checkQrPaymentStatus();
+    }, 3000);
+    return () => clearInterval(poll);
+  }, [qrPaymentData, checkQrPaymentStatus]);
 
   // Format Card Number into groups of 4
   const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -669,43 +760,39 @@ export default function SinglePageCheckoutPayment() {
     }
   };
 
-  // Master Form Submission (Delivery + Payment)
-  const handleSubmitOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Request login details if not authenticated at the final checkout stage
+  // Shared validation before order creation or QR generation
+  const validateCheckoutBeforePayment = (options?: { skipCardCheck?: boolean }): boolean => {
     if (!isAuthenticated) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("show-signin-modal"));
       }
-      return;
+      return false;
     }
 
-    // Specific payment validations
-    if (activeTab === "card" && cardNumber.trim().length > 0) {
+    if (!options?.skipCardCheck && activeTab === "card" && cardNumber.trim().length > 0) {
       const cleanDigits = cardNumber.replace(/\D/g, "");
       if (cleanDigits.length < 15) {
         alert("Please enter a valid 16-digit card number.");
-        return;
+        return false;
       }
       if (!cardExpiry.includes("/") || cardExpiry.length < 5) {
         alert("Please enter a valid card expiry date (MM/YY).");
-        return;
+        return false;
       }
       if (cardCvv.length < 3) {
         alert("Please enter a valid 3-digit CVV.");
-        return;
+        return false;
       }
     }
 
     if (!pinCode || pinCode.length !== 6) {
       alert("Please enter a valid 6-digit delivery PIN code.");
-      return;
+      return false;
     }
 
     if (deliveryStatus.loading) {
       alert("Please wait while we verify delivery serviceability for your address.");
-      return;
+      return false;
     }
 
     if (
@@ -720,45 +807,50 @@ export default function SinglePageCheckoutPayment() {
           : deliveryStatus.message ||
             "Sorry, delivery is not available to this location. Delivery is currently available only within 50 km of Calicut."
       );
-      return;
+      return false;
     }
 
-    // Validate sender address PIN if provided
     if (senderPinCode && senderPinCode.replace(/\D/g, "").length !== 6) {
       alert("Please enter a valid 6-digit sender PIN code.");
-      return;
+      return false;
     }
 
-    // Validate receiver destination details
     if (!receiverName.trim()) {
       alert("Please enter the receiver's full name.");
-      return;
+      return false;
     }
 
     if (!receiverMobile.replace(/\D/g, "") || receiverMobile.replace(/\D/g, "").length < 10) {
       alert("Please enter a valid 10-digit mobile number for the receiver.");
-      return;
+      return false;
     }
 
     if (!houseBuilding.trim() || !street.trim()) {
       alert("Please enter the complete delivery address (House/Building and Street).");
-      return;
+      return false;
     }
 
-    // Sunday cutoff validation (orders on Sunday after 10 AM shift to Monday)
+    // Sunday cutoff validation (orders on Sunday after 9:00 AM IST cannot be placed for same-day Sunday)
     const currentSchedule = resolveDeliverySchedule(deliveryDate);
     if (currentSchedule.wasAutoAdjusted) {
       setDeliveryDate(currentSchedule.effectiveDate);
-      setSundayAdjustmentReason(currentSchedule.reason || SUNDAY_REASON_MESSAGE);
-      alert(currentSchedule.reason || SUNDAY_REASON_MESSAGE);
+      setSundayAdjustmentReason(currentSchedule.reason || SUNDAY_CLOSED_MESSAGE);
+      if (deliveryTime && (SUNDAY_TIME_SLOTS.includes(deliveryTime) || deliveryTime === "8:00 AM – 10:00 AM")) {
+        setDeliveryTime("");
+        setIsCustomDelivery(false);
+        try {
+          localStorage.removeItem("occassions_delivery_time");
+          localStorage.removeItem("occassions_delivery_is_custom");
+        } catch {}
+      }
+      alert(currentSchedule.reason || SUNDAY_CLOSED_MESSAGE);
       const prefSection = document.getElementById("delivery-preference-section");
       if (prefSection) {
         prefSection.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-      return;
+      return false;
     }
 
-    // Delivery Preference validations (Mandatory Date & Time Slot)
     const prefErrors: { date?: string; time?: string } = {};
     if (!deliveryDate) {
       prefErrors.date = "Delivery date is mandatory. Please select a date.";
@@ -773,11 +865,32 @@ export default function SinglePageCheckoutPayment() {
       if (prefSection) {
         prefSection.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-      return;
+      return false;
     }
 
-    setIsSubmitting(true);
+    const scheduleValidation = validateDeliveryScheduleOrder(deliveryDate, deliveryTime);
+    if (!scheduleValidation.isValid) {
+      const errMsg = scheduleValidation.error || SUNDAY_CLOSED_MESSAGE;
+      if (scheduleValidation.isSundayWindowClosed) {
+        setSundayAdjustmentReason(errMsg);
+      }
+      setDeliveryPrefError({
+        date: scheduleValidation.isSundayWindowClosed ? errMsg : undefined,
+        time: !scheduleValidation.isSundayWindowClosed ? errMsg : undefined,
+      });
+      alert(errMsg);
+      const prefSection = document.getElementById("delivery-preference-section");
+      if (prefSection) {
+        prefSection.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return false;
+    }
 
+    return true;
+  };
+
+  // Shared helper: creates (or reuses unpaid) backend order in Neon PostgreSQL
+  const createOrReuseBackendOrder = async (): Promise<string> => {
     const deliveryPayload = {
       senderName,
       senderMobile: `+91 ${senderMobile}`,
@@ -806,197 +919,292 @@ export default function SinglePageCheckoutPayment() {
           : undefined,
     };
 
-    try {
-      // POST to /api/orders
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          delivery: deliveryPayload,
-          paymentMethod: paymentPayload,
-          couponCode: couponApplied ? appliedCouponCode : null,
-          total: finalTotal,
-          items: (checkoutItems.length > 0 ? checkoutItems : [primaryItem]).map((it: any) => ({
-            id: it.id,
-            productId: it.id,
-            name: it.name,
-            quantity: it.quantity || 1,
-            price: it.price,
-            image: it.image,
-          })),
-        }),
-      });
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        reuseOrderId: pendingOrderId || undefined,
+        delivery: deliveryPayload,
+        paymentMethod: paymentPayload,
+        couponCode: couponApplied ? appliedCouponCode : null,
+        total: finalTotal,
+        items: (checkoutItems.length > 0 ? checkoutItems : [primaryItem]).map((it: any) => ({
+          id: it.id,
+          productId: it.id,
+          name: it.name,
+          quantity: it.quantity || 1,
+          price: it.price,
+          image: it.image,
+        })),
+      }),
+    });
 
-      const data = await response.json();
+    const data = await response.json();
 
-      if (!response.ok || !data.success) {
-        alert(
-          data.error ||
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.error ||
           "Sorry, delivery is not available to this location. Please enter another delivery location."
-        );
-        setIsSubmitting(false);
-        return;
+      );
+    }
+
+    setPendingOrderId(data.orderId);
+
+    // Sync address to user profile if logged in and saveToProfile is enabled
+    if (isAuthenticated && saveToProfile) {
+      try {
+        const addrPayload = {
+          fullName: receiverName,
+          phone: `+91 ${receiverMobile}`,
+          house: houseBuilding,
+          street,
+          area: landmark,
+          city,
+          state,
+          pinCode,
+          type: "Home",
+          isDefault: savedAddresses.length === 0,
+        };
+        if (selectedAddressId && selectedAddressId !== "new" && !isSameAsSender) {
+          fetch(`/api/addresses/${selectedAddressId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(addrPayload),
+          }).catch(() => {});
+        } else {
+          fetch("/api/addresses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(addrPayload),
+          }).catch(() => {});
+        }
+      } catch (e) {
+        console.warn("Could not sync address to profile:", e);
       }
+    }
 
-      // Trigger Context completion with real orderId & formatted delivery slot
-      const paymentMethodTitle =
-        activeTab === "upi"
-          ? "UPI"
-          : activeTab === "card"
-            ? "Credit / Debit Card"
-            : `Net Banking (${selectedBank})`;
+    return data.orderId;
+  };
 
-      const formattedDelivery =
-        deliveryDate && deliveryTime
-          ? `${new Date(deliveryDate).toLocaleDateString("en-GB", {
+  // Shared Razorpay Standard Checkout launcher (also used for UPI QR modal checkout)
+  const launchRazorpayCheckout = async (orderId: string, prioritizeUpi: boolean = false) => {
+    const paymentMethodTitle =
+      activeTab === "upi"
+        ? "UPI"
+        : activeTab === "card"
+          ? "Credit / Debit Card"
+          : `Net Banking (${selectedBank})`;
+
+    const formattedDelivery =
+      deliveryDate && deliveryTime
+        ? `${new Date(deliveryDate).toLocaleDateString("en-GB", {
             day: "numeric",
             month: "short",
             year: "numeric",
           })} (${deliveryTime})`
-          : undefined;
+        : undefined;
 
-      // Sync address to user profile if logged in and saveToProfile is enabled
-      if (isAuthenticated && saveToProfile) {
+    const rzpOrderRes = await fetch("/api/create-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount: Math.round(finalTotal * 100),
+        currency: "INR",
+        receipt: `rcpt_${orderId}`,
+        appOrderId: orderId,
+        notes: {
+          appOrderId: orderId,
+        },
+      }),
+    });
+
+    const rzpOrderData = await rzpOrderRes.json();
+    if (!rzpOrderRes.ok || !rzpOrderData.order_id) {
+      throw new Error(rzpOrderData.error || "Failed to initialize Razorpay payment order");
+    }
+
+    await loadRazorpayScript();
+
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+
+    const rzpOptions: Record<string, any> = {
+      key: keyId,
+      amount: rzpOrderData.amount,
+      currency: rzpOrderData.currency,
+      name: "Occasions Flowers & Gifts",
+      description: `Order #${orderId} - Floral Arrangement & Gift Delivery`,
+      order_id: rzpOrderData.order_id,
+      prefill: {
+        name: senderName || receiverName,
+        email: senderEmail,
+        contact: (senderMobile || receiverMobile || "").replace(/\D/g, "").slice(-10),
+        method: activeTab === "upi" || prioritizeUpi ? "upi" : undefined,
+      },
+      theme: {
+        color: "#e11d48",
+      },
+      modal: {
+        ondismiss: function () {
+          setIsSubmitting(false);
+          console.log("Razorpay checkout modal closed by user");
+        },
+      },
+      handler: async function (paymentResponse: {
+        razorpay_payment_id: string;
+        razorpay_order_id: string;
+        razorpay_signature: string;
+      }) {
         try {
-          const addrPayload = {
-            fullName: receiverName,
-            phone: `+91 ${receiverMobile}`,
-            house: houseBuilding,
-            street,
-            area: landmark,
-            city,
-            state,
-            pinCode,
-            type: "Home",
-            isDefault: savedAddresses.length === 0,
-          };
-          if (selectedAddressId && selectedAddressId !== "new" && !isSameAsSender) {
-            fetch(`/api/addresses/${selectedAddressId}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify(addrPayload),
-            }).catch(() => { });
-          } else {
-            fetch("/api/addresses", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify(addrPayload),
-            }).catch(() => { });
-          }
-        } catch (e) {
-          console.warn("Could not sync address to profile:", e);
-        }
-      }
-
-      // 1. Create Razorpay order on backend (/api/create-order)
-      const rzpOrderRes = await fetch("/api/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: Math.round(finalTotal * 100), // amount in paise
-          currency: "INR",
-          receipt: `rcpt_${data.orderId}`,
-          notes: {
-            appOrderId: data.orderId,
-          },
-        }),
-      });
-
-      const rzpOrderData = await rzpOrderRes.json();
-      if (!rzpOrderRes.ok || !rzpOrderData.order_id) {
-        throw new Error(rzpOrderData.error || "Failed to initialize Razorpay payment order");
-      }
-
-      // 2. Ensure Razorpay checkout script is loaded
-      await loadRazorpayScript();
-
-      // 3. Open Razorpay Standard Checkout Modal
-      const keyId =
-        process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
-
-      const rzpOptions = {
-        key: keyId,
-        amount: rzpOrderData.amount,
-        currency: rzpOrderData.currency,
-        name: "Occasions Flowers & Gifts",
-        description: "Floral Arrangement & Gift Delivery",
-        order_id: rzpOrderData.order_id,
-        prefill: {
-          name: senderName || receiverName,
-          email: senderEmail,
-          contact: (senderMobile || receiverMobile || "").replace(/\D/g, "").slice(-10),
-          method: activeTab === "upi" ? "upi" : undefined,
-        },
-        theme: {
-          color: "#e11d48",
-        },
-        modal: {
-          ondismiss: function () {
-            setIsSubmitting(false);
-            console.log("Razorpay checkout modal closed by user");
-          },
-        },
-        handler: async function (paymentResponse: {
-          razorpay_payment_id: string;
-          razorpay_order_id: string;
-          razorpay_signature: string;
-        }) {
-          try {
-            // 4. Verify payment signature on backend (/api/verify-payment)
-            const verifyRes = await fetch("/api/verify-payment", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                razorpay_order_id: paymentResponse.razorpay_order_id,
-                razorpay_payment_id: paymentResponse.razorpay_payment_id,
-                razorpay_signature: paymentResponse.razorpay_signature,
-                app_order_id: data.orderId,
-              }),
-            });
-
-            const verifyData = await verifyRes.json();
-            if (!verifyRes.ok || !verifyData.success) {
-              alert(verifyData.error || "Payment signature verification failed. Please contact support.");
-              setIsSubmitting(false);
-              return;
-            }
-
-            // Successfully paid and verified!
-            completeOrder(paymentMethodTitle, data.orderId, formattedDelivery);
-            clearCart();
-            setIsSubmitting(false);
-            const orderIdParam = data.orderId ? `?orderId=${data.orderId}` : "";
-            router.push(`/thank-you${orderIdParam}`);
-          } catch (verErr: any) {
-            console.error("Signature verification error:", verErr);
-            alert(`Payment verification failed: ${verErr.message || "Failed to verify signature"}`);
-            setIsSubmitting(false);
-          }
-        },
-      };
-
-      const rzp = new (window as any).Razorpay(rzpOptions);
-      rzp.on("payment.failed", function (response: any) {
-        console.error("Payment failed:", response.error);
-        if (data.orderId) {
-          fetch(`/api/orders/${data.orderId}`, {
-            method: "PATCH",
+          const verifyRes = await fetch("/api/verify-payment", {
+            method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              action: "fail",
-              paymentStatus: "failed",
-              notes: `Payment failed: ${response.error?.description || "Transaction declined"} (Code: ${response.error?.code || "unknown"})`,
+              razorpay_order_id: paymentResponse.razorpay_order_id,
+              razorpay_payment_id: paymentResponse.razorpay_payment_id,
+              razorpay_signature: paymentResponse.razorpay_signature,
+              app_order_id: orderId,
             }),
-          }).catch((err) => console.error("Failed to report payment failure:", err));
+          });
+
+          const verifyData = await verifyRes.json();
+          if (!verifyRes.ok || !verifyData.success) {
+            alert(verifyData.error || "Payment signature verification failed. Please contact support.");
+            setIsSubmitting(false);
+            return;
+          }
+
+          completeOrder(paymentMethodTitle, orderId, formattedDelivery);
+          clearCart();
+          setIsSubmitting(false);
+          router.push(`/thank-you?orderId=${orderId}`);
+        } catch (verErr: any) {
+          console.error("Signature verification error:", verErr);
+          alert(`Payment verification failed: ${verErr.message || "Failed to verify signature"}`);
+          setIsSubmitting(false);
         }
-        alert(`Payment failed: ${response.error?.description || "Transaction declined"}`);
-        setIsSubmitting(false);
+      },
+    };
+
+    if (activeTab === "upi" || prioritizeUpi) {
+      rzpOptions.config = {
+        display: {
+          blocks: {
+            upi: {
+              name: "Pay via UPI QR / Apps",
+              instruments: [{ method: "upi" }],
+            },
+          },
+          sequence: ["block.upi"],
+          preferences: {
+            show_default_blocks: true,
+          },
+        },
+      };
+    }
+
+    const rzp = new (window as any).Razorpay(rzpOptions);
+    rzp.on("payment.failed", function (response: any) {
+      console.error("Payment failed:", response.error);
+      fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "fail",
+          paymentStatus: "failed",
+          notes: `Payment failed: ${response.error?.description || "Transaction declined"} (Code: ${response.error?.code || "unknown"})`,
+        }),
+      }).catch((err) => console.error("Failed to report payment failure:", err));
+      alert(`Payment failed: ${response.error?.description || "Transaction declined"}`);
+      setIsSubmitting(false);
+    });
+
+    rzp.open();
+  };
+
+  // Generate dynamic Razorpay UPI QR tied to backend order ID & amount
+  const handleGenerateUpiQr = async (forceRegenerate: boolean = false) => {
+    if (!validateCheckoutBeforePayment({ skipCardCheck: true })) return;
+
+    setQrLoading(true);
+    setQrError(null);
+    setQrUnavailableCode(null);
+
+    try {
+      const orderId = await createOrReuseBackendOrder();
+      const qrRes = await fetch("/api/payment/razorpay/qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ orderId, forceRegenerate }),
       });
 
-      rzp.open();
+      const qrData = await qrRes.json();
+
+      if (!qrRes.ok || !qrData.success) {
+        if (qrData.alreadyPaid) {
+          completeOrder("UPI", orderId);
+          clearCart();
+          router.push(`/thank-you?orderId=${orderId}`);
+          return;
+        }
+        if (qrData.code === "RAZORPAY_QR_NOT_ENABLED") {
+          setQrUnavailableCode(qrData.code);
+        }
+        setQrError(qrData.error || "Unable to generate Razorpay UPI QR code.");
+        return;
+      }
+
+      setQrPaymentData({
+        orderId: qrData.orderId,
+        qrId: qrData.qrId,
+        razorpayOrderId: qrData.razorpayOrderId,
+        imageUrl: qrData.imageUrl,
+        amount: qrData.amount,
+        closeBy: qrData.closeBy || null,
+        status: "active",
+      });
+      setShowQrCode(true);
+    } catch (err: any) {
+      setQrError(err?.message || "Failed to generate UPI QR code.");
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+  // Fallback action: open Razorpay Checkout pre-configured for UPI QR when merchant QR Codes API is unavailable
+  const handleOpenRazorpayUpiCheckout = async () => {
+    if (!validateCheckoutBeforePayment({ skipCardCheck: true })) return;
+    setIsSubmitting(true);
+    try {
+      const orderId = pendingOrderId || (await createOrReuseBackendOrder());
+      await launchRazorpayCheckout(orderId, true);
+    } catch (err: any) {
+      alert(`Payment error: ${err.message || "Could not open Razorpay UPI Checkout"}`);
+      setIsSubmitting(false);
+    }
+  };
+
+  // Master Form Submission (Delivery + Payment)
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!validateCheckoutBeforePayment()) return;
+
+    if (activeTab === "upi" && qrPaymentData?.status === "paid") {
+      completeOrder("UPI", qrPaymentData.orderId);
+      clearCart();
+      router.push(`/thank-you?orderId=${qrPaymentData.orderId}`);
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const orderId = await createOrReuseBackendOrder();
+      await launchRazorpayCheckout(orderId, activeTab === "upi");
     } catch (err: any) {
       console.error("Order submission error:", err);
       alert(`Payment error: ${err.message || "Could not process order"}`);
@@ -1523,7 +1731,7 @@ export default function SinglePageCheckoutPayment() {
                 <div className={styles.sundayNoticeCard}>
                   <AlertCircle size={16} className={styles.sundayNoticeIcon} />
                   <div>
-                    <strong>Order Rescheduled to Monday:</strong> {sundayAdjustmentReason}
+                    <strong>Sunday Order Window Closed:</strong> {sundayAdjustmentReason}
                   </div>
                 </div>
               )}
@@ -1675,6 +1883,18 @@ export default function SinglePageCheckoutPayment() {
                 } else {
                   setSundayAdjustmentReason(null);
                 }
+                if (deliveryTime) {
+                  const isSundaySlot = SUNDAY_TIME_SLOTS.includes(deliveryTime) || deliveryTime === "8:00 AM – 10:00 AM";
+                  const isCompatible = schedule.isSunday ? SUNDAY_TIME_SLOTS.includes(deliveryTime) : !isSundaySlot;
+                  if (!isCompatible) {
+                    setDeliveryTime("");
+                    setIsCustomDelivery(false);
+                    try {
+                      localStorage.removeItem("occassions_delivery_time");
+                      localStorage.removeItem("occassions_delivery_is_custom");
+                    } catch {}
+                  }
+                }
                 try {
                   localStorage.setItem("occassions_delivery_date", schedule.effectiveDate);
                 } catch {}
@@ -1789,12 +2009,20 @@ export default function SinglePageCheckoutPayment() {
                   <div>
                     <h3 className={styles.upiBoxHeader}>Pay by any UPI App</h3>
                     <div className={styles.upiInterfaceWrapper}>
-                      <div className={styles.qrBox}>
-                        {showQrCode && upiQrDataUrl ? (
+                      <div
+                        className={`${styles.qrBox} ${
+                          showQrCode && qrPaymentData?.imageUrl ? styles.qrBoxActive : ""
+                        }`}
+                      >
+                        {qrLoading ? (
+                          <div className={styles.qrLoadingState}>
+                            <span>Generating QR...</span>
+                          </div>
+                        ) : showQrCode && qrPaymentData?.imageUrl ? (
                           <img
-                            src={upiQrDataUrl}
-                            alt={`Scan to pay ₹${finalTotal.toFixed(2)} via UPI`}
-                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                            src={qrPaymentData.imageUrl}
+                            alt={`Scan to pay ₹${finalTotal.toFixed(2)} for Order #${qrPaymentData.orderId}`}
+                            className={styles.qrImageRendered}
                           />
                         ) : (
                           <div className={styles.qrImagePlaceholder}>
@@ -1802,7 +2030,8 @@ export default function SinglePageCheckoutPayment() {
                               <button
                                 type="button"
                                 className={styles.showQrBtn}
-                                onClick={() => setShowQrCode(true)}
+                                onClick={() => handleGenerateUpiQr(false)}
+                                disabled={qrLoading}
                               >
                                 SHOW QR
                               </button>
@@ -1812,13 +2041,66 @@ export default function SinglePageCheckoutPayment() {
                       </div>
                       <div className={styles.upiAppsSection}>
                         <p className={styles.upiAppsText}>
-                          Scan QR code with any upi app to proceed with payment of ₹{finalTotal}
+                          Scan QR code with any upi app to proceed with payment of ₹{finalTotal.toFixed(2)}
                         </p>
                         <div className={styles.upiAppsGrid}>
                           <div className={styles.upiAppIcon}><img src="/images/phonepe.png" alt="PhonePe" /></div>
                           <div className={styles.upiAppIcon}><img src="/images/gpay.png" alt="GPay" /></div>
                           <div className={styles.upiAppIcon}><img src="/images/paytm.png" alt="Paytm" /></div>
                         </div>
+
+                        {qrPaymentData && (qrPaymentData.status === "active" || qrPaymentData.status === "pending") && (
+                          <div className={styles.qrStatusBox}>
+                            <span>
+                              Order #{qrPaymentData.orderId} · Waiting for UPI payment verification
+                              {qrSecondsLeft !== null ? ` (${formatCountdown(qrSecondsLeft)})` : ""}
+                            </span>
+                            <div className={styles.qrActionsRow}>
+                              <button
+                                type="button"
+                                className={styles.qrSecondaryBtn}
+                                onClick={checkQrPaymentStatus}
+                              >
+                                Verify Payment Status
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.qrSecondaryBtn}
+                                onClick={() => handleGenerateUpiQr(true)}
+                                disabled={qrLoading}
+                              >
+                                Regenerate QR
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {qrError && (
+                          <div className={styles.qrErrorBox}>
+                            <p>{qrError}</p>
+                            <div className={styles.qrActionsRow}>
+                              {qrUnavailableCode === "RAZORPAY_QR_NOT_ENABLED" ? (
+                                <button
+                                  type="button"
+                                  className={styles.showQrBtn}
+                                  onClick={handleOpenRazorpayUpiCheckout}
+                                  disabled={isSubmitting}
+                                >
+                                  Open Razorpay UPI QR
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={styles.showQrBtn}
+                                  onClick={() => handleGenerateUpiQr(true)}
+                                  disabled={qrLoading}
+                                >
+                                  Regenerate QR
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

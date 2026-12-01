@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { verifyPaymentSignature } from "@/lib/payment/razorpay";
+import { getRazorpayClient, verifyPaymentSignature } from "@/lib/payment/razorpay";
 import { sql } from "@/lib/db/neon";
-import { sendWhatsAppToOwner, sendCustomerOrderNotification } from "@/lib/whatsapp/service";
-import { dispatchOrderEmailsFromDb } from "@/lib/email";
-import { isSpecificOrCustomSlot } from "@/lib/delivery/schedule";
+import {
+  cleanOrderIdValue,
+  markOrderPaymentFailed,
+  markOrderPaymentPaid,
+  verifyRazorpayAmountAndCurrency,
+} from "@/lib/payment/verifyOrderPayment";
 
 export async function POST(request: Request) {
   try {
@@ -13,7 +16,6 @@ export async function POST(request: Request) {
     const signature = body.razorpay_signature || body.signature;
     const app_order_id = body.app_order_id || body.orderId;
 
-    // Missing fields check
     if (!order_id || !payment_id || !signature) {
       return NextResponse.json(
         {
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify HMAC-SHA256 signature
+    // 1. Verify HMAC-SHA256 signature
     const isValid = verifyPaymentSignature({
       order_id,
       payment_id,
@@ -41,21 +43,109 @@ export async function POST(request: Request) {
       );
     }
 
+    // 2. Verify live payment status directly with Razorpay
+    const razorpay = getRazorpayClient();
+    let paymentEntity: any = null;
+    try {
+      paymentEntity = await razorpay.payments.fetch(payment_id);
+      if (paymentEntity.order_id && paymentEntity.order_id !== order_id) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Payment order mismatch detected during Razorpay verification.",
+          },
+          { status: 400 }
+        );
+      }
+      if (paymentEntity.status === "authorized") {
+        paymentEntity = await razorpay.payments.capture(
+          payment_id,
+          paymentEntity.amount,
+          paymentEntity.currency || "INR"
+        );
+      }
+      if (paymentEntity.status === "failed") {
+        if (app_order_id) {
+          await markOrderPaymentFailed({
+            orderId: app_order_id,
+            reason: `Payment failed: ${paymentEntity.error_description || "Declined"}`,
+          });
+        }
+        return NextResponse.json(
+          {
+            success: false,
+            error: paymentEntity.error_description || "Payment failed in Razorpay.",
+          },
+          { status: 400 }
+        );
+      }
+      if (paymentEntity.status !== "captured") {
+        return NextResponse.json(
+          {
+            success: false,
+            pending: true,
+            error: `Payment is currently '${paymentEntity.status}' and not captured yet.`,
+          },
+          { status: 402 }
+        );
+      }
+    } catch (fetchErr: any) {
+      console.error("[verify-payment] Razorpay payment fetch error:", fetchErr);
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            fetchErr?.error?.description ||
+            fetchErr?.message ||
+            "Unable to verify payment status with Razorpay.",
+        },
+        { status: 502 }
+      );
+    }
+
     let whatsappResult: any = null;
 
-    // If an application order ID is provided, mark payment status as 'paid' in Neon PostgreSQL
+    // 3. Verify amount matches DB order and atomically transition to paid
     if (app_order_id) {
-      const cleanOrderId = String(app_order_id).trim().replace(/^#+/, "");
-
-      // Idempotency check: if order is already marked paid with this payment_id, return success immediately
+      const cleanOrderId = cleanOrderIdValue(app_order_id);
       const existingRows = await sql`
-        SELECT * FROM orders 
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId} 
+        SELECT * FROM orders
+        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
         LIMIT 1
       `;
       const existingOrder = existingRows[0];
 
-      if (existingOrder && existingOrder.payment_status === "paid" && existingOrder.notes?.includes(payment_id)) {
+      if (!existingOrder) {
+        return NextResponse.json(
+          { success: false, error: `Order #${cleanOrderId} not found.` },
+          { status: 404 }
+        );
+      }
+
+      if (
+        !verifyRazorpayAmountAndCurrency(
+          paymentEntity.amount,
+          paymentEntity.currency,
+          existingOrder.final_amount
+        )
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Paid amount does not match the verified order total.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const result = await markOrderPaymentPaid({
+        orderId: cleanOrderId,
+        razorpayPaymentId: payment_id,
+        razorpayOrderId: order_id,
+        source: "Razorpay Verification",
+      });
+
+      if (result.alreadyPaid) {
         return NextResponse.json({
           success: true,
           message: "Payment already verified",
@@ -66,125 +156,7 @@ export async function POST(request: Request) {
         });
       }
 
-      // Atomic transition check: only the request that transitions payment_status to 'paid' triggers notifications
-      const transitionedRows = await sql`
-        UPDATE orders
-        SET payment_status = 'paid',
-            order_status = 'confirmed',
-            notes = CASE 
-              WHEN notes IS NULL OR notes = '' THEN ${'Razorpay: ' + payment_id}
-              WHEN notes LIKE ${'%' + payment_id + '%'} THEN notes
-              ELSE notes || ' | Razorpay: ' || ${payment_id}
-            END
-        WHERE (id = ${cleanOrderId} OR id = ${"#" + cleanOrderId})
-          AND COALESCE(payment_status, '') != 'paid'
-        RETURNING *
-      `;
-
-      const didTransitionToPaid = transitionedRows && transitionedRows.length > 0;
-
-      if (!didTransitionToPaid) {
-        // Ensure notes still records payment_id if order was marked paid earlier without it
-        await sql`
-          UPDATE orders
-          SET notes = CASE 
-                WHEN notes IS NULL OR notes = '' THEN ${'Razorpay: ' + payment_id}
-                WHEN notes LIKE ${'%' + payment_id + '%'} THEN notes
-                ELSE notes || ' | Razorpay: ' || ${payment_id}
-              END
-          WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
-        `;
-      }
-
-      // Query order data from Neon to send confirmations ONLY if this request transitioned the order to paid
-      let order: any = didTransitionToPaid ? transitionedRows[0] : null;
-      let orderItems: any[] = [];
-      if (order) {
-        orderItems = await sql`SELECT * FROM order_items WHERE order_id = ${order.id}`;
-      }
-
-      if (order) {
-        let deliveryAddr: any = {};
-        try {
-          deliveryAddr = typeof order.delivery_address === "string" ? JSON.parse(order.delivery_address) : (order.delivery_address || {});
-        } catch {}
-
-        let paymentMethod: any = {};
-        try {
-          paymentMethod = typeof order.payment_method === "string" ? JSON.parse(order.payment_method) : (order.payment_method || {});
-        } catch {}
-
-        try {
-          whatsappResult = await sendWhatsAppToOwner({
-            orderId: cleanOrderId,
-            customerName: order.customer_name || "Customer",
-            customerPhone: order.customer_phone || "",
-            customerEmail: order.customer_email || "",
-            receiverName: deliveryAddr.receiverName || deliveryAddr.fullName || order.customer_name,
-            receiverPhone: deliveryAddr.receiverMobile || deliveryAddr.phone || order.customer_phone,
-            houseBuilding: deliveryAddr.houseBuilding || deliveryAddr.house || "",
-            street: deliveryAddr.street || "",
-            landmark: deliveryAddr.landmark || deliveryAddr.area || "",
-            city: deliveryAddr.city || "Kozhikode (Calicut)",
-            state: deliveryAddr.state || "Kerala",
-            pinCode: deliveryAddr.pinCode || deliveryAddr.pin_code || "",
-            deliveryDate: deliveryAddr.deliveryDate || "",
-            deliveryTime: deliveryAddr.deliveryTime || "",
-            items: (orderItems || []).map((it: any) => ({
-              name: it.product_name,
-              quantity: it.quantity,
-              price: it.product_price,
-              subtotal: it.subtotal,
-            })),
-            subtotal: Number(order.subtotal) || 0,
-            deliveryCharge: Number(order.delivery_charge) || 0,
-            isCustomDelivery: Boolean(
-              deliveryAddr.isCustomDelivery ||
-              isSpecificOrCustomSlot(deliveryAddr.deliveryTime)
-            ),
-            discount: Number(order.discount) || 0,
-            finalAmount: Number(order.final_amount) || 0,
-            paymentMethod: paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Razorpay Online",
-            paymentStatus: "paid",
-            paymentId: payment_id,
-            notes: order.notes || "",
-            createdAt: order.created_at,
-          });
-
-          // Send payment confirmation & order details to customer
-          if (order.customer_phone) {
-            sendCustomerOrderNotification({
-              orderId: cleanOrderId,
-              customerName: order.customer_name || "Customer",
-              customerPhone: order.customer_phone,
-              items: (orderItems || []).map((it: any) => ({
-                name: it.product_name,
-                quantity: it.quantity,
-                price: it.product_price,
-                subtotal: it.subtotal,
-              })),
-              finalAmount: Number(order.final_amount) || 0,
-              orderStatus: order.order_status || "confirmed",
-              paymentStatus: "paid",
-              deliveryDate: deliveryAddr.deliveryDate || "",
-              deliveryTime: deliveryAddr.deliveryTime || "",
-              deliveryAddress: `${deliveryAddr.houseBuilding || deliveryAddr.house || ""}, ${deliveryAddr.street || ""}, ${deliveryAddr.city || "Kozhikode"}`,
-            }).catch((cErr) => console.warn("[WhatsApp] Customer payment confirmation notification error:", cErr));
-          }
-        } catch (wpErr) {
-          console.warn("WhatsApp notification error in verify-payment:", wpErr);
-        }
-
-        // Send 1 admin new-order alert & 1 customer order confirmation email from DB records via Resend
-        try {
-          await dispatchOrderEmailsFromDb(cleanOrderId, {
-            paymentId: String(payment_id),
-            source: "Razorpay Verification",
-          });
-        } catch (emailErr: any) {
-          console.warn("[Email Service] Non-blocking error sending verified order emails:", emailErr?.message || emailErr);
-        }
-      }
+      whatsappResult = result.whatsappResult;
     }
 
     return NextResponse.json({

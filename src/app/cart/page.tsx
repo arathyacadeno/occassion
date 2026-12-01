@@ -27,7 +27,7 @@ import DateModal from "@/components/DateModal";
 import {
   resolveDeliverySchedule,
   SUNDAY_REASON_MESSAGE,
-  parseDateString,
+  SUNDAY_TIME_SLOTS,
 } from "@/lib/delivery/schedule";
 import CartItemAddons from "@/components/CartItemAddons";
 import styles from "./cart.module.css";
@@ -185,6 +185,15 @@ export default function CartPage() {
             setSundayCartNotice(schedule.reason || SUNDAY_REASON_MESSAGE);
             localStorage.setItem("occassions_delivery_date", schedule.effectiveDate);
           }
+          const storedTime = localStorage.getItem("occassions_delivery_time");
+          if (storedTime) {
+            const isSundaySlot = SUNDAY_TIME_SLOTS.includes(storedTime) || storedTime === "8:00 AM – 10:00 AM";
+            const isCompatible = schedule.isSunday ? SUNDAY_TIME_SLOTS.includes(storedTime) : !isSundaySlot;
+            if (!isCompatible) {
+              localStorage.removeItem("occassions_delivery_time");
+              localStorage.removeItem("occassions_delivery_is_custom");
+            }
+          }
         }
       } catch {}
     }
@@ -201,6 +210,15 @@ export default function CartPage() {
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem("occassions_delivery_date", schedule.effectiveDate);
+        const storedTime = localStorage.getItem("occassions_delivery_time");
+        if (storedTime) {
+          const isSundaySlot = SUNDAY_TIME_SLOTS.includes(storedTime) || storedTime === "8:00 AM – 10:00 AM";
+          const isCompatible = schedule.isSunday ? SUNDAY_TIME_SLOTS.includes(storedTime) : !isSundaySlot;
+          if (!isCompatible) {
+            localStorage.removeItem("occassions_delivery_time");
+            localStorage.removeItem("occassions_delivery_is_custom");
+          }
+        }
       } catch {}
     }
     setShowDateModal(false);
@@ -644,7 +662,7 @@ export default function CartPage() {
                         <div className={styles.sundayCartNotice}>
                           <AlertCircle size={14} className={styles.sundayCartNoticeIcon} />
                           <span>
-                            <strong>Order Rescheduled to Monday:</strong> {sundayCartNotice}
+                            <strong>Sunday Order Window Closed:</strong> {sundayCartNotice}
                           </span>
                         </div>
                       )}

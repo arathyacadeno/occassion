@@ -190,16 +190,16 @@ export class QrCode {
     for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
     const bits = ((data << 10) | rem) ^ 0x5412;
 
-    for (let i = 0; i <= 5; i++) this.modules[8][i] = ((bits >>> i) & 1) !== 0;
-    this.modules[8][7] = ((bits >>> 6) & 1) !== 0;
-    this.modules[8][8] = ((bits >>> 7) & 1) !== 0;
-    this.modules[7][8] = ((bits >>> 8) & 1) !== 0;
-    for (let i = 9; i < 15; i++) this.modules[14 - i][8] = ((bits >>> i) & 1) !== 0;
+    for (let i = 0; i <= 5; i++) this.setFunctionModule(i, 8, ((bits >>> i) & 1) !== 0);
+    this.setFunctionModule(7, 8, ((bits >>> 6) & 1) !== 0);
+    this.setFunctionModule(8, 8, ((bits >>> 7) & 1) !== 0);
+    this.setFunctionModule(8, 7, ((bits >>> 8) & 1) !== 0);
+    for (let i = 9; i < 15; i++) this.setFunctionModule(8, 14 - i, ((bits >>> i) & 1) !== 0);
 
     const s = this.size;
-    for (let i = 0; i < 8; i++) this.modules[s - 1 - i][8] = ((bits >>> i) & 1) !== 0;
-    for (let i = 8; i < 15; i++) this.modules[8][s - 15 + i] = ((bits >>> i) & 1) !== 0;
-    this.modules[8][s - 8] = true;
+    for (let i = 0; i < 8; i++) this.setFunctionModule(8, s - 1 - i, ((bits >>> i) & 1) !== 0);
+    for (let i = 8; i < 15; i++) this.setFunctionModule(s - 15 + i, 8, ((bits >>> i) & 1) !== 0);
+    this.setFunctionModule(8, s - 8, true);
   }
 
   private drawVersion() {
