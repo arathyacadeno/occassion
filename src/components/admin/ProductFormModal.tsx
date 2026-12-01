@@ -228,10 +228,10 @@ export default function ProductFormModal({
       // Care & Quality
       const attrs = typeof product.attributes === "object" && product.attributes !== null ? product.attributes : {};
       const cq =
-        product.careQuality ||
-        product.care_quality ||
-        attrs?.careQuality ||
-        "Handcrafted with utmost care and fresh blooms by Occasions, Calicut.";
+        product.careQuality ??
+        product.care_quality ??
+        attrs?.careQuality ??
+        "";
       setCareQuality(cq);
 
       // Delivery Points
@@ -310,20 +310,10 @@ export default function ProductFormModal({
         "Complimentary Greeting Message Card",
       ]);
       setNewSpecInput("");
-      setInstructionPoints([
-        "Cut stems 1-2 inches at a 45-degree angle",
-        "Place in a clean vase filled with cold water",
-        "Remove any leaves that fall below the waterline",
-        "Keep away from direct sunlight, drafts, and heat sources",
-        "Change water and trim stems every 2 days",
-      ]);
+      setInstructionPoints([]);
       setNewInstructionInput("");
-      setCareQuality("Handcrafted with utmost care and fresh blooms by Occasions, Calicut.");
-      setDeliveryPoints([
-        "Same-day delivery available across Calicut (PIN 673001)",
-        "Hand-delivered directly in specialized hydration packaging",
-        "Chosen delivery time slot is an estimate based on distance",
-      ]);
+      setCareQuality("");
+      setDeliveryPoints([]);
       setNewDeliveryInput("");
       setCategoryId(categories[0]?.id || "cat-flower-bouquet");
       setAddonCategory("Chocolates");
@@ -337,7 +327,7 @@ export default function ProductFormModal({
       setType("flower");
       setFeatured(false);
       setBadge("");
-      setDeliveryInfo("Same-day Calicut express delivery available");
+      setDeliveryInfo("");
       setImages([]);
       setFlavour("");
       setCakeWeight("1kg");
@@ -543,11 +533,11 @@ export default function ProductFormModal({
         active: status === "published",
         featured,
         badge: badge.trim() || null,
-        deliveryInfo: finalDelivery.length > 0 ? finalDelivery.join("\n") : "Same-day Calicut express delivery available",
+        deliveryInfo: finalDelivery.join("\n"),
         images: images.length > 0 ? images : ["https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg"],
         attributes: {
           ...attributes,
-          careQuality: careQuality.trim() || undefined,
+          careQuality: careQuality.trim() || null,
         },
         addonCategory: isAddonCategory ? addonCategory : undefined,
       };

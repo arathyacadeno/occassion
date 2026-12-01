@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { ADDON_PRODUCTS } from "@/data/addons";
@@ -365,6 +366,19 @@ export async function PUT(
 
     const idPlaceholder = addParam(product.id);
     await sql.query(`UPDATE products SET ${updates.join(", ")} WHERE id = ${idPlaceholder}`, values);
+
+    try {
+      const slugsToRevalidate = [product.slug, body.slug].filter(Boolean);
+      for (const s of slugsToRevalidate) {
+        revalidatePath(`/flower/${s}`);
+        revalidatePath(`/cakes/${s}`);
+        revalidatePath(`/wreaths/${s}`);
+        revalidatePath(`/special-occasions/${s}`);
+        revalidatePath(`/table-decor/${s}`);
+      }
+    } catch {
+      // non-blocking
+    }
 
     return NextResponse.json({ success: true, message: "Product updated successfully" });
   } catch (error: any) {

@@ -287,23 +287,58 @@ export default function ProductInfo({
     return [];
   }, [product.includes]);
 
-  const productInstructionsList: string[] | null = useMemo(() => {
+  const productInstructionsList: string[] = useMemo(() => {
     const raw: any = product.instructions;
-    if (Array.isArray(raw)) return raw.filter(Boolean);
-    if (typeof raw === "string" && raw.trim()) {
-      return raw.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+    if (Array.isArray(raw)) {
+      return raw.map((s: any) => String(s || "").trim()).filter(Boolean);
     }
-    return null;
+    if (typeof raw === "string" && raw.trim()) {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            return parsed.map((s: any) => String(s || "").trim()).filter(Boolean);
+          }
+        } catch {
+          // fall back to newline splitting
+        }
+      }
+      return trimmed.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+    }
+    return [];
   }, [product.instructions]);
 
-  const productDeliveryList: string[] | null = useMemo(() => {
-    const raw: any = product.deliveryInfo || product.deliveryText;
-    if (Array.isArray(raw)) return raw.filter(Boolean);
-    if (typeof raw === "string" && raw.trim()) {
-      return raw.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+  const productCareQuality: string = useMemo(() => {
+    return typeof product.careQuality === "string" ? product.careQuality.trim() : "";
+  }, [product.careQuality]);
+
+  const productDeliveryList: string[] = useMemo(() => {
+    const raw: any = product.deliveryInfo ?? product.deliveryText;
+    if (Array.isArray(raw)) {
+      return raw.map((s: any) => String(s || "").trim()).filter(Boolean);
     }
-    return null;
+    if (typeof raw === "string" && raw.trim()) {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            return parsed.map((s: any) => String(s || "").trim()).filter(Boolean);
+          }
+        } catch {
+          // fall back to newline splitting
+        }
+      }
+      return trimmed.split("\n").map((s: string) => s.trim().replace(/^[-*•]\s*/, "")).filter(Boolean);
+    }
+    return [];
   }, [product.deliveryInfo, product.deliveryText]);
+
+  const hasInstructions = productInstructionsList.length > 0;
+  const hasCareQuality = productCareQuality.length > 0;
+  const showInstructionsAccordion = hasInstructions || hasCareQuality;
+  const showDeliveryAccordion = productDeliveryList.length > 0;
   const [validationErrors, setValidationErrors] = useState<{
     location?: string;
   }>({});
@@ -1324,100 +1359,77 @@ export default function ProductInfo({
           </div>
 
           {/* Accordion 2: Instructions */}
-          <div className={styles.accordionCard}>
-            <button
-              type="button"
-              onClick={() => toggleAccordion("instructions")}
-              className={styles.accordionBtn}
-              aria-expanded={openAccordions.instructions}
-            >
-              <span className={styles.accordionTitle}>Instructions</span>
-              {openAccordions.instructions ? (
-                <ChevronUp size={14} className={styles.accordionChevron} />
-              ) : (
-                <ChevronDown size={14} className={styles.accordionChevron} />
-              )}
-            </button>
-
-            {openAccordions.instructions && (
-              <div className={styles.accordionBody}>
-                {productInstructionsList && productInstructionsList.length > 0 ? (
-                  <ul className={styles.bulletList}>
-                    {productInstructionsList.map((item: string, idx: number) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
+          {showInstructionsAccordion && (
+            <div className={styles.accordionCard}>
+              <button
+                type="button"
+                onClick={() => toggleAccordion("instructions")}
+                className={styles.accordionBtn}
+                aria-expanded={openAccordions.instructions}
+              >
+                <span className={styles.accordionTitle}>Instructions</span>
+                {openAccordions.instructions ? (
+                  <ChevronUp size={14} className={styles.accordionChevron} />
                 ) : (
-                  <ul className={styles.bulletList}>
-                    <li>
-                      When your flowers arrive, simply cut the stems and put them in fresh water.
-                    </li>
-                    <li>
-                      Cut the stems at 45 degrees, about 1-2 inches from the bottom.
-                    </li>
-                    <li>Remove the leaves below the waterline.</li>
-                    <li>Check the water level every day and add more if necessary.</li>
-                    <li>Do not place flowers in direct sunlight or near excessive heat.</li>
-                    <li>All flowers benefit from a daily mist of fresh water.</li>
-                    <li>Enjoy your flowers!</li>
-                  </ul>
+                  <ChevronDown size={14} className={styles.accordionChevron} />
                 )}
-                <h4 className={styles.bodySubHeading} style={{ marginTop: "14px" }}>
-                  Care &amp; Quality:
-                </h4>
-                <p className={styles.bodyParagraph} style={{ marginBottom: 0 }}>
-                  {product.careQuality || "Handcrafted with utmost care and fresh blooms by Occasions, Calicut."}
-                </p>
-              </div>
-            )}
-          </div>
+              </button>
+
+              {openAccordions.instructions && (
+                <div className={styles.accordionBody}>
+                  {hasInstructions && (
+                    <ul className={styles.bulletList}>
+                      {productInstructionsList.map((item: string, idx: number) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {hasCareQuality && (
+                    <>
+                      <h4
+                        className={styles.bodySubHeading}
+                        style={{ marginTop: hasInstructions ? "14px" : 0 }}
+                      >
+                        Care &amp; Quality:
+                      </h4>
+                      <p className={styles.bodyParagraph} style={{ marginBottom: 0 }}>
+                        {productCareQuality}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Accordion 3: Delivery Info */}
-          <div className={styles.accordionCard}>
-            <button
-              type="button"
-              onClick={() => toggleAccordion("delivery")}
-              className={styles.accordionBtn}
-              aria-expanded={openAccordions.delivery}
-            >
-              <span className={styles.accordionTitle}>Delivery Info</span>
-              {openAccordions.delivery ? (
-                <ChevronUp size={14} className={styles.accordionChevron} />
-              ) : (
-                <ChevronDown size={14} className={styles.accordionChevron} />
-              )}
-            </button>
+          {showDeliveryAccordion && (
+            <div className={styles.accordionCard}>
+              <button
+                type="button"
+                onClick={() => toggleAccordion("delivery")}
+                className={styles.accordionBtn}
+                aria-expanded={openAccordions.delivery}
+              >
+                <span className={styles.accordionTitle}>Delivery Info</span>
+                {openAccordions.delivery ? (
+                  <ChevronUp size={14} className={styles.accordionChevron} />
+                ) : (
+                  <ChevronDown size={14} className={styles.accordionChevron} />
+                )}
+              </button>
 
-            {openAccordions.delivery && (
-              <div className={styles.accordionBody}>
-                {productDeliveryList && productDeliveryList.length > 0 ? (
+              {openAccordions.delivery && (
+                <div className={styles.accordionBody}>
                   <ul className={styles.bulletList}>
                     {productDeliveryList.map((item: string, idx: number) => (
                       <li key={idx}>{item}</li>
                     ))}
                   </ul>
-                ) : (
-                  <ul className={styles.bulletList}>
-                    <li>
-                      The image displayed is indicative in nature. Actual product may vary in design based on availability.
-                    </li>
-                    <li>
-                      Flowers may be delivered in fully bloomed, semi-bloomed, or bud stage for maximum vase life.
-                    </li>
-                    <li>
-                      The chosen delivery time is an estimate and depends on local availability and distance from our Calicut shop (PIN 673001).
-                    </li>
-                    <li>
-                      Since fresh flowers are perishable, we attempt delivery of your order once to the designated location.
-                    </li>
-                    <li>
-                      This product is hand delivered directly by Occasions.
-                    </li>
-                  </ul>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

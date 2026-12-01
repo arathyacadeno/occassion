@@ -4,6 +4,8 @@ import ProductDetailView from "@/components/ProductDetailView";
 import { getProduct } from "@/lib/getProduct";
 import { SITE_URL, getProductSchema, getBreadcrumbSchema } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }

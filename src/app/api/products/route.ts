@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
@@ -426,7 +427,7 @@ export async function POST(request: Request) {
         ${stock !== undefined ? Number(stock) : 45}, ${lowStockThreshold !== undefined ? Number(lowStockThreshold) : 5},
         ${sku || `SKU-${id.toUpperCase()}`}, ${categoryId || "cat-flower-bouquet"}, ${flowerTypeId || "ft-mixed-flowers"},
         ${occasionId || "occ-birthday"}, ${featured ? 1 : 0}, ${active !== undefined ? (active ? 1 : 0) : 1},
-        5.0, 1, ${deliveryInfo || "Same-day Calicut express delivery available"},
+        5.0, 1, ${deliveryInfo || ""},
         ${JSON.stringify(Array.isArray(offers) ? offers : [])},
         ${JSON.stringify(Array.isArray(includes) ? includes : [])},
         ${badge || null}, ${inferredType}, ${status || "published"},
@@ -437,6 +438,16 @@ export async function POST(request: Request) {
         ${now}, ${now}
       )
     `;
+
+    try {
+      revalidatePath(`/flower/${cleanSlug}`);
+      revalidatePath(`/cakes/${cleanSlug}`);
+      revalidatePath(`/wreaths/${cleanSlug}`);
+      revalidatePath(`/special-occasions/${cleanSlug}`);
+      revalidatePath(`/table-decor/${cleanSlug}`);
+    } catch {
+      // non-blocking
+    }
 
     return NextResponse.json({
       success: true,
