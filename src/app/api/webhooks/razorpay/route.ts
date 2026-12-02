@@ -13,22 +13,12 @@ export const dynamic = "force-dynamic";
 async function findOrderByGatewayIds(params: {
   appOrderId?: string | null;
   razorpayOrderId?: string | null;
-  razorpayQrId?: string | null;
 }) {
   if (params.appOrderId) {
     const cleanId = cleanOrderIdValue(params.appOrderId);
     const rows = await sql`
       SELECT * FROM orders
       WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-      LIMIT 1
-    `;
-    if (rows[0]) return rows[0];
-  }
-
-  if (params.razorpayQrId) {
-    const rows = await sql`
-      SELECT * FROM orders
-      WHERE payment_method LIKE ${"%" + params.razorpayQrId + "%"}
       LIMIT 1
     `;
     if (rows[0]) return rows[0];
@@ -84,12 +74,10 @@ export async function POST(request: Request) {
 
     const paymentEntity = payload?.payload?.payment?.entity;
     const orderEntity = payload?.payload?.order?.entity;
-    const qrEntity = payload?.payload?.qr_code?.entity;
 
     const appOrderId =
       paymentEntity?.notes?.appOrderId ||
       orderEntity?.notes?.appOrderId ||
-      qrEntity?.notes?.appOrderId ||
       (paymentEntity?.receipt?.startsWith("rcpt_")
         ? paymentEntity.receipt.replace("rcpt_", "")
         : null) ||
@@ -97,24 +85,18 @@ export async function POST(request: Request) {
         ? orderEntity.receipt.replace("rcpt_", "")
         : null);
 
-    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || qrEntity?.notes?.razorpay_order_id || null;
-    const razorpayQrId = qrEntity?.id || paymentEntity?.notes?.qr_code_id || null;
+    const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id || null;
     const paymentId = paymentEntity?.id || null;
 
     const dbOrder = await findOrderByGatewayIds({
       appOrderId,
       razorpayOrderId,
-      razorpayQrId,
     });
 
     if (dbOrder) {
       const cleanId = cleanOrderIdValue(dbOrder.id);
 
-      if (
-        event === "payment.captured" ||
-        event === "order.paid" ||
-        event === "qr_code.credited"
-      ) {
+      if (event === "payment.captured" || event === "order.paid") {
         const paidPaise = paymentEntity?.amount ?? orderEntity?.amount_paid;
         const paidCurrency = paymentEntity?.currency || orderEntity?.currency || "INR";
 
@@ -132,8 +114,7 @@ export async function POST(request: Request) {
           orderId: cleanId,
           razorpayPaymentId: paymentId,
           razorpayOrderId,
-          razorpayQrId,
-          source: event === "qr_code.credited" ? "Razorpay QR Webhook" : "Razorpay Webhook",
+          source: "Razorpay Webhook",
         });
         console.log(
           `[Razorpay Webhook] Order #${cleanId} processed (${event}, transitioned: ${res.transitioned}).`
@@ -145,13 +126,6 @@ export async function POST(request: Request) {
           reason: `Payment failed: ${errorDesc}`,
         });
         console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'failed' via webhook.`);
-      } else if (event === "qr_code.closed" && qrEntity?.close_reason !== "paid") {
-        await markOrderPaymentFailed({
-          orderId: cleanId,
-          reason: `UPI QR closed (${qrEntity?.close_reason || "expired"}) before payment completed`,
-          qrStatus: "expired",
-        });
-        console.log(`[Razorpay Webhook] Order #${cleanId} QR closed/expired.`);
       } else if (
         event === "refund.processed" ||
         event === "refund.created" ||

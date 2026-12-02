@@ -92,7 +92,7 @@ export default function RazorpayPayButton({
       }
 
       const keyId =
-        process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+        orderData.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
 
       // 3. Open Razorpay Standard Checkout Modal
       const options = {

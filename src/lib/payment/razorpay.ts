@@ -65,19 +65,3 @@ export function verifyWebhookSignature(
     return expectedSignature === signature;
   }
 }
-
-export function isRazorpayQrUnavailableError(error: any): boolean {
-  const statusCode = error?.statusCode;
-  const code = error?.error?.code || error?.code || "";
-  const description = String(
-    error?.error?.description || error?.message || ""
-  ).toLowerCase();
-
-  return (
-    (statusCode === 400 || statusCode === 404) &&
-    (code === "BAD_REQUEST_ERROR" ||
-      description.includes("requested url was not found") ||
-      description.includes("qr code") ||
-      description.includes("not enabled"))
-  );
-}

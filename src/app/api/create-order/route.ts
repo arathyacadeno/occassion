@@ -89,6 +89,7 @@ export async function POST(request: Request) {
             ) {
               return NextResponse.json({
                 success: true,
+                key_id: keyId,
                 order_id: existingRzpOrder.id,
                 id: existingRzpOrder.id,
                 amount: existingRzpOrder.amount,
@@ -132,6 +133,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      key_id: keyId,
       order_id: order.id,
       id: order.id,
       amount: order.amount,

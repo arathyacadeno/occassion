@@ -7,7 +7,6 @@ export interface MarkOrderPaidInput {
   orderId: string;
   razorpayPaymentId?: string | null;
   razorpayOrderId?: string | null;
-  razorpayQrId?: string | null;
   source: string;
 }
 
@@ -45,8 +44,6 @@ function mergePaymentMethodMetadata(
   updates: {
     razorpay_payment_id?: string | null;
     razorpay_order_id?: string | null;
-    razorpay_qr_id?: string | null;
-    qr_status?: string;
   }
 ): string {
   let current: Record<string, any> = {};
@@ -66,12 +63,6 @@ function mergePaymentMethodMetadata(
   }
   if (updates.razorpay_order_id) {
     current.razorpay_order_id = updates.razorpay_order_id;
-  }
-  if (updates.razorpay_qr_id) {
-    current.razorpay_qr_id = updates.razorpay_qr_id;
-  }
-  if (updates.qr_status) {
-    current.qr_status = updates.qr_status;
   }
 
   return JSON.stringify(current);
@@ -118,8 +109,6 @@ export async function markOrderPaymentPaid(
     {
       razorpay_payment_id: input.razorpayPaymentId || null,
       razorpay_order_id: input.razorpayOrderId || null,
-      razorpay_qr_id: input.razorpayQrId || null,
-      qr_status: input.razorpayQrId ? "paid" : undefined,
     }
   );
 
@@ -273,13 +262,12 @@ export async function markOrderPaymentPaid(
 export async function markOrderPaymentFailed(params: {
   orderId: string;
   reason: string;
-  qrStatus?: string;
 }): Promise<boolean> {
   const cleanId = cleanOrderIdValue(params.orderId);
   if (!cleanId) return false;
 
   const existingRows = await sql`
-    SELECT id, payment_status, payment_method FROM orders
+    SELECT id, payment_status FROM orders
     WHERE id = ${cleanId} OR id = ${"#" + cleanId}
     LIMIT 1
   `;
@@ -288,38 +276,18 @@ export async function markOrderPaymentFailed(params: {
     return false;
   }
 
-  const updatedMethodJson = params.qrStatus
-    ? mergePaymentMethodMetadata(existing.payment_method, { qr_status: params.qrStatus })
-    : undefined;
-
-  if (updatedMethodJson) {
-    await sql`
-      UPDATE orders
-      SET payment_status = 'failed',
-          payment_method = ${updatedMethodJson},
-          notes = CASE
-            WHEN notes IS NULL OR notes = '' THEN ${params.reason}
-            WHEN notes LIKE ${"%" + params.reason + "%"} THEN notes
-            ELSE notes || ' | ' || ${params.reason}
-          END,
-          updated_at = NOW()
-      WHERE id = ${existing.id}
-        AND COALESCE(payment_status, '') != 'paid'
-    `;
-  } else {
-    await sql`
-      UPDATE orders
-      SET payment_status = 'failed',
-          notes = CASE
-            WHEN notes IS NULL OR notes = '' THEN ${params.reason}
-            WHEN notes LIKE ${"%" + params.reason + "%"} THEN notes
-            ELSE notes || ' | ' || ${params.reason}
-          END,
-          updated_at = NOW()
-      WHERE id = ${existing.id}
-        AND COALESCE(payment_status, '') != 'paid'
-    `;
-  }
+  await sql`
+    UPDATE orders
+    SET payment_status = 'failed',
+        notes = CASE
+          WHEN notes IS NULL OR notes = '' THEN ${params.reason}
+          WHEN notes LIKE ${"%" + params.reason + "%"} THEN notes
+          ELSE notes || ' | ' || ${params.reason}
+        END,
+        updated_at = NOW()
+    WHERE id = ${existing.id}
+      AND COALESCE(payment_status, '') != 'paid'
+  `;
 
   return true;
 }

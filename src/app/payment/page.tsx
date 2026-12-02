@@ -184,21 +184,12 @@ export default function SinglePageCheckoutPayment() {
   const [cardCvv, setCardCvv] = useState("");
   const [upiId, setUpiId] = useState("");
   const [selectedBank, setSelectedBank] = useState("HDFC Bank");
-  const [showQrCode, setShowQrCode] = useState(false);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
-  const [qrLoading, setQrLoading] = useState(false);
-  const [qrError, setQrError] = useState<string | null>(null);
-  const [qrUnavailableCode, setQrUnavailableCode] = useState<string | null>(null);
-  const [qrPaymentData, setQrPaymentData] = useState<{
-    orderId: string;
-    qrId: string;
-    razorpayOrderId: string;
-    imageUrl: string;
-    amount: number;
-    closeBy: number | null;
-    status: "active" | "pending" | "paid" | "expired" | "failed";
+  const [paymentStatusMessage, setPaymentStatusMessage] = useState<{
+    type: "error" | "cancelled";
+    text: string;
   } | null>(null);
-  const [qrSecondsLeft, setQrSecondsLeft] = useState<number | null>(null);
+  const verificationInFlightRef = useRef(false);
 
   // Coupon State
   const [couponCode, setCouponCode] = useState("");
@@ -623,89 +614,10 @@ export default function SinglePageCheckoutPayment() {
   const deliveryCharge = isWithinLimit ? baseDeliveryCharge + customDeliveryFee : 0;
   const finalTotal = Math.max(0, subtotal - discountAmount) + deliveryCharge;
 
-  // Invalidate generated QR if order total, pincode, delivery slot, or coupon changes
+  // Clear transient payment status message if order total or delivery details change
   useEffect(() => {
-    setQrPaymentData(null);
-    setQrError(null);
-    setQrUnavailableCode(null);
-    setShowQrCode(false);
+    setPaymentStatusMessage(null);
   }, [finalTotal, pinCode, deliveryDate, deliveryTime, appliedCouponCode]);
-
-  // Countdown timer for active QR code expiration
-  useEffect(() => {
-    if (!qrPaymentData?.closeBy || qrPaymentData.status === "paid" || qrPaymentData.status === "expired") {
-      setQrSecondsLeft(null);
-      return;
-    }
-    const updateRemaining = () => {
-      const secs = Math.max(0, Math.floor(qrPaymentData.closeBy! - Date.now() / 1000));
-      setQrSecondsLeft(secs);
-      if (secs === 0) {
-        setQrPaymentData((prev) => (prev && prev.status !== "paid" ? { ...prev, status: "expired" } : prev));
-        setQrError("This UPI QR code has expired. Click 'Regenerate QR' to generate a fresh code.");
-      }
-    };
-    updateRemaining();
-    const timer = setInterval(updateRemaining, 1000);
-    return () => clearInterval(timer);
-  }, [qrPaymentData?.closeBy, qrPaymentData?.status]);
-
-  const formatCountdown = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const rem = seconds % 60;
-    return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-  };
-
-  // Helper: Check QR payment status on backend (polling & manual verify)
-  const checkQrPaymentStatus = useCallback(async () => {
-    if (!qrPaymentData || (qrPaymentData.status !== "active" && qrPaymentData.status !== "pending")) {
-      return;
-    }
-    try {
-      const res = await fetch(
-        `/api/payment/razorpay/qr/status?orderId=${encodeURIComponent(qrPaymentData.orderId)}&qrId=${encodeURIComponent(qrPaymentData.qrId)}`,
-        { cache: "no-store" }
-      );
-      const data = await res.json();
-      if (!res.ok) return;
-
-      if (data.status === "paid") {
-        setQrPaymentData((prev) => (prev ? { ...prev, status: "paid" } : prev));
-        const formattedDelivery =
-          deliveryDate && deliveryTime
-            ? `${new Date(deliveryDate).toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })} (${deliveryTime})`
-            : undefined;
-        completeOrder("UPI", qrPaymentData.orderId, formattedDelivery);
-        clearCart();
-        setIsSubmitting(false);
-        router.push(`/thank-you?orderId=${qrPaymentData.orderId}`);
-      } else if (data.status === "expired" || data.status === "failed") {
-        setQrPaymentData((prev) => (prev ? { ...prev, status: data.status } : prev));
-        setQrError(
-          data.error ||
-            (data.status === "expired"
-              ? "This UPI QR code has expired. Please regenerate a new QR code."
-              : "UPI payment failed. Please regenerate QR or try another payment method.")
-        );
-      }
-    } catch {
-      // Non-blocking poll error; next tick will retry
-    }
-  }, [qrPaymentData, deliveryDate, deliveryTime, completeOrder, clearCart, router]);
-
-  useEffect(() => {
-    if (!qrPaymentData || (qrPaymentData.status !== "active" && qrPaymentData.status !== "pending")) {
-      return;
-    }
-    const poll = setInterval(() => {
-      checkQrPaymentStatus();
-    }, 3000);
-    return () => clearInterval(poll);
-  }, [qrPaymentData, checkQrPaymentStatus]);
 
   // Format Card Number into groups of 4
   const handleCardNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -981,8 +893,8 @@ export default function SinglePageCheckoutPayment() {
     return data.orderId;
   };
 
-  // Shared Razorpay Standard Checkout launcher (also used for UPI QR modal checkout)
-  const launchRazorpayCheckout = async (orderId: string, prioritizeUpi: boolean = false) => {
+  // Shared Razorpay Standard Checkout launcher
+  const launchRazorpayCheckout = async (orderId: string) => {
     const paymentMethodTitle =
       activeTab === "upi"
         ? "UPI"
@@ -999,7 +911,7 @@ export default function SinglePageCheckoutPayment() {
           })} (${deliveryTime})`
         : undefined;
 
-    const rzpOrderRes = await fetch("/api/create-order", {
+    const rzpOrderRes = await fetch("/api/payment/create-order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1013,14 +925,24 @@ export default function SinglePageCheckoutPayment() {
       }),
     });
 
-    const rzpOrderData = await rzpOrderRes.json();
+    const rzpOrderData = await rzpOrderRes.json().catch(() => ({}));
     if (!rzpOrderRes.ok || !rzpOrderData.order_id) {
-      throw new Error(rzpOrderData.error || "Failed to initialize Razorpay payment order");
+      throw new Error(rzpOrderData.error || "Failed to initialize Razorpay payment order.");
     }
 
-    await loadRazorpayScript();
+    const sdkLoaded = await loadRazorpayScript();
+    if (!sdkLoaded || typeof (window as any).Razorpay !== "function") {
+      throw new Error(
+        "Unable to load Razorpay payment gateway. Please check your internet connection and try again."
+      );
+    }
 
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+    const keyId = rzpOrderData.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+    if (!keyId) {
+      throw new Error("Payment gateway Key ID is not configured.");
+    }
+
+    verificationInFlightRef.current = false;
 
     const rzpOptions: Record<string, any> = {
       key: keyId,
@@ -1033,15 +955,28 @@ export default function SinglePageCheckoutPayment() {
         name: senderName || receiverName,
         email: senderEmail,
         contact: (senderMobile || receiverMobile || "").replace(/\D/g, "").slice(-10),
-        method: activeTab === "upi" || prioritizeUpi ? "upi" : undefined,
+        method:
+          activeTab === "upi"
+            ? "upi"
+            : activeTab === "card"
+              ? "card"
+              : activeTab === "netbanking"
+                ? "netbanking"
+                : undefined,
+      },
+      notes: {
+        appOrderId: orderId,
       },
       theme: {
-        color: "#e11d48",
+        color: "#e4004b",
       },
       modal: {
         ondismiss: function () {
           setIsSubmitting(false);
-          console.log("Razorpay checkout modal closed by user");
+          setPaymentStatusMessage({
+            type: "cancelled",
+            text: "Payment was cancelled before completion. Click Place Order when ready to try again.",
+          });
         },
       },
       handler: async function (paymentResponse: {
@@ -1049,8 +984,11 @@ export default function SinglePageCheckoutPayment() {
         razorpay_order_id: string;
         razorpay_signature: string;
       }) {
+        if (verificationInFlightRef.current) return;
+        verificationInFlightRef.current = true;
+
         try {
-          const verifyRes = await fetch("/api/verify-payment", {
+          const verifyRes = await fetch("/api/payment/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -1061,145 +999,76 @@ export default function SinglePageCheckoutPayment() {
             }),
           });
 
-          const verifyData = await verifyRes.json();
+          const verifyData = await verifyRes.json().catch(() => ({}));
           if (!verifyRes.ok || !verifyData.success) {
-            alert(verifyData.error || "Payment signature verification failed. Please contact support.");
+            const verifyErrMsg =
+              verifyData.error ||
+              "Payment signature verification failed. Please contact support if any amount was deducted.";
+            setPaymentStatusMessage({ type: "error", text: verifyErrMsg });
+            alert(verifyErrMsg);
+            verificationInFlightRef.current = false;
             setIsSubmitting(false);
             return;
           }
 
+          setPaymentStatusMessage(null);
           completeOrder(paymentMethodTitle, orderId, formattedDelivery);
           clearCart();
           setIsSubmitting(false);
           router.push(`/thank-you?orderId=${orderId}`);
         } catch (verErr: any) {
           console.error("Signature verification error:", verErr);
-          alert(`Payment verification failed: ${verErr.message || "Failed to verify signature"}`);
+          const msg = `Payment verification failed: ${verErr.message || "Network error during verification"}`;
+          setPaymentStatusMessage({ type: "error", text: msg });
+          alert(msg);
+          verificationInFlightRef.current = false;
           setIsSubmitting(false);
         }
       },
     };
 
-    if (activeTab === "upi" || prioritizeUpi) {
-      rzpOptions.config = {
-        display: {
-          blocks: {
-            upi: {
-              name: "Pay via UPI QR / Apps",
-              instruments: [{ method: "upi" }],
-            },
-          },
-          sequence: ["block.upi"],
-          preferences: {
-            show_default_blocks: true,
-          },
-        },
-      };
-    }
-
     const rzp = new (window as any).Razorpay(rzpOptions);
     rzp.on("payment.failed", function (response: any) {
       console.error("Payment failed:", response.error);
+      const failureDesc = response.error?.description || "Transaction declined";
       fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "fail",
           paymentStatus: "failed",
-          notes: `Payment failed: ${response.error?.description || "Transaction declined"} (Code: ${response.error?.code || "unknown"})`,
+          notes: `Payment failed: ${failureDesc} (Code: ${response.error?.code || "unknown"})`,
         }),
       }).catch((err) => console.error("Failed to report payment failure:", err));
-      alert(`Payment failed: ${response.error?.description || "Transaction declined"}`);
+
+      setPaymentStatusMessage({
+        type: "error",
+        text: `Payment failed: ${failureDesc}. Please try again or choose another payment method.`,
+      });
+      alert(`Payment failed: ${failureDesc}`);
       setIsSubmitting(false);
     });
 
     rzp.open();
   };
 
-  // Generate dynamic Razorpay UPI QR tied to backend order ID & amount
-  const handleGenerateUpiQr = async (forceRegenerate: boolean = false) => {
-    if (!validateCheckoutBeforePayment({ skipCardCheck: true })) return;
-
-    setQrLoading(true);
-    setQrError(null);
-    setQrUnavailableCode(null);
-
-    try {
-      const orderId = await createOrReuseBackendOrder();
-      const qrRes = await fetch("/api/payment/razorpay/qr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ orderId, forceRegenerate }),
-      });
-
-      const qrData = await qrRes.json();
-
-      if (!qrRes.ok || !qrData.success) {
-        if (qrData.alreadyPaid) {
-          completeOrder("UPI", orderId);
-          clearCart();
-          router.push(`/thank-you?orderId=${orderId}`);
-          return;
-        }
-        if (qrData.code === "RAZORPAY_QR_NOT_ENABLED") {
-          setQrUnavailableCode(qrData.code);
-        }
-        setQrError(qrData.error || "Unable to generate Razorpay UPI QR code.");
-        return;
-      }
-
-      setQrPaymentData({
-        orderId: qrData.orderId,
-        qrId: qrData.qrId,
-        razorpayOrderId: qrData.razorpayOrderId,
-        imageUrl: qrData.imageUrl,
-        amount: qrData.amount,
-        closeBy: qrData.closeBy || null,
-        status: "active",
-      });
-      setShowQrCode(true);
-    } catch (err: any) {
-      setQrError(err?.message || "Failed to generate UPI QR code.");
-    } finally {
-      setQrLoading(false);
-    }
-  };
-
-  // Fallback action: open Razorpay Checkout pre-configured for UPI QR when merchant QR Codes API is unavailable
-  const handleOpenRazorpayUpiCheckout = async () => {
-    if (!validateCheckoutBeforePayment({ skipCardCheck: true })) return;
-    setIsSubmitting(true);
-    try {
-      const orderId = pendingOrderId || (await createOrReuseBackendOrder());
-      await launchRazorpayCheckout(orderId, true);
-    } catch (err: any) {
-      alert(`Payment error: ${err.message || "Could not open Razorpay UPI Checkout"}`);
-      setIsSubmitting(false);
-    }
-  };
-
-  // Master Form Submission (Delivery + Payment)
+  // Master Form Submission (Delivery + Payment via Razorpay Standard Checkout)
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!validateCheckoutBeforePayment()) return;
 
-    if (activeTab === "upi" && qrPaymentData?.status === "paid") {
-      completeOrder("UPI", qrPaymentData.orderId);
-      clearCart();
-      router.push(`/thank-you?orderId=${qrPaymentData.orderId}`);
-      return;
-    }
-
+    setPaymentStatusMessage(null);
     setIsSubmitting(true);
 
     try {
       const orderId = await createOrReuseBackendOrder();
-      await launchRazorpayCheckout(orderId, activeTab === "upi");
+      await launchRazorpayCheckout(orderId);
     } catch (err: any) {
       console.error("Order submission error:", err);
-      alert(`Payment error: ${err.message || "Could not process order"}`);
+      const errMsg = err?.message || "Could not process order";
+      setPaymentStatusMessage({ type: "error", text: errMsg });
+      alert(`Payment error: ${errMsg}`);
       setIsSubmitting(false);
     }
   };
@@ -1902,6 +1771,19 @@ export default function SinglePageCheckoutPayment() {
                 All transactions are encrypted and secure.
               </p>
 
+              {paymentStatusMessage && (
+                <div
+                  className={
+                    paymentStatusMessage.type === "error"
+                      ? styles.qrErrorBox
+                      : styles.qrStatusBox
+                  }
+                  style={{ marginBottom: "14px" }}
+                >
+                  <p>{paymentStatusMessage.text}</p>
+                </div>
+              )}
+
               {/* 3 Tabs: UPI, Card, Net Bank */}
               <div className={styles.paymentTabsRow}>
                 <button
@@ -2001,98 +1883,15 @@ export default function SinglePageCheckoutPayment() {
                   <div>
                     <h3 className={styles.upiBoxHeader}>Pay by any UPI App</h3>
                     <div className={styles.upiInterfaceWrapper}>
-                      <div
-                        className={`${styles.qrBox} ${
-                          showQrCode && qrPaymentData?.imageUrl ? styles.qrBoxActive : ""
-                        }`}
-                      >
-                        {qrLoading ? (
-                          <div className={styles.qrLoadingState}>
-                            <span>Generating QR...</span>
-                          </div>
-                        ) : showQrCode && qrPaymentData?.imageUrl ? (
-                          <img
-                            src={qrPaymentData.imageUrl}
-                            alt={`Scan to pay ₹${finalTotal.toFixed(2)} for Order #${qrPaymentData.orderId}`}
-                            className={styles.qrImageRendered}
-                          />
-                        ) : (
-                          <div className={styles.qrImagePlaceholder}>
-                            <div className={styles.showQrOverlay}>
-                              <button
-                                type="button"
-                                className={styles.showQrBtn}
-                                onClick={() => handleGenerateUpiQr(false)}
-                                disabled={qrLoading}
-                              >
-                                SHOW QR
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
                       <div className={styles.upiAppsSection}>
                         <p className={styles.upiAppsText}>
-                          Scan QR code with any upi app to proceed with payment of ₹{finalTotal.toFixed(2)}
+                          Pay ₹{finalTotal.toFixed(2)} securely using any UPI app (Google Pay, PhonePe, Paytm, or UPI QR) via Razorpay Checkout.
                         </p>
                         <div className={styles.upiAppsGrid}>
                           <div className={styles.upiAppIcon}><img src="/images/phonepe.png" alt="PhonePe" /></div>
                           <div className={styles.upiAppIcon}><img src="/images/gpay.png" alt="GPay" /></div>
                           <div className={styles.upiAppIcon}><img src="/images/paytm.png" alt="Paytm" /></div>
                         </div>
-
-                        {qrPaymentData && (qrPaymentData.status === "active" || qrPaymentData.status === "pending") && (
-                          <div className={styles.qrStatusBox}>
-                            <span>
-                              Order #{qrPaymentData.orderId} · Waiting for UPI payment verification
-                              {qrSecondsLeft !== null ? ` (${formatCountdown(qrSecondsLeft)})` : ""}
-                            </span>
-                            <div className={styles.qrActionsRow}>
-                              <button
-                                type="button"
-                                className={styles.qrSecondaryBtn}
-                                onClick={checkQrPaymentStatus}
-                              >
-                                Verify Payment Status
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.qrSecondaryBtn}
-                                onClick={() => handleGenerateUpiQr(true)}
-                                disabled={qrLoading}
-                              >
-                                Regenerate QR
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {qrError && (
-                          <div className={styles.qrErrorBox}>
-                            <p>{qrError}</p>
-                            <div className={styles.qrActionsRow}>
-                              {qrUnavailableCode === "RAZORPAY_QR_NOT_ENABLED" ? (
-                                <button
-                                  type="button"
-                                  className={styles.showQrBtn}
-                                  onClick={handleOpenRazorpayUpiCheckout}
-                                  disabled={isSubmitting}
-                                >
-                                  Open Razorpay UPI QR
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className={styles.showQrBtn}
-                                  onClick={() => handleGenerateUpiQr(true)}
-                                  disabled={qrLoading}
-                                >
-                                  Regenerate QR
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </div>
                   </div>
