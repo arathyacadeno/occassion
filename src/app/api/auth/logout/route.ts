@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { isSecureRequest } from "@/lib/auth/jwt";
 
-export async function POST() {
+export async function POST(request: Request) {
   const response = NextResponse.json({
     success: true,
     message: "Logged out successfully",
@@ -8,7 +9,7 @@ export async function POST() {
 
   const cookieOptions = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecureRequest(request),
     sameSite: "lax" as const,
     maxAge: 0,
     expires: new Date(0),

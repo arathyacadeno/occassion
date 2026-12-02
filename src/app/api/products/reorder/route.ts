@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { requireAdminAuth } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +14,12 @@ export async function POST(request: Request) {
 
 async function handleReorder(request: Request) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const body = await request.json();

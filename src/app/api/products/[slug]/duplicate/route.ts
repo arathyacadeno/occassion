@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { requireAdminAuth } from "@/lib/auth/jwt";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
       return NextResponse.json(
-        { success: false, error: "Forbidden: Admin access required" },
-        { status: 403 }
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
       );
     }
 

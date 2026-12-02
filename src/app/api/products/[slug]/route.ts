@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { getAuthenticatedUser, requireAdminAuth } from "@/lib/auth/jwt";
 import { ADDON_PRODUCTS } from "@/data/addons";
 
 export async function GET(
@@ -232,9 +232,12 @@ export async function PUT(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const { slug } = await params;
@@ -392,9 +395,12 @@ export async function DELETE(
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const { slug } = await params;

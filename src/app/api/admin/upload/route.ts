@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import path from "path";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { requireAdminAuth } from "@/lib/auth/jwt";
 import { sql } from "@/lib/db/neon";
 import { uploadBufferToCloudinary, getSanitizedCloudinaryConfig } from "@/lib/cloudinary";
 
@@ -61,9 +61,14 @@ function resolveCategoryStorage(folderOrCat: string | null): { subDir: string; f
 
 export async function POST(request: Request) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if ((!auth || auth.role !== "admin") && process.env.NODE_ENV === "production") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    if (process.env.NODE_ENV === "production") {
+      const authResult = await requireAdminAuth(request);
+      if (!authResult.ok || !authResult.user) {
+        return NextResponse.json(
+          { success: false, error: authResult.error || "Forbidden: Admin access required" },
+          { status: authResult.status }
+        );
+      }
     }
 
     const config = getSanitizedCloudinaryConfig();

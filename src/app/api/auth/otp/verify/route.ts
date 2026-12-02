@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
-import { signUserToken } from "@/lib/auth/jwt";
+import { signUserToken, isSecureRequest } from "@/lib/auth/jwt";
 
 export async function POST(request: Request) {
   try {
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     // Set secure HTTP-only cookie
     response.cookies.set("occasions_token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isSecureRequest(request),
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60,
       path: "/",

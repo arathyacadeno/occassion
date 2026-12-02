@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import MediaLibrary from "@/components/admin/MediaLibrary";
 import { useScrollLock } from "@/lib/scrollLock";
+import { useAuth } from "@/context/AuthContext";
 import {
   X,
   Upload,
@@ -49,6 +50,7 @@ export default function ProductFormModal({
 }: ProductFormModalProps) {
   const isEditing = Boolean(product?.id);
 
+  const { getAuthHeaders } = useAuth();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
@@ -417,6 +419,7 @@ export default function ProductFormModal({
 
         const res = await fetch("/api/admin/upload", {
           method: "POST",
+          headers: getAuthHeaders(),
           body: formData,
           credentials: "include",
         });

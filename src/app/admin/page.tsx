@@ -60,7 +60,7 @@ const DEFAULT_CATEGORIES_LIST = [
 ];
 
 export default function AdminPage() {
-  const { user, isAdmin, isAuthenticated, isLoading, login, logout } = useAuth();
+  const { user, isAdmin, isAuthenticated, isLoading, login, logout, getAuthHeaders } = useAuth();
 
   // Admin login form state
   const [adminEmail, setAdminEmail] = useState("");
@@ -183,7 +183,7 @@ export default function AdminPage() {
         const statsRes = await fetch("/api/admin/stats", {
           credentials: "include",
           cache: "no-store",
-          headers: { "Cache-Control": "no-cache" },
+          headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
         });
         if (statsRes.ok) {
           const data = await statsRes.json();
@@ -209,7 +209,7 @@ export default function AdminPage() {
           fetch("/api/orders", {
             credentials: "include",
             cache: "no-store",
-            headers: { "Cache-Control": "no-cache" },
+            headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
           })
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => d?.success && Array.isArray(d.orders) && setOrders(d.orders))
@@ -219,7 +219,7 @@ export default function AdminPage() {
           fetch(`/api/products?limit=500&_t=${Date.now()}`, {
             credentials: "include",
             cache: "no-store",
-            headers: { "Cache-Control": "no-cache" },
+            headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
           })
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => d?.success && Array.isArray(d.products) && setProducts(d.products))
@@ -316,7 +316,7 @@ export default function AdminPage() {
       const cleanId = String(orderId).replace(/^#+/, "");
       const res = await fetch(`/api/orders/${cleanId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({ status: newStatus }),
         credentials: "include",
       });
@@ -339,7 +339,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/api/products/${productSlug}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({ stock: newStock }),
         credentials: "include",
       });
@@ -373,11 +373,11 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/admin/customization", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(customConfig),
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
         setCustomSaveMsg("Customization settings and charges saved successfully!");
         setTimeout(() => setCustomSaveMsg(null), 3500);
@@ -397,11 +397,11 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/coupons", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(newCoupon),
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
         setCouponMsg(`Coupon ${newCoupon.code.toUpperCase()} created successfully!`);
         setNewCoupon({
@@ -435,7 +435,7 @@ export default function AdminPage() {
         method: "DELETE",
         credentials: "include",
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
         setCoupons((prev) => prev.filter((c) => c.code !== couponToDelete.code && c.id !== couponToDelete.id));
         setCouponToDelete(null);
@@ -482,12 +482,12 @@ export default function AdminPage() {
 
     const res = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify(payload),
       credentials: "include",
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!data.success) {
       throw new Error(data.error || "Failed to save product");
     }
@@ -527,12 +527,12 @@ export default function AdminPage() {
 
     const res = await fetch(`/api/products/${encodeURIComponent(p.id || p.slug)}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify({ active: newActive, status: newStatus }),
       credentials: "include",
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (data.success) {
       setProducts((prev) =>
         prev.map((item) => (item.id === p.id ? { ...item, active: newActive, status: newStatus } : item))
@@ -552,9 +552,10 @@ export default function AdminPage() {
   const handleDuplicateProduct = async (slug: string) => {
     const res = await fetch(`/api/products/${encodeURIComponent(slug)}/duplicate`, {
       method: "POST",
+      headers: getAuthHeaders(),
       credentials: "include",
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (data.success) {
       setProductActionMsg("✓ Product duplicated successfully as Draft");
       setTimeout(() => setProductActionMsg(null), 4000);
@@ -568,9 +569,10 @@ export default function AdminPage() {
     const targetId = selectedProductForDelete?.id || slug;
     const res = await fetch(`/api/products/${encodeURIComponent(targetId)}?force=${force ? "true" : "false"}`, {
       method: "DELETE",
+      headers: getAuthHeaders(),
       credentials: "include",
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (data.success) {
       setProducts((prev) => prev.filter((item) => item.id !== targetId && item.slug !== targetId && item.slug !== slug));
       setProductActionMsg(`✓ ${data.message || "Product removed successfully"}`);

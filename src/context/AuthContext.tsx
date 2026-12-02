@@ -16,6 +16,8 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  authToken: string | null;
+  getAuthHeaders: () => Record<string, string>;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signup: (data: {
@@ -50,25 +52,64 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const SESSION_TOKEN_KEY = "occasions_session_token";
+
+function readStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(() => readStoredToken());
   const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const persistAuthToken = useCallback((token: string | null | undefined) => {
+    const clean = token ? String(token).trim() : null;
+    setAuthToken(clean || null);
+    if (typeof window !== "undefined") {
+      try {
+        if (clean) {
+          window.sessionStorage.setItem(SESSION_TOKEN_KEY, clean);
+        } else {
+          window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }, []);
+
+  const getAuthHeaders = useCallback((): Record<string, string> => {
+    const activeToken = authToken || readStoredToken();
+    return activeToken ? { Authorization: `Bearer ${activeToken}` } : {};
+  }, [authToken]);
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/profile", { credentials: "include" });
+      const stored = readStoredToken();
+      const res = await fetch("/api/auth/profile", {
+        credentials: "include",
+        headers: stored ? { Authorization: `Bearer ${stored}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.user) {
           setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
           return;
         }
       }
       // If unauthorized or failed
       setUser(null);
+    persistAuthToken(null);
     } catch {
       setUser(null);
+    persistAuthToken(null);
     } finally {
       setIsLoading(false);
     }
@@ -89,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.user) {
         setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
         return { success: true };
       }
       return { success: false, error: data.error || "Failed to sign in" };
@@ -114,6 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.user) {
         setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
         return { success: true };
       }
       return { success: false, error: data.error || "Failed to create account" };
@@ -147,6 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.user) {
         setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
         return { success: true };
       }
       return { success: false, error: data.error || "Google authentication failed" };
@@ -169,6 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.user) {
         setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
         return { success: true, user: data.user };
       }
       return { success: false, error: data.error || "Phone verification failed" };
@@ -205,6 +250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.user) {
         setUser(data.user);
+        if (data.token) persistAuthToken(data.token);
         return { success: true, user: data.user };
       }
       return { success: false, error: data.error || "Invalid OTP code" };
@@ -216,6 +262,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     // 1. Immediately reset user state in memory
     setUser(null);
+    persistAuthToken(null);
 
     // 2. Clear client-accessible cookies immediately
     if (typeof document !== "undefined") {
@@ -280,7 +327,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isAuthenticated: !!user,
-        isAdmin: user?.role === "admin",
+        isAdmin: ["admin", "superadmin"].includes(String(user?.role || "").trim().toLowerCase()),
+        authToken,
+        getAuthHeaders,
         isLoading,
         login,
         signup,
