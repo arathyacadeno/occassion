@@ -311,24 +311,11 @@ export async function PATCH(
     } | null = null;
 
     if (didStatusChange) {
-      // 1. Dispatch Customer-Only Order Status Email Notification via Resend (never sent to admin)
+      // Dispatch Customer-Only Order Status Email Notification via Resend (never sent to admin)
       try {
         emailNotificationResult = await dispatchOrderStatusUpdateEmailFromDb(cleanId, newStatus);
       } catch (emailErr: any) {
         console.warn("[Order Status Email] Non-blocking dispatch error:", emailErr?.message || emailErr);
-      }
-
-      // 2. Dispatch automated WhatsApp status notification to customer
-      if (newStatus !== "pending") {
-        try {
-          const { sendOrderStatusWhatsAppNotification } = await import("@/lib/whatsapp/service");
-          sendOrderStatusWhatsAppNotification({
-            orderId: cleanId,
-            status: newStatus as any,
-          }).catch((err) => console.warn("[WhatsApp] Status update notification notice:", err));
-        } catch (wpErr) {
-          console.warn("[WhatsApp] Could not trigger status update notification:", wpErr);
-        }
       }
     }
 

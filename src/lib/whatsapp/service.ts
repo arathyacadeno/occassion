@@ -74,6 +74,7 @@ export interface OrderStatusNotificationPayload {
 
 export interface WhatsAppSendResult {
   success: boolean;
+  alreadySent?: boolean;
   provider: "meta_cloud_api" | "direct_link";
   messageId?: string;
   whatsappUrl: string;
@@ -137,6 +138,24 @@ export function sanitizeMetaError(err: any): any {
   if (!err) return null;
   const str = typeof err === "string" ? err : JSON.stringify(err);
   return str.replace(/EAA[A-Za-z0-9_-]+/g, "EAA***[MASKED]");
+}
+
+/**
+ * Meta WhatsApp template text parameters reject newlines, tabs, empty strings,
+ * and >4 consecutive spaces (#132018). Normalizes whitespace and applies safe bounds.
+ */
+export function sanitizeTemplateTextParam(
+  value: string | number | undefined | null,
+  fallback: string = "N/A",
+  maxLength: number = 300
+): string {
+  const raw = value === undefined || value === null ? "" : String(value);
+  const cleaned = raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  if (!cleaned) return fallback;
+  return cleaned.slice(0, maxLength);
 }
 
 /**
@@ -384,7 +403,6 @@ export async function recordWhatsAppEvent(
         whatsapp_message_id = COALESCE(${entry.messageId || null}, whatsapp_message_id),
         whatsapp_last_error = ${entry.error || null},
         whatsapp_last_status_at = NOW(),
-        whatsapp_customer_notified = CASE WHEN ${entry.success} THEN 1 ELSE whatsapp_customer_notified END,
         whatsapp_history = COALESCE(whatsapp_history, '[]'::jsonb) || ${entryJson}::jsonb
       WHERE id = ${cleanId} OR id = ${"#" + cleanId}
     `;
@@ -655,9 +673,9 @@ export async function sendGenericWhatsAppMessage(
 
 /**
  * Sends order notification to website owner / admin (ADMIN_WHATSAPP_NUMBER or WHATSAPP_OWNER_PHONE).
- * Uses approved Utility template 'admin_new_order_alert' as the primary production notification.
+ * Uses approved Utility template 'admin_new_order_alert' via Meta WhatsApp Cloud API.
  * Includes deduplication check against database history to prevent duplicate alerts.
- * Does not fall back to ordinary text messages or test templates per production rules.
+ * Never sends notifications to customers and never falls back to unconfigured fake success.
  */
 export async function sendWhatsAppToOwner(
   payload: OrderNotificationPayload,
@@ -699,6 +717,29 @@ export async function sendWhatsAppToOwner(
     messageText
   )}`;
 
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  if (!phoneNumberId || !accessToken) {
+    const errorMsg =
+      "Meta WhatsApp Cloud API credentials (WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_ACCESS_TOKEN) are not configured.";
+    console.error(`[WhatsApp Admin] ${errorMsg}`);
+    await recordWhatsAppEvent(payload.orderId, {
+      type: "admin_alert",
+      recipient: targetPhone,
+      deliveryStatus: "failed",
+      timestamp: new Date().toISOString(),
+      error: errorMsg,
+      success: false,
+    });
+    return {
+      success: false,
+      provider: "meta_cloud_api",
+      whatsappUrl,
+      messageText,
+      error: errorMsg,
+    };
+  }
+
   // Duplicate prevention check in database (unless forceRetry is specified)
   if (!options?.forceRetry && cleanOrderId) {
     try {
@@ -720,6 +761,7 @@ export async function sendWhatsAppToOwner(
           );
           return {
             success: true,
+            alreadySent: true,
             provider: "meta_cloud_api",
             whatsappUrl,
             messageText,
@@ -737,29 +779,48 @@ export async function sendWhatsAppToOwner(
   const langCode = process.env.WHATSAPP_TEMPLATE_LANG?.trim() || "en";
 
   // Build items summary: e.g. "Pink Roses (x1), Orchids (x2)"
-  const itemsSummary =
+  const itemsSummary = sanitizeTemplateTextParam(
     (payload.items || [])
       .map((it) => `${it.name} (x${it.quantity || 1})`)
-      .join(", ")
-      .slice(0, 300) || "Floral Order";
+      .join(", "),
+    "Floral Order",
+    300
+  );
 
   const isPaid = payload.paymentStatus?.toLowerCase() === "paid";
-  const paymentBadge = isPaid ? "Paid Online" : "COD / Pending";
-  const totalAmountFormatted = `₹${payload.finalAmount.toLocaleString("en-IN")} (${paymentBadge})`;
+  const paymentLabel = isPaid
+    ? `Paid (${payload.paymentMethod || "Online"})`
+    : `${payload.paymentMethod || "COD"} - Pending`;
+  const totalAmountFormatted = sanitizeTemplateTextParam(
+    `₹${Number(payload.finalAmount || 0).toLocaleString("en-IN")} (${paymentLabel})`,
+    "₹0",
+    120
+  );
 
-  // Delivery details: slot + date + address
-  const slotStr = payload.deliveryTime ? ` [${payload.deliveryTime}]` : "";
-  const dateStr = payload.deliveryDate ? `${payload.deliveryDate}${slotStr}, ` : "";
+  // Delivery details: date + slot + complete address
+  const scheduleParts = [payload.deliveryDate, payload.deliveryTime].filter(Boolean);
+  const schedulePrefix = scheduleParts.length > 0 ? `${scheduleParts.join(" | ")} | ` : "";
   const addressSummary = [
+    payload.receiverName && payload.receiverName !== payload.customerName
+      ? `To: ${payload.receiverName}`
+      : "",
+    payload.receiverPhone && payload.receiverPhone !== payload.customerPhone
+      ? `Tel: ${payload.receiverPhone}`
+      : "",
     payload.houseBuilding,
     payload.street,
     payload.landmark,
     payload.city || "Calicut",
+    payload.state,
     payload.pinCode,
   ]
     .filter(Boolean)
     .join(", ");
-  const deliveryInfo = `${dateStr}${addressSummary || "Calicut"}`.slice(0, 300);
+  const deliveryInfo = sanitizeTemplateTextParam(
+    `${schedulePrefix}${addressSummary || "Calicut"}`,
+    "Calicut",
+    300
+  );
 
   const result = await sendGenericWhatsAppMessage({
     to: targetPhone,
@@ -771,9 +832,9 @@ export async function sendWhatsAppToOwner(
         {
           type: "body",
           parameters: [
-            { type: "text", text: `#${cleanOrderId}` },
-            { type: "text", text: payload.customerName || "Customer" },
-            { type: "text", text: payload.customerPhone || "Not provided" },
+            { type: "text", text: sanitizeTemplateTextParam(`#${cleanOrderId}`, "#ORDER", 60) },
+            { type: "text", text: sanitizeTemplateTextParam(payload.customerName, "Customer", 100) },
+            { type: "text", text: sanitizeTemplateTextParam(payload.customerPhone, "Not provided", 40) },
             { type: "text", text: itemsSummary },
             { type: "text", text: totalAmountFormatted },
             { type: "text", text: deliveryInfo },
@@ -787,7 +848,7 @@ export async function sendWhatsAppToOwner(
     console.error(
       `[WhatsApp Admin Alert Failed] Could not dispatch template "${templateName}" to ${maskPhoneInLog(
         targetPhone
-      )}: ${result.error}. (Ordinary text / hello_world fallback suppressed per production policy)`
+      )}: ${result.error}.`
     );
   }
 
@@ -806,208 +867,32 @@ export async function sendWhatsAppToOwner(
 }
 
 /**
- * Sends automated WhatsApp order confirmation to the customer upon successful order placement
- * or payment confirmation.
+ * Disabled per production policy: WhatsApp notifications are sent ONLY to the admin.
  */
 export async function sendCustomerOrderNotification(
-  payload: CustomerOrderNotificationPayload,
-  options?: { forceRetry?: boolean }
+  _payload: CustomerOrderNotificationPayload,
+  _options?: { forceRetry?: boolean }
 ): Promise<CustomerNotificationResult> {
-  const cleanOrderId = String(payload.orderId || "").replace(/^#+/, "");
-  const rawCustomerPhone = (payload.customerPhone || "").trim();
-
-  if (!rawCustomerPhone || rawCustomerPhone.replace(/\D/g, "").length < 10) {
-    console.warn(
-      `[WhatsApp Customer] No valid phone number for order #${cleanOrderId}. Skipping customer WhatsApp.`
-    );
-    return {
-      success: false,
-      provider: "direct_link",
-      whatsappUrl: "",
-      messageText: "",
-      error: "No valid customer phone number provided",
-    };
-  }
-
-  const targetPhone = normalizeWhatsAppNumber(rawCustomerPhone);
-  const messageText = buildCustomerOrderWhatsAppMessage(payload);
-  const whatsappUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(
-    messageText
-  )}`;
-
-  // Duplicate check in database (unless forceRetry is requested by admin)
-  if (!options?.forceRetry) {
-    try {
-      await ensureWhatsAppColumns();
-      const { sql } = await import("@/lib/db/neon");
-      const existing = await sql`
-        SELECT whatsapp_customer_notified FROM orders 
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId} 
-        LIMIT 1
-      `;
-      if (existing[0]?.whatsapp_customer_notified === 1) {
-        console.log(
-          `[WhatsApp Customer] Order #${cleanOrderId} already notified via WhatsApp. Preventing duplicate dispatch.`
-        );
-        return {
-          success: true,
-          alreadySent: true,
-          provider: "meta_cloud_api",
-          whatsappUrl,
-          messageText,
-        };
-      }
-    } catch (dbErr) {
-      console.warn("[WhatsApp Customer] DB dedup check notice:", dbErr);
-    }
-  }
-
-  const templateName = process.env.WHATSAPP_ORDER_TEMPLATE_NAME?.trim();
-  let result: WhatsAppSendResult;
-
-  if (templateName) {
-    const itemsSummary = (payload.items || [])
-      .map((it) => `${it.name} (x${it.quantity})`)
-      .join(", ")
-      .slice(0, 100);
-
-    result = await sendGenericWhatsAppMessage({
-      to: targetPhone,
-      message: messageText,
-      template: {
-        name: templateName,
-        language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en" },
-        components: [
-          {
-            type: "body",
-            parameters: [
-              { type: "text", text: payload.customerName || "Customer" },
-              { type: "text", text: cleanOrderId },
-              { type: "text", text: itemsSummary || "Fresh Flowers" },
-              { type: "text", text: `₹${payload.finalAmount.toLocaleString("en-IN")}` },
-              { type: "text", text: payload.orderStatus || "Confirmed" },
-            ],
-          },
-        ],
-      },
-    });
-
-    if (!result.success && result.provider === "meta_cloud_api") {
-      console.warn(
-        `[WhatsApp Customer] Template "${templateName}" failed (${result.error}). Retrying with formatted text message.`
-      );
-      result = await sendGenericWhatsAppMessage({
-        to: targetPhone,
-        message: messageText,
-      });
-    }
-  } else {
-    result = await sendGenericWhatsAppMessage({
-      to: targetPhone,
-      message: messageText,
-    });
-  }
-
-  // Record customer notification event
-  await recordWhatsAppEvent(cleanOrderId, {
-    type: options?.forceRetry ? "retry" : "order_confirmation",
-    recipient: targetPhone,
-    messageId: result.messageId,
-    deliveryStatus: result.success ? "sent" : "failed",
-    timestamp: new Date().toISOString(),
-    error: result.error,
-    success: result.success,
-  });
-
-  return result;
+  return {
+    success: false,
+    provider: "meta_cloud_api",
+    whatsappUrl: "",
+    messageText: "",
+    error: "Customer WhatsApp notifications are disabled; only admin new-order alerts are active.",
+  };
 }
 
 /**
- * Sends order fulfillment status update notification to the customer
- * (e.g. Preparing, Out for Delivery, Delivered)
- * Includes duplicate event prevention per status.
+ * Disabled per production policy: WhatsApp order-status notifications are disabled.
  */
 export async function sendOrderStatusWhatsAppNotification(
-  payload: OrderStatusNotificationPayload
+  _payload: OrderStatusNotificationPayload
 ): Promise<WhatsAppSendResult> {
-  const cleanOrderId = String(payload.orderId || "").replace(/^#+/, "");
-
-  // Fetch missing customer details if not supplied
-  let customerName = payload.customerName;
-  let customerPhone = payload.customerPhone;
-  let deliveryAddress = payload.deliveryAddress;
-  let deliveryTime = payload.deliveryTime;
-
-  if (!customerPhone) {
-    const fetched = await fetchOrderForNotification(cleanOrderId);
-    if (!fetched) {
-      return {
-        success: false,
-        provider: "direct_link",
-        whatsappUrl: "",
-        messageText: "",
-        error: `Order #${cleanOrderId} not found`,
-      };
-    }
-    customerName = customerName || fetched.customerPayload.customerName;
-    customerPhone = fetched.customerPayload.customerPhone;
-    deliveryAddress = deliveryAddress || fetched.customerPayload.deliveryAddress;
-    deliveryTime = deliveryTime || fetched.customerPayload.deliveryTime;
-
-    // Check duplicate status notification in order's whatsapp_history
-    const history = (fetched.rawOrder?.whatsapp_history || []) as WhatsAppHistoryEntry[];
-    const alreadySentStatus = history.some(
-      (h) => h.type === "status_update" && h.status === payload.status && h.success
-    );
-
-    if (alreadySentStatus) {
-      console.log(
-        `[WhatsApp Status] Order #${cleanOrderId} already notified for status '${payload.status}'. Skipping duplicate.`
-      );
-      return {
-        success: true,
-        provider: "meta_cloud_api",
-        whatsappUrl: "",
-        messageText: "Already notified for this status",
-      };
-    }
-  }
-
-  if (!customerPhone || customerPhone.replace(/\D/g, "").length < 10) {
-    return {
-      success: false,
-      provider: "direct_link",
-      whatsappUrl: "",
-      messageText: "",
-      error: "No valid customer phone number",
-    };
-  }
-
-  const targetPhone = normalizeWhatsAppNumber(customerPhone);
-  const messageText = buildOrderStatusWhatsAppMessage({
-    ...payload,
-    customerName,
-    customerPhone,
-    deliveryAddress,
-    deliveryTime,
-  });
-
-  const result = await sendGenericWhatsAppMessage({
-    to: targetPhone,
-    message: messageText,
-  });
-
-  // Record status update event
-  await recordWhatsAppEvent(cleanOrderId, {
-    type: "status_update",
-    status: payload.status,
-    recipient: targetPhone,
-    messageId: result.messageId,
-    deliveryStatus: result.success ? "sent" : "failed",
-    timestamp: new Date().toISOString(),
-    error: result.error,
-    success: result.success,
-  });
-
-  return result;
+  return {
+    success: false,
+    provider: "meta_cloud_api",
+    whatsappUrl: "",
+    messageText: "",
+    error: "Order-status WhatsApp notifications are disabled; only admin new-order alerts are active.",
+  };
 }

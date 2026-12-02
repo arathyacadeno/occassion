@@ -8,7 +8,7 @@ import {
   validateDeliveryScheduleOrder,
 } from "@/lib/delivery/schedule";
 import { ADDON_PRODUCTS } from "@/data/addons";
-import { sendWhatsAppToOwner, sendCustomerOrderNotification } from "@/lib/whatsapp/service";
+import { sendWhatsAppToOwner } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
 
 export async function GET(request: Request) {
@@ -640,64 +640,50 @@ export async function POST(request: Request) {
       }
     }
 
-    // 9. Send WhatsApp notification to admin (ADMIN_WHATSAPP_NUMBER) & customer (if COD confirmed)
+    // 9. Send WhatsApp notification ONLY to configured admin number (ADMIN_WHATSAPP_NUMBER / WHATSAPP_OWNER_PHONE)
+    // - For COD orders: trigger immediately after successful order creation.
+    // - For online payments: defer admin alert until server-side payment verification in verifyOrderPayment.
     let whatsappResult: any = null;
-    try {
-      const isCod = paymentMethod?.type === "COD";
-      whatsappResult = await sendWhatsAppToOwner({
-        orderId,
-        customerName,
-        customerPhone,
-        customerEmail,
-        receiverName: delivery?.receiverName || delivery?.fullName || customerName,
-        receiverPhone: delivery?.receiverMobile || delivery?.phone || customerPhone,
-        houseBuilding: delivery?.houseBuilding || delivery?.house || "",
-        street: delivery?.street || "",
-        landmark: delivery?.landmark || delivery?.area || "",
-        city: delivery?.city || "Kozhikode (Calicut)",
-        state: delivery?.state || "Kerala",
-        pinCode: delivery?.pinCode || "",
-        deliveryDate: delivery?.deliveryDate || "",
-        deliveryTime: delivery?.deliveryTime || "",
-        items: validatedOrderItems.map((it) => ({
-          name: it.productName,
-          quantity: it.quantity,
-          price: it.productPrice,
-          subtotal: it.subtotal,
-        })),
-        subtotal: verifiedSubtotal,
-        deliveryCharge: verifiedDeliveryCharge,
-        isCustomDelivery,
-        discount: verifiedDiscount,
-        finalAmount,
-        paymentMethod: isCOD ? "Cash on Delivery (COD)" : (paymentMethod?.type ? `${paymentMethod.type.toUpperCase()}` : "Online Payment"),
-        paymentStatus: "pending",
-        notes: notes || "",
-        createdAt: now,
-      });
-
-      // Send automated WhatsApp notification to customer upon successful order creation
-      if (customerPhone) {
-        sendCustomerOrderNotification({
+    if (isCOD) {
+      try {
+        whatsappResult = await sendWhatsAppToOwner({
           orderId,
           customerName,
           customerPhone,
+          customerEmail,
+          receiverName: delivery?.receiverName || delivery?.fullName || customerName,
+          receiverPhone: delivery?.receiverMobile || delivery?.phone || customerPhone,
+          houseBuilding: delivery?.houseBuilding || delivery?.house || "",
+          street: delivery?.street || "",
+          landmark: delivery?.landmark || delivery?.area || "",
+          city: delivery?.city || "Kozhikode (Calicut)",
+          state: delivery?.state || "Kerala",
+          pinCode: delivery?.pinCode || "",
+          deliveryDate: delivery?.deliveryDate || "",
+          deliveryTime: delivery?.deliveryTime || "",
           items: validatedOrderItems.map((it) => ({
             name: it.productName,
             quantity: it.quantity,
             price: it.productPrice,
             subtotal: it.subtotal,
           })),
+          subtotal: verifiedSubtotal,
+          deliveryCharge: verifiedDeliveryCharge,
+          isCustomDelivery,
+          discount: verifiedDiscount,
           finalAmount,
-          orderStatus: "confirmed",
-          paymentStatus: isCod ? "pending" : "pending",
-          deliveryDate: delivery?.deliveryDate,
-          deliveryTime: delivery?.deliveryTime,
-          deliveryAddress: `${delivery?.houseBuilding || delivery?.house || ""}, ${delivery?.street || ""}, ${delivery?.city || "Kozhikode"}`,
-        }).catch((err) => console.warn("[WhatsApp] Customer notification error on order placement:", err));
+          paymentMethod: "Cash on Delivery (COD)",
+          paymentStatus: "pending",
+          notes: notes || "",
+          createdAt: now,
+        });
+      } catch (wpErr) {
+        console.warn("WhatsApp admin notification error on COD order create:", wpErr);
       }
-    } catch (wpErr) {
-      console.warn("WhatsApp notification error on order create:", wpErr);
+    } else {
+      console.log(
+        `[WhatsApp Admin] Online payment order #${orderId} created with pending payment; admin WhatsApp alert deferred until payment verification.`
+      );
     }
 
     // 10. Send automated order confirmation & admin alert emails via Resend
