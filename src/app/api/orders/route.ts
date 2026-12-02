@@ -10,6 +10,7 @@ import {
 import { ADDON_PRODUCTS } from "@/data/addons";
 import { sendWhatsAppToOwner } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
+import { upsertUserSavedAddress } from "@/lib/db/addresses";
 
 export async function GET(request: Request) {
   try {
@@ -608,33 +609,21 @@ export async function POST(request: Request) {
     // Execute atomic transaction
     await sql.transaction(txQueries);
 
-    // 8. Auto-save delivery address to user's saved addresses in Neon PostgreSQL
+    // 8. Auto-save delivery address to user's saved addresses in Neon PostgreSQL (deduplicated)
     if (auth?.userId && delivery && (delivery.houseBuilding || delivery.house) && delivery.pinCode) {
       try {
-        const dHouse = (delivery.houseBuilding || delivery.house || "").trim();
-        const dStreet = (delivery.street || "").trim();
-        const dLandmark = (delivery.landmark || delivery.area || "").trim();
-        const dCity = (delivery.city || "Kozhikode (Calicut)").trim();
-        const dState = (delivery.state || "Kerala").trim();
-        const dPinCode = (delivery.pinCode || delivery.pin_code || "").trim();
-        const dName = (delivery.receiverName || delivery.senderName || customerName || auth.name || "Customer").trim();
-        const dPhone = (delivery.receiverMobile || delivery.senderMobile || customerPhone || "+91 8606464700").trim();
-
-        const addrId = "addr-" + Math.random().toString(36).substring(2, 10);
-        const existingNeon = await sql`SELECT id FROM addresses WHERE user_id = ${auth.userId} AND house = ${dHouse} AND pin_code = ${dPinCode}`;
-        if (existingNeon.length === 0) {
-          const countRes = await sql`SELECT count(*)::int as count FROM addresses WHERE user_id = ${auth.userId}`;
-          const count = countRes[0]?.count || 0;
-          await sql`
-            INSERT INTO addresses (
-              id, user_id, full_name, phone, house, street, area, city, state, pin_code,
-              type, is_default, created_at, updated_at
-            ) VALUES (
-              ${addrId}, ${auth.userId}, ${dName}, ${dPhone}, ${dHouse}, ${dStreet}, ${dLandmark}, ${dCity}, ${dState}, ${dPinCode},
-              'Home', ${count === 0 ? 1 : 0}, ${now}, ${now}
-            )
-          `;
-        }
+        await upsertUserSavedAddress({
+          userId: auth.userId,
+          fullName: (delivery.receiverName || delivery.senderName || customerName || auth.name || "Customer").trim(),
+          phone: (delivery.receiverMobile || delivery.senderMobile || customerPhone || "+91 8606464700").trim(),
+          house: (delivery.houseBuilding || delivery.house || "").trim(),
+          street: (delivery.street || "").trim(),
+          area: (delivery.landmark || delivery.area || "").trim(),
+          city: (delivery.city || "Kozhikode (Calicut)").trim(),
+          state: (delivery.state || "Kerala").trim(),
+          pinCode: (delivery.pinCode || delivery.pin_code || "").trim(),
+          type: "Home",
+        });
       } catch (addrErr) {
         console.warn("Could not auto-save delivery address to Neon on order:", addrErr);
       }

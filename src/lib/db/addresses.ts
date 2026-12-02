@@ -1,0 +1,271 @@
+import { sql } from "@/lib/db/neon";
+
+export interface SavedAddressInput {
+  userId: string;
+  fullName: string;
+  phone: string;
+  house: string;
+  street?: string;
+  area?: string;
+  city?: string;
+  state?: string;
+  pinCode: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  type?: string;
+  isDefault?: boolean;
+}
+
+export interface FormattedSavedAddress {
+  id: string;
+  fullName: string;
+  phone: string;
+  house: string;
+  street: string;
+  area: string;
+  city: string;
+  state: string;
+  pinCode: string;
+  latitude: number | null;
+  longitude: number | null;
+  type: string;
+  isDefault: boolean;
+  createdAt?: string;
+}
+
+function normalizeText(value?: string | null): string {
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function normalizePhoneKey(phone?: string | null): string {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/**
+ * Canonical deduplication key for comparing two saved addresses of the same user.
+ */
+export function buildAddressDedupeKey(addr: {
+  fullName?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  house?: string | null;
+  street?: string | null;
+  area?: string | null;
+  pinCode?: string | null;
+  pin_code?: string | null;
+}): string {
+  const name = normalizeText(addr.fullName ?? addr.full_name);
+  const phone = normalizePhoneKey(addr.phone);
+  const house = normalizeText(addr.house);
+  const street = normalizeText(addr.street);
+  const area = normalizeText(addr.area);
+  const pin = normalizeText(addr.pinCode ?? addr.pin_code).replace(/\D/g, "");
+  return `${name}|${phone}|${house}|${street}|${area}|${pin}`;
+}
+
+export function formatDbAddressRow(r: any): FormattedSavedAddress {
+  return {
+    id: r.id,
+    fullName: r.full_name,
+    phone: r.phone,
+    house: r.house,
+    street: r.street || "",
+    area: r.area || "",
+    city: r.city || "Kozhikode (Calicut)",
+    state: r.state || "Kerala",
+    pinCode: r.pin_code,
+    latitude: r.latitude ? Number(r.latitude) : null,
+    longitude: r.longitude ? Number(r.longitude) : null,
+    type: r.type || "Home",
+    isDefault: Boolean(r.is_default),
+    createdAt: r.created_at,
+  };
+}
+
+/**
+ * Deduplicates an ordered list of DB address rows (is_default DESC, updated_at DESC),
+ * cleans up duplicate DB rows for that user, and preserves default flag on the kept row.
+ */
+export async function deduplicateUserAddressRows(
+  userId: string,
+  neonRows: any[]
+): Promise<FormattedSavedAddress[]> {
+  if (!neonRows || neonRows.length === 0) return [];
+
+  const seen = new Map<string, { kept: any; hasDefault: boolean }>();
+  const duplicateIds: string[] = [];
+
+  for (const row of neonRows) {
+    const key = buildAddressDedupeKey(row);
+    const existing = seen.get(key);
+    if (!existing) {
+      seen.set(key, { kept: row, hasDefault: Boolean(row.is_default) });
+    } else {
+      if (row.is_default) {
+        existing.hasDefault = true;
+      }
+      duplicateIds.push(row.id);
+    }
+  }
+
+  if (duplicateIds.length > 0) {
+    try {
+      for (const dupId of duplicateIds) {
+        await sql`DELETE FROM addresses WHERE id = ${dupId} AND user_id = ${userId}`;
+      }
+      for (const { kept, hasDefault } of seen.values()) {
+        if (hasDefault && !kept.is_default) {
+          await sql`UPDATE addresses SET is_default = 1 WHERE id = ${kept.id} AND user_id = ${userId}`;
+          kept.is_default = 1;
+        }
+      }
+    } catch (cleanupErr) {
+      console.warn("[Addresses] Non-blocking duplicate cleanup warning:", cleanupErr);
+    }
+  }
+
+  return Array.from(seen.values()).map(({ kept }) => formatDbAddressRow(kept));
+}
+
+/**
+ * Inserts a new saved address or updates & reuses an existing identical address for the user.
+ */
+export async function upsertUserSavedAddress(
+  input: SavedAddressInput
+): Promise<{
+  addressId: string;
+  address: FormattedSavedAddress;
+  deduplicated: boolean;
+}> {
+  const cleanName = input.fullName.trim();
+  const cleanPhone = input.phone.trim();
+  const cleanHouse = input.house.trim();
+  const cleanStreet = (input.street || "").trim();
+  const cleanArea = (input.area || "").trim();
+  const cleanCity = (input.city || "Kozhikode (Calicut)").trim();
+  const cleanState = (input.state || "Kerala").trim();
+  const cleanPin = input.pinCode.trim();
+  const cleanType = (input.type || "Home").trim() || "Home";
+  const now = new Date().toISOString();
+
+  const existingRows = await sql`
+    SELECT
+      id, full_name, phone, house, street, area, city, state, pin_code,
+      latitude, longitude, type, is_default, created_at, updated_at
+    FROM addresses
+    WHERE user_id = ${input.userId}
+    ORDER BY is_default DESC, updated_at DESC
+  `;
+
+  const incomingKey = buildAddressDedupeKey({
+    fullName: cleanName,
+    phone: cleanPhone,
+    house: cleanHouse,
+    street: cleanStreet,
+    area: cleanArea,
+    pinCode: cleanPin,
+  });
+
+  const matchingRow = existingRows.find(
+    (row: any) => buildAddressDedupeKey(row) === incomingKey
+  );
+
+  if (matchingRow) {
+    const shouldMakeDefault = Boolean(input.isDefault || matchingRow.is_default);
+    if (input.isDefault && !matchingRow.is_default) {
+      await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${input.userId}`;
+    }
+
+    await sql`
+      UPDATE addresses
+      SET full_name = ${cleanName},
+          phone = ${cleanPhone},
+          house = ${cleanHouse},
+          street = ${cleanStreet},
+          area = ${cleanArea},
+          city = ${cleanCity},
+          state = ${cleanState},
+          pin_code = ${cleanPin},
+          latitude = ${input.latitude ? Number(input.latitude) : matchingRow.latitude},
+          longitude = ${input.longitude ? Number(input.longitude) : matchingRow.longitude},
+          type = ${cleanType},
+          is_default = ${shouldMakeDefault ? 1 : 0},
+          updated_at = ${now}
+      WHERE id = ${matchingRow.id} AND user_id = ${input.userId}
+    `;
+
+    return {
+      addressId: matchingRow.id,
+      deduplicated: true,
+      address: {
+        id: matchingRow.id,
+        fullName: cleanName,
+        phone: cleanPhone,
+        house: cleanHouse,
+        street: cleanStreet,
+        area: cleanArea,
+        city: cleanCity,
+        state: cleanState,
+        pinCode: cleanPin,
+        latitude: input.latitude
+          ? Number(input.latitude)
+          : matchingRow.latitude
+            ? Number(matchingRow.latitude)
+            : null,
+        longitude: input.longitude
+          ? Number(input.longitude)
+          : matchingRow.longitude
+            ? Number(matchingRow.longitude)
+            : null,
+        type: cleanType,
+        isDefault: shouldMakeDefault,
+        createdAt: matchingRow.created_at,
+      },
+    };
+  }
+
+  const addressId = "addr-" + Math.random().toString(36).substring(2, 10);
+  const shouldBeDefault = Boolean(input.isDefault || existingRows.length === 0);
+
+  if (shouldBeDefault) {
+    await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${input.userId}`;
+  }
+
+  await sql`
+    INSERT INTO addresses (
+      id, user_id, full_name, phone, house, street, area, city, state, pin_code,
+      latitude, longitude, type, is_default, created_at, updated_at
+    ) VALUES (
+      ${addressId}, ${input.userId}, ${cleanName}, ${cleanPhone}, ${cleanHouse},
+      ${cleanStreet}, ${cleanArea}, ${cleanCity}, ${cleanState}, ${cleanPin},
+      ${input.latitude ? Number(input.latitude) : null},
+      ${input.longitude ? Number(input.longitude) : null},
+      ${cleanType}, ${shouldBeDefault ? 1 : 0}, ${now}, ${now}
+    )
+  `;
+
+  return {
+    addressId,
+    deduplicated: false,
+    address: {
+      id: addressId,
+      fullName: cleanName,
+      phone: cleanPhone,
+      house: cleanHouse,
+      street: cleanStreet,
+      area: cleanArea,
+      city: cleanCity,
+      state: cleanState,
+      pinCode: cleanPin,
+      latitude: input.latitude ? Number(input.latitude) : null,
+      longitude: input.longitude ? Number(input.longitude) : null,
+      type: cleanType,
+      isDefault: shouldBeDefault,
+      createdAt: now,
+    },
+  };
+}

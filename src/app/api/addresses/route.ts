@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import {
+  deduplicateUserAddressRows,
+  upsertUserSavedAddress,
+} from "@/lib/db/addresses";
 
 export async function GET(request: Request) {
   try {
@@ -11,7 +15,7 @@ export async function GET(request: Request) {
 
     let addresses: any[] = [];
 
-    // 1. Fetch from Neon Postgres
+    // 1. Fetch from Neon Postgres and deduplicate any duplicate saved addresses
     const neonRows = await sql`
       SELECT
         id, full_name, phone, house, street, area, city, state, pin_code,
@@ -21,22 +25,7 @@ export async function GET(request: Request) {
       ORDER BY is_default DESC, updated_at DESC
     `;
     if (neonRows && neonRows.length > 0) {
-      addresses = neonRows.map((r: any) => ({
-        id: r.id,
-        fullName: r.full_name,
-        phone: r.phone,
-        house: r.house,
-        street: r.street,
-        area: r.area,
-        city: r.city,
-        state: r.state,
-        pinCode: r.pin_code,
-        latitude: r.latitude ? Number(r.latitude) : null,
-        longitude: r.longitude ? Number(r.longitude) : null,
-        type: r.type || "Home",
-        isDefault: !!r.is_default,
-        createdAt: r.created_at,
-      }));
+      addresses = await deduplicateUserAddressRows(auth.userId, neonRows);
     }
 
     // 2. If user has 0 saved addresses, check past orders in Neon for previously used delivery address
@@ -135,48 +124,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const now = new Date().toISOString();
-    const addressId = "addr-" + Math.random().toString(36).substring(2, 10);
-
-    // If setting default or if it's the user's first address, make it default
-    const countRes = await sql`SELECT count(*) as count FROM addresses WHERE user_id = ${auth.userId}`;
-    const existingCount = Number(countRes[0]?.count) || 0;
-    const shouldBeDefault = isDefault || existingCount === 0;
-
-    if (shouldBeDefault) {
-      await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${auth.userId}`;
-    }
-
-    await sql`
-      INSERT INTO addresses (
-        id, user_id, full_name, phone, house, street, area, city, state, pin_code,
-        latitude, longitude, type, is_default, created_at, updated_at
-      ) VALUES (
-        ${addressId}, ${auth.userId}, ${fullName.trim()}, ${phone.trim()}, ${house.trim()},
-        ${(street || "").trim()}, ${(area || "").trim()}, ${(city || "Kozhikode").trim()},
-        ${(state || "Kerala").trim()}, ${pinCode.trim()},
-        ${latitude ? Number(latitude) : null}, ${longitude ? Number(longitude) : null},
-        ${type || "Home"}, ${shouldBeDefault ? 1 : 0}, ${now}, ${now}
-      )
-    `;
+    const saved = await upsertUserSavedAddress({
+      userId: auth.userId,
+      fullName,
+      phone,
+      house,
+      street,
+      area,
+      city,
+      state,
+      pinCode,
+      latitude,
+      longitude,
+      type,
+      isDefault,
+    });
 
     return NextResponse.json({
       success: true,
-      message: "Address saved successfully",
-      addressId,
-      address: {
-        id: addressId,
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        house: house.trim(),
-        street: (street || "").trim(),
-        area: (area || "").trim(),
-        city: (city || "Kozhikode").trim(),
-        state: (state || "Kerala").trim(),
-        pinCode: pinCode.trim(),
-        type: type || "Home",
-        isDefault: shouldBeDefault,
-      },
+      message: saved.deduplicated
+        ? "Existing matching address updated"
+        : "Address saved successfully",
+      deduplicated: saved.deduplicated,
+      addressId: saved.addressId,
+      address: saved.address,
     });
   } catch (error: any) {
     console.error("Address POST error:", error);

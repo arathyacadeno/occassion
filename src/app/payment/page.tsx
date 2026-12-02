@@ -951,8 +951,9 @@ export default function SinglePageCheckoutPayment() {
 
     setPendingOrderId(data.orderId);
 
-    // Sync address to user profile if logged in and saveToProfile is enabled
-    if (isAuthenticated && saveToProfile) {
+    // Sync address updates to user profile only when modifying a selected saved address
+    // (new / Same-as-Sender addresses are deduplicated and saved server-side by POST /api/orders)
+    if (isAuthenticated && saveToProfile && selectedAddressId && selectedAddressId !== "new" && !isSameAsSender) {
       try {
         const addrPayload = {
           fullName: receiverName,
@@ -966,21 +967,12 @@ export default function SinglePageCheckoutPayment() {
           type: "Home",
           isDefault: savedAddresses.length === 0,
         };
-        if (selectedAddressId && selectedAddressId !== "new" && !isSameAsSender) {
-          fetch(`/api/addresses/${selectedAddressId}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(addrPayload),
-          }).catch(() => {});
-        } else {
-          fetch("/api/addresses", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(addrPayload),
-          }).catch(() => {});
-        }
+        fetch(`/api/addresses/${selectedAddressId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(addrPayload),
+        }).catch(() => {});
       } catch (e) {
         console.warn("Could not sync address to profile:", e);
       }
