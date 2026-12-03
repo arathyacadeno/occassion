@@ -127,7 +127,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-9",
     slug: "white-pink-roses-gypsophilla-bamboo-basket",
-    name: "White /pink roses with gypsophilla in a Bamboo basket",
+    name: "White / Pink roses with gypsophila in a Bamboo basket",
     price: 1800,
     category: "flower",
     categoryLabel: "Flowers",
@@ -142,7 +142,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 42,
     description:
-      "White and pink roses with gypsophilla arranged in a natural bamboo basket. A gentle, elegant arrangement.",
+      "White and pink roses with gypsophila arranged in a natural bamboo basket. A gentle, elegant arrangement.",
     deliveryInfo: "Fresh morning delivery within 3 hours across Calicut.",
     offers: ["Flat 10% off with code OCCASIONS10", "Complimentary heartfelt note card"],
     includes: [
@@ -155,7 +155,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-10",
     slug: "15-pink-carnations-gypsophilla-bamboo-basket",
-    name: "15 pink carnations with gypsophilla arranged in Bamboo basket",
+    name: "15 pink carnations with gypsophila arranged in Bamboo basket",
     price: 1095,
     category: "flower",
     categoryLabel: "Flowers",
@@ -170,7 +170,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.8,
     reviewsCount: 36,
     description:
-      "15 pink carnations with gypsophilla delicately arranged in a bamboo basket.",
+      "15 pink carnations with gypsophila delicately arranged in a bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card", "Complimentary floral nutrition sachet"],
     includes: [
@@ -184,7 +184,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-3",
     slug: "lilly-roses-chrysanthemum-chocolate-basket",
-    name: "Lilly roses chrysanthemum n assorted chocolates arranged in a bamboo basket",
+    name: "Lily, roses, chrysanthemum & assorted chocolates arranged in a bamboo basket",
     price: 1600,
     category: "flower",
     categoryLabel: "Flowers",
@@ -198,7 +198,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 24,
-    description: "Lilly roses chrysanthemum n assorted chocolates arranged in a bamboo basket.",
+    description: "Lily, roses, chrysanthemum, and assorted chocolates arranged in a bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -211,7 +211,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-4",
     slug: "red-roses-chrysanthemum-bamboo-basket",
-    name: "20 Red Roses, white chrysanthemum n gypsophilla arranged in Bamboo basket",
+    name: "20 Red Roses, white chrysanthemum & gypsophila arranged in Bamboo basket",
     price: 1395,
     category: "flower",
     categoryLabel: "Flowers",
@@ -225,7 +225,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 30,
-    description: "20 Red Roses, white chrysanthemum n gypsophilla arranged in bamboo basket.",
+    description: "20 Red Roses, white chrysanthemum, and gypsophila arranged in a bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -238,7 +238,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-5",
     slug: "20-white-pink-roses-gypsophilla-bamboo-basket",
-    name: "White pink roses with gypsophilla arranged in bamboo basket",
+    name: "White pink roses with gypsophila arranged in bamboo basket",
     price: 1100,
     category: "flower",
     categoryLabel: "Flowers",
@@ -252,7 +252,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.8,
     reviewsCount: 15,
-    description: "20 white pink roses with gypsophilla delicately arranged in a bamboo basket.",
+    description: "20 white and pink roses with gypsophila delicately arranged in a bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -279,7 +279,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 18,
-    description: "30 white yellow roses with gypsophilla delicately arranged in a premium quality Cane basket.",
+    description: "30 white and yellow roses with gypsophila delicately arranged in a premium quality Cane basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -292,7 +292,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-7",
     slug: "mix-flower-half-ball-basket",
-    name: "Mix flower half ball arrangement in a cane basket.... 20 roses, chrysanthemum, gypsophilla",
+    name: "Mix flower half ball arrangement in a cane basket featuring 20 roses, chrysanthemum, gypsophila",
     price: 1495,
     category: "flower",
     categoryLabel: "Flowers",
@@ -306,7 +306,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.8,
     reviewsCount: 22,
-    description: "Mix flower half ball arrangement in a cane basket featuring 20 roses, chrysanthemum, and gypsophilla.",
+    description: "Mix flower half ball arrangement in a cane basket featuring 20 roses, chrysanthemum, and gypsophila.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -319,7 +319,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-8",
     slug: "40-pink-white-roses-chrysanthemum-basket",
-    name: "40 pink white roses with pink Chrysanthemum n gypsophilla arranged in bamboo basket",
+    name: "40 pink and white roses with pink Chrysanthemum & gypsophila arranged in bamboo basket",
     price: 2500,
     category: "flower",
     categoryLabel: "Flowers",
@@ -333,7 +333,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 5.0,
     reviewsCount: 12,
-    description: "40 pink and white roses with pink Chrysanthemum and gypsophilla gracefully arranged in a bamboo basket.",
+    description: "40 pink and white roses with pink Chrysanthemum and gypsophila gracefully arranged in a bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -346,7 +346,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-9",
     slug: "pink-lily-rose-carnation-round-container",
-    name: "2 stem pink Lilly,20 stems roses, carnations, gypsophilla arrangement in a round container",
+    name: "2 stem pink Lily, 20 stems roses, carnations & gypsophila arrangement in a round container",
     price: 1600,
     category: "flower",
     categoryLabel: "Flowers",
@@ -360,7 +360,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.8,
     reviewsCount: 14,
-    description: "2 stem pink Lilly, 20 stems roses, carnations, and gypsophilla beautifully arranged in a premium round container.",
+    description: "2 stem pink Lily, 20 stems roses, carnations, and gypsophila beautifully arranged in a premium round container.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -373,7 +373,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-10",
     slug: "asiatic-lily-peach-roses-basket",
-    name: "1 stem Asiatic lilly, white pink peach roses, chrysanthemum, gypsophilla in cane basket",
+    name: "1 stem Asiatic lily, white, pink & peach roses, chrysanthemum, gypsophila in cane basket",
     price: 1600,
     category: "flower",
     categoryLabel: "Flowers",
@@ -387,7 +387,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 16,
-    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic cane basket.",
+    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophila arranged in a classic cane basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -400,7 +400,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-11",
     slug: "40-white-yellow-roses-one-sided-basket",
-    name: "40 white /yellow roses with gypsophilla one sided arrangement in premium cane basket",
+    name: "40 white / yellow roses with gypsophila one sided arrangement in premium cane basket",
     price: 2299,
     category: "flower",
     categoryLabel: "Flowers",
@@ -414,7 +414,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 19,
-    description: "40 beautifully arranged white and yellow roses with gypsophilla in a one-sided premium quality bamboo basket.",
+    description: "40 beautifully arranged white and yellow roses with gypsophila in a one-sided premium quality bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -427,7 +427,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-12",
     slug: "24-white-pink-roses-basket",
-    name: "24 White/pink roses and gypsophilla beautifully arranged in a bamboo basket",
+    name: "24 White / pink roses and gypsophila beautifully arranged in a bamboo basket",
     price: 1400,
     category: "flower",
     categoryLabel: "Flowers",
@@ -441,7 +441,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.7,
     reviewsCount: 15,
-    description: "24 White and pink roses and gypsophilla beautifully arranged in a classic bamboo basket.",
+    description: "24 White and pink roses and gypsophila beautifully arranged in a classic bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -454,7 +454,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-13",
     slug: "30-white-yellow-roses-premium-basket",
-    name: "30 white yellow roses with gypsophilla arranged in premium cane basket",
+    name: "30 white yellow roses with gypsophila arranged in premium cane basket",
     price: 1995,
     category: "flower",
     categoryLabel: "Flowers",
@@ -468,7 +468,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.8,
     reviewsCount: 20,
-    description: "30 white yellow roses with gypsophilla delicately arranged in a premium quality bamboo basket.",
+    description: "30 white and yellow roses with gypsophila delicately arranged in a premium quality bamboo basket.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -481,7 +481,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "flower-basket-14",
     slug: "30-pink-10-white-roses-gypsophilla-bamboo-basket",
-    name: "30 pink/ 10 white roses with gypsophilla arranged in bamboo basket",
+    name: "30 pink / 10 white roses with gypsophila arranged in bamboo basket",
     price: 2000,
     category: "flower",
     categoryLabel: "Flowers",
@@ -495,7 +495,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviewsCount: 18,
-    description: "30 pink and 10 white roses with gypsophilla delicately arranged in a classic bamboo basket with keepsake ribbon.",
+    description: "30 pink and 10 white roses with gypsophila delicately arranged in a classic bamboo basket with keepsake ribbon.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -511,7 +511,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "bouquet-black-velvet-roses",
     slug: "black-velvet-roses-bouquet",
-    name: "Black Velvet Roses - Roses with Gypsophilla",
+    name: "Black Velvet Roses - Roses with Gypsophila",
     price: 1300,
     category: "flower",
     categoryLabel: "Flowers",
@@ -524,7 +524,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     ],
     rating: 4.8,
     reviewsCount: 12,
-    description: "20 elegant red roses with gypsophilla beautifully wrapped in striking black premium paper with gold accents.",
+    description: "20 elegant red roses with gypsophila beautifully wrapped in striking black premium paper with gold accents.",
     deliveryInfo: "Delivered fresh from botanical farms in insulated floristry vans.",
     offers: ["Free customized greeting card"],
     includes: [
@@ -1099,7 +1099,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "bouquet-crimson-bloom",
     slug: "crimson-bloom",
-    name: "Crimson Bloom - 40 roses with gypsophilla",
+    name: "Crimson Bloom - 40 roses with gypsophila",
     price: 2000,
     category: "flower",
     categoryLabel: "Flowers",
@@ -1288,7 +1288,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "bouquet-blush-serenity",
     slug: "blush-serenity-bouquet",
-    name: "Blush Serenity Bouquet - 20 white, pink roses with gypsophilla",
+    name: "Blush Serenity Bouquet - 20 white, pink roses with gypsophila",
     price: 1400,
     category: "flower",
     categoryLabel: "Flowers",
@@ -2073,16 +2073,16 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 110,
     description:
-      "Passionate crimson heart cake frosted with deep red velvet buttercream, crowned with hand-sculpted sugar blossoms, golden anniversary accents, and celebratory romantic hearts.",
+      "Rich chocolate truffle cake layered with silky dark chocolate ganache and finished with an indulgent white chocolate topping, handcrafted for memorable anniversary and romantic celebrations.",
     deliveryInfo: "Guaranteed evening surprise delivery in Kozhikode.",
     offers: [
       "Free romantic card with wax seal",
       "Use code LOVE10 for 10% off",
     ],
     includes: [
-      "1kg Red Velvet & White Chocolate Cake",
-      "Sugar Rose Accents",
-      "Golden Heart Anniversary Keepsake",
+      "1kg Chocolate Truffle Cake with White Chocolate Topping",
+      "Artisanal Chocolate Garnish",
+      "Signature Gift Box Presentation",
     ],
     badge: "Anniversary Special",
   },
@@ -2133,13 +2133,13 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.8,
     reviewsCount: 67,
     description:
-      "Decadent dark chocolate gateau cascading with warm melted couverture drip, roasted golden hazelnut crumble, and caramelized gold flakes over silky buttercream.",
+      "Classic special butterscotch cake layered with soft caramel-infused sponge, silky whipped butterscotch cream, golden butterscotch praline crunch, and rich caramel drizzle.",
     deliveryInfo: "Available for same-day delivery across Kozhikode.",
     offers: ["Free customized message on chocolate disk"],
     includes: [
-      "1kg Hazelnut Praline Chocolate Cake",
-      "Couverture Ganache Drip",
-      "Toasted Hazelnut Crumb",
+      "1kg Special Butterscotch Cake",
+      "Butterscotch Cream Frosting",
+      "Roasted Caramelized Praline Crunch",
     ],
     badge: "Gourmet Pick",
   },
@@ -2160,15 +2160,15 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 5.0,
     reviewsCount: 134,
     description:
-      "Serene lilac and lavender buttercream creation accented with fresh edible blooms, gold dusted pearls, and a heartfelt handwritten birthday wish for dearest Amma.",
+      "Light and fluffy vanilla flavour cake layered with fragrant Madagascar vanilla cream frosting, delicate celebratory piping, and timeless floral charm.",
     deliveryInfo: "Same-day 3-hour delivery in Kozhikode.",
     offers: [
       "Personalized greeting message included",
       "Free birthday sparkler",
     ],
     includes: [
-      "1kg Blueberry Lavender Vanilla Cake",
-      "Edible Floral Arrangement",
+      "1kg Vanilla Flavour Cake",
+      "Whipped Vanilla Cream Frosting",
       "Luxury Gift Box Packaging",
     ],
     badge: "Amma's Favorite",
@@ -3379,7 +3379,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "table-26-inch-hydrangea-oriental-lily",
     slug: "26-inch-premium-table-arrangements-hydrangea-pink-oriental-lilly",
-    name: "26\" Premium table arrangements done featuring hydrangea, pink Oriental Lilly, carnations, Tuberose",
+    name: "26\" Premium table arrangements done featuring hydrangea, pink Oriental Lily, carnations, Tuberose",
     price: 2700,
     category: "table-decor",
     categoryLabel: "Table Decor",
@@ -3408,7 +3408,7 @@ export const CATALOG_PRODUCTS: Product[] = [
   {
     id: "table-premium-hydrangea-oriental-lily-centerpiece",
     slug: "premium-table-arrangements-hydrangea-pink-oriental-lilly",
-    name: "Premium table arrangements done featuring hydrangea, pink Oriental Lilly, carnations, Tuberose",
+    name: "Premium table arrangements done featuring hydrangea, pink Oriental Lily, carnations, Tuberose",
     price: 2200,
     category: "table-decor",
     categoryLabel: "Table Decor",

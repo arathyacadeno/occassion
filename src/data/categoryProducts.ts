@@ -11,7 +11,7 @@ export interface CategoryProduct {
 export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
   {
     id: "basket-1",
-    title: "White /pink roses with gypsophilla in a bamboo basket",
+    title: "White / Pink roses with gypsophila in a bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -21,11 +21,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,800",
     tag: "Bestseller",
-    description: "White and pink roses with gypsophilla arranged in a natural bamboo basket. A gentle, romantic centerpiece.",
+    description: "White and pink roses with gypsophila arranged in a natural bamboo basket. A gentle, romantic centerpiece.",
   },
   {
     id: "basket-2",
-    title: "15 pink carnations with gypsophilla arranged in bamboo basket",
+    title: "15 pink carnations with gypsophila arranged in bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -35,11 +35,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,095",
     tag: "Artisanal Choice",
-    description: "15 pink carnations with gypsophilla delicately arranged in a bamboo basket.",
+    description: "15 pink carnations with gypsophila delicately arranged in a bamboo basket.",
   },
   {
     id: "basket-3",
-    title: "Lilly roses chrysanthemum n assorted chocolates arranged in a bamboo basket",
+    title: "Lily, roses, chrysanthemum & assorted chocolates arranged in a bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -49,11 +49,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,600",
     tag: "Bestseller",
-    description: "Lilly roses chrysanthemum n assorted chocolates arranged in a bamboo basket.",
+    description: "Lily, roses, chrysanthemum, and assorted chocolates arranged in a bamboo basket.",
   },
   {
     id: "basket-4",
-    title: "20 Red Roses, white chrysanthemum n gypsophilla arranged in bamboo basket",
+    title: "20 Red Roses, white chrysanthemum & gypsophila arranged in bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -63,11 +63,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,395",
     tag: "Classic Choice",
-    description: "20 Red Roses, white chrysanthemum n gypsophilla arranged in bamboo basket.",
+    description: "20 Red Roses, white chrysanthemum, and gypsophila arranged in bamboo basket.",
   },
   {
     id: "basket-5",
-    title: "White pink roses with gypsophilla arranged in bamboo basket",
+    title: "White pink roses with gypsophila arranged in bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -77,7 +77,7 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,100",
     tag: "Elegant Choice",
-    description: "20 white pink roses with gypsophilla delicately arranged in a bamboo basket.",
+    description: "20 white and pink roses with gypsophila delicately arranged in a bamboo basket.",
   },
   {
     id: "basket-6",
@@ -91,11 +91,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,800",
     tag: "Premium Choice",
-    description: "30 white yellow roses with gypsophilla delicately arranged in a premium Cane basket.",
+    description: "30 white and yellow roses with gypsophila delicately arranged in a premium Cane basket.",
   },
   {
     id: "basket-7",
-    title: "Mix flower half ball arrangement in a basket.... 20 roses, chrysanthemum, gypsophilla",
+    title: "Mix flower half ball arrangement in a basket featuring 20 roses, chrysanthemum, gypsophila",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -105,11 +105,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,495",
     tag: "Bestseller",
-    description: "Mix flower half ball arrangement in a basket featuring 20 roses, chrysanthemum, and gypsophilla.",
+    description: "Mix flower half ball arrangement in a basket featuring 20 roses, chrysanthemum, and gypsophila.",
   },
   {
     id: "basket-8",
-    title: "40 pink white roses with pink Chrysanthemum n gypsophilla arranged in bamboo basket",
+    title: "40 pink and white roses with pink Chrysanthemum & gypsophila arranged in bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -119,11 +119,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹2,500",
     tag: "Luxury Choice",
-    description: "40 pink and white roses with pink Chrysanthemum and gypsophilla gracefully arranged in a bamboo basket.",
+    description: "40 pink and white roses with pink Chrysanthemum and gypsophila gracefully arranged in a bamboo basket.",
   },
   {
     id: "basket-9",
-    title: "2 stem pink Lilly,20 stems roses, carnations, gypsophilla arrangement in a round container",
+    title: "2 stem pink Lily, 20 stems roses, carnations & gypsophila arrangement in a round container",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -133,11 +133,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,600",
     tag: "Elegant Choice",
-    description: "2 stem pink Lilly, 20 stems roses, carnations, and gypsophilla beautifully arranged in a premium round container.",
+    description: "2 stem pink Lily, 20 stems roses, carnations, and gypsophila beautifully arranged in a premium round container.",
   },
   {
     id: "basket-10",
-    title: "1 stem Asiatic lilly, white pink peach roses, chrysanthemum, gypsophilla",
+    title: "1 stem Asiatic lily, white, pink & peach roses, chrysanthemum, gypsophila",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -147,11 +147,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,600",
     tag: "Bestseller",
-    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophilla arranged in a classic cane basket.",
+    description: "1 stem Asiatic lily paired with beautiful white, pink, and peach roses, chrysanthemums, and gypsophila arranged in a classic cane basket.",
   },
   {
     id: "basket-11",
-    title: "40 white /yellow roses with gypsophilla one sided arrangement in premium quality basket",
+    title: "40 white / yellow roses with gypsophila one sided arrangement in premium quality basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -161,11 +161,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹2,299",
     tag: "Premium Choice",
-    description: "40 beautifully arranged white and yellow roses with gypsophilla in a one-sided premium quality basket.",
+    description: "40 beautifully arranged white and yellow roses with gypsophila in a one-sided premium quality basket.",
   },
   {
     id: "basket-12",
-    title: "24 White/pink roses and gypsophilla beautifully arranged in a bamboo basket",
+    title: "24 White / pink roses and gypsophila beautifully arranged in a bamboo basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -175,11 +175,11 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,400",
     tag: "Bestseller",
-    description: "24 White and pink roses and gypsophilla beautifully arranged in a classic bamboo basket.",
+    description: "24 White and pink roses and gypsophila beautifully arranged in a classic bamboo basket.",
   },
   {
     id: "basket-13",
-    title: "30 white yellow roses with gypsophilla arranged in premium quality basket 1995",
+    title: "30 white yellow roses with gypsophila arranged in premium quality basket",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647369/occasions/products/flower-basket/flower-basket-side-view-asiatic-lily-peach-roses-basket-image_1_top_left.jpg",
@@ -189,7 +189,7 @@ export const FLOWER_BASKET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,995",
     tag: "Premium Choice",
-    description: "30 white yellow roses with gypsophilla delicately arranged in a premium quality basket.",
+    description: "30 white and yellow roses with gypsophila delicately arranged in a premium quality basket.",
   },
 ];
 
@@ -260,7 +260,7 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
   },
   {
     id: "bouquet-black-velvet-roses",
-    title: "Black Velvet Roses - Roses with Gypsophilla",
+    title: "Black Velvet Roses - Roses with Gypsophila",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647373/occasions/products/flower-bouquet/flower-bouquet-black-velvet-roses.png",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647388/occasions/products/flower-bouquet/flower-bouquet-side-view-22-01_front_view.png",
@@ -270,7 +270,7 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
     ],
     price: "₹1,300",
     tag: "Classic Choice",
-    description: "20 elegant red roses with gypsophilla beautifully wrapped in striking black premium paper with gold accents.",
+    description: "20 elegant red roses with gypsophila beautifully wrapped in striking black premium paper with gold accents.",
   },
   {
     id: "bouquet-ivory-elegance",
@@ -565,7 +565,7 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
   },
   {
     id: "bouquet-crimson-bloom",
-    title: "Crimson Bloom - 40 roses with gypsophilla",
+    title: "Crimson Bloom - 40 roses with gypsophila",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647374/occasions/products/flower-bouquet/flower-bouquet-crimson-bloom.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647388/occasions/products/flower-bouquet/flower-bouquet-side-view-21-01_front_view.png",
@@ -663,7 +663,7 @@ export const BOUQUET_PRODUCTS: CategoryProduct[] = [
   },
   {
     id: "bouquet-blush-serenity",
-    title: "Blush Serenity Bouquet - 20 white, pink roses with gypsophilla",
+    title: "Blush Serenity Bouquet - 20 white, pink roses with gypsophila",
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647374/occasions/products/flower-bouquet/flower-bouquet-blush-serenity-bouquet.jpg",
     images: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647385/occasions/products/flower-bouquet/flower-bouquet-side-view-18-01_front_view.png",

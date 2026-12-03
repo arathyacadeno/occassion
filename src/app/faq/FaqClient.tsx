@@ -15,7 +15,7 @@ interface FaqItem {
 const FAQ_ITEMS: FaqItem[] = [
   {
     id: "place-order",
-    question: "How can I place an order on Occasion?",
+    question: "How can I place an order on Occasions?",
     answer:
       "Simply browse our collection of cakes, flowers, and gifts, select your desired items, and add them to your cart. Proceed to checkout, provide the delivery details, and complete your payment to place the order.",
   },
@@ -71,7 +71,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "contact-support",
     question: "How can I contact customer support?",
     answer:
-      "You can contact the Occasion customer support team through our available communication channels, ...",
+      "You can contact the Occasions customer support team through our available communication channels, or reach us directly via phone, WhatsApp, or our Contact page for prompt assistance.",
   },
 ];
 
