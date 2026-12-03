@@ -159,6 +159,7 @@ export default function ProductInfo({
   const pricePerFlower = getPricePerFlower(product);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
   const [customFlowerQty, setCustomFlowerQty] = useState<number>(12);
+  const [customQtyDraft, setCustomQtyDraft] = useState<string | null>(null);
 
   // Auto-activate customize mode if URL has ?customize=true
   React.useEffect(() => {
@@ -251,8 +252,8 @@ export default function ProductInfo({
           {
             id: "custom",
             name: "Custom",
-            price: product.price,
-            originalPrice: product.originalPrice,
+            price: product.price * 6,
+            originalPrice: product.originalPrice ? product.originalPrice * 6 : undefined,
             image: product.images?.[0] || product.image,
           },
         ]
@@ -276,9 +277,11 @@ export default function ProductInfo({
         (variants === null && product.name.toLowerCase().includes("custom")))
   );
   const minQuantity = isCustomTableDecor ? 6 : 1;
+  const [quantity, setQuantity] = useState(isCustomTableDecor ? 6 : 1);
 
   const handleSelectVariant = (v: ProductVariant) => {
     setSelectedVariant(v);
+    setCustomQtyDraft(null);
     if (isTableDecor) {
       setIsCustomMode(false);
       if (v.id === "custom" || v.name.toLowerCase() === "custom") {
@@ -295,15 +298,24 @@ export default function ProductInfo({
     onVariantChange?.(v);
   };
 
+  const tableDecorUnitPrice = product.price;
   const customBouquetPrice = pricePerFlower * customFlowerQty;
+  const customTableDecorTotal = tableDecorUnitPrice * quantity;
+  const isCustomPanelVisible = isCustomTableDecor || (isCustomMode && !isBasket && !isWreath && !isCake);
 
-  const activePrice = isCustomMode && !isBasket
+  const activePrice = isCustomTableDecor
+    ? customTableDecorTotal
+    : isCustomMode && !isBasket
     ? customBouquetPrice
     : selectedVariant
     ? selectedVariant.price
     : product.price;
 
-  const activeOriginalPrice = isCustomMode && !isBasket
+  const activeOriginalPrice = isCustomTableDecor
+    ? product.originalPrice
+      ? product.originalPrice * quantity
+      : undefined
+    : isCustomMode && !isBasket
     ? Math.round(customBouquetPrice * 1.15)
     : selectedVariant
     ? selectedVariant.originalPrice
@@ -390,7 +402,6 @@ export default function ProductInfo({
     quantity?: string;
   }>({});
   const [addedFeedback, setAddedFeedback] = useState(false);
-  const [quantity, setQuantity] = useState(isCustomTableDecor ? 6 : 1);
 
   // Respect ?custom=true / ?variant=custom query param for Table Decor & ensure min 6 units
   useEffect(() => {
@@ -758,7 +769,7 @@ export default function ProductInfo({
               ? `${customStems} Stems (Custom Arrangement)`
               : `${selectedVariant.name} Arrangement`
             : product.categoryLabel,
-          price: activePrice,
+          price: isCustomTableDecor ? tableDecorUnitPrice : activePrice,
           image: selectedVariant ? selectedVariant.image : product.image,
           occasion: "celebration",
           rating: product.rating,
@@ -864,7 +875,7 @@ export default function ProductInfo({
         ? `${product.name} (Custom: ${customFlowerQty} ${isStemBased ? "Stems" : "Flowers"})`
         : product.name,
       category: product.category,
-      price: activePrice,
+      price: isCustomTableDecor ? tableDecorUnitPrice : activePrice,
       image: selectedVariant ? selectedVariant.image : product.image,
       quantity: quantity,
       minQuantity: isCustomTableDecor ? 6 : undefined,
@@ -959,7 +970,13 @@ export default function ProductInfo({
                   <div className={styles.giftCardInfo}>
                     <span className={styles.giftCardName}>{v.name}</span>
                     <span className={styles.giftCardPrice}>
-                      ₹{(v.id === "custom" && isCustomMode ? customBouquetPrice : v.price).toLocaleString("en-IN")}
+                      ₹{(
+                        v.id === "custom" && isCustomTableDecor
+                          ? customTableDecorTotal
+                          : v.id === "custom" && isCustomMode
+                          ? customBouquetPrice
+                          : v.price
+                      ).toLocaleString("en-IN")}
                     </span>
                   </div>
                 </button>
@@ -969,53 +986,103 @@ export default function ProductInfo({
         </div>
       )}
 
-      {/* If customize mode is explicitly activated via ?customize=true, display customizer */}
-      {isCustomMode && (
+      {/* Dynamic customization panel reused for Flower Bouquets and Custom Table Décor */}
+      {isCustomPanelVisible && (
         <div className={styles.customBouquetSection}>
           <div className={styles.customPanel}>
             <div className={styles.customInfoRow}>
-              <span className={styles.pricePerFlowerLabel}>{isStemBased ? "Price per Stem:" : "Flower Unit Price:"}</span>
+              <span className={styles.pricePerFlowerLabel}>
+                {isCustomTableDecor
+                  ? "Price per Unit:"
+                  : isStemBased
+                  ? "Price per Stem:"
+                  : "Flower Unit Price:"}
+              </span>
               <span className={styles.pricePerFlowerValue}>
-                ₹ {pricePerFlower}{" "}
-                <span className={styles.perUnitText}>{isStemBased ? "/ stem" : "/ flower"}</span>
+                ₹ {(isCustomTableDecor ? tableDecorUnitPrice : pricePerFlower).toLocaleString("en-IN")}{" "}
+                <span className={styles.perUnitText}>
+                  {isCustomTableDecor ? "/ unit" : isStemBased ? "/ stem" : "/ flower"}
+                </span>
               </span>
             </div>
 
             <div className={styles.stemStepperRow}>
-              <span className={styles.stepperLabel}>{isStemBased ? "Select Number of Stems:" : "Select Number of Flowers:"}</span>
+              <span className={styles.stepperLabel}>
+                {isCustomTableDecor
+                  ? "Select Number of Units:"
+                  : isStemBased
+                  ? "Select Number of Stems:"
+                  : "Select Number of Flowers:"}
+              </span>
               <div className={styles.stepperControls}>
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => setCustomFlowerQty((prev) => Math.max(3, prev - 1))}
-                  disabled={customFlowerQty <= 3}
-                  aria-label="Decrease flower quantity"
-                >
-                  <Minus size={14} />
-                </button>
-                <input
-                  type="number"
-                  min={3}
-                  max={100}
-                  value={customFlowerQty}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (!isNaN(val)) {
-                      setCustomFlowerQty(Math.max(1, Math.min(100, val)));
+                {(() => {
+                  const minCustom = isCustomTableDecor ? 6 : 3;
+                  const maxCustom = isCustomTableDecor ? 500 : 100;
+                  const currentVal = isCustomTableDecor ? quantity : customFlowerQty;
+                  const applyCustomQty = (nextVal: number) => {
+                    setCustomQtyDraft(null);
+                    if (isCustomTableDecor) {
+                      setQuantity(Math.max(6, Math.min(maxCustom, nextVal)));
+                    } else {
+                      setCustomFlowerQty(Math.max(1, Math.min(maxCustom, nextVal)));
                     }
-                  }}
-                  className={styles.stepperInput}
-                  aria-label="Flower quantity"
-                />
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => setCustomFlowerQty((prev) => Math.min(100, prev + 1))}
-                  disabled={customFlowerQty >= 100}
-                  aria-label="Increase flower quantity"
-                >
-                  <Plus size={14} />
-                </button>
+                  };
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.stepperBtn}
+                        onClick={() => applyCustomQty(Math.max(minCustom, currentVal - 1))}
+                        disabled={currentVal <= minCustom}
+                        aria-label={isCustomTableDecor ? "Decrease unit quantity" : "Decrease flower quantity"}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <input
+                        type="number"
+                        min={minCustom}
+                        max={maxCustom}
+                        value={customQtyDraft ?? currentVal}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCustomQtyDraft(raw);
+                          const val = parseInt(raw, 10);
+                          if (!isNaN(val)) {
+                            if (isCustomTableDecor) {
+                              if (val >= 6) {
+                                setQuantity(Math.min(maxCustom, val));
+                              }
+                            } else {
+                              setCustomFlowerQty(Math.max(1, Math.min(maxCustom, val)));
+                            }
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = parseInt(customQtyDraft ?? "", 10);
+                          setCustomQtyDraft(null);
+                          if (isCustomTableDecor) {
+                            setQuantity(
+                              !isNaN(parsed)
+                                ? Math.max(6, Math.min(maxCustom, parsed))
+                                : Math.max(6, quantity)
+                            );
+                          }
+                        }}
+                        className={styles.stepperInput}
+                        aria-label={isCustomTableDecor ? "Number of units" : "Flower quantity"}
+                      />
+                      <button
+                        type="button"
+                        className={styles.stepperBtn}
+                        onClick={() => applyCustomQty(Math.min(maxCustom, currentVal + 1))}
+                        disabled={currentVal >= maxCustom}
+                        aria-label={isCustomTableDecor ? "Increase unit quantity" : "Increase flower quantity"}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1550,7 +1617,10 @@ export default function ProductInfo({
           <div className={styles.quantityStepper}>
             <button
               type="button"
-              onClick={() => setQuantity((q) => Math.max(minQuantity, q - 1))}
+              onClick={() => {
+                setCustomQtyDraft(null);
+                setQuantity((q) => Math.max(minQuantity, q - 1));
+              }}
               className={styles.qtyStepperBtn}
               disabled={quantity <= minQuantity}
               aria-label="Decrease quantity"
@@ -1560,7 +1630,10 @@ export default function ProductInfo({
             <span className={styles.qtyValue}>{quantity}</span>
             <button
               type="button"
-              onClick={() => setQuantity((q) => q + 1)}
+              onClick={() => {
+                setCustomQtyDraft(null);
+                setQuantity((q) => q + 1);
+              }}
               className={styles.qtyStepperBtn}
               aria-label="Increase quantity"
             >
@@ -1606,7 +1679,7 @@ export default function ProductInfo({
         currentProductId={product.id}
         currentProductSlug={product.slug}
         isBuyNow={true}
-        basePrice={activePrice}
+        basePrice={isCustomTableDecor ? tableDecorUnitPrice : activePrice}
         quantity={quantity}
         onProceed={() => proceedToCheckout(selectedAddons)}
         onSkip={() => proceedToCheckout({})}
