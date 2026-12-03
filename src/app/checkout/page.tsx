@@ -170,10 +170,10 @@ export default function CheckoutPage() {
                           onClick={() =>
                             updateQuantity(
                               item.id,
-                              Math.max(1, (item.quantity || 1) - 1)
+                              Math.max(item.minQuantity || 1, (item.quantity || 1) - 1)
                             )
                           }
-                          disabled={(item.quantity || 1) <= 1}
+                          disabled={(item.quantity || 1) <= (item.minQuantity || 1)}
                           className={styles.stepperBtn}
                           aria-label="Decrease quantity"
                         >

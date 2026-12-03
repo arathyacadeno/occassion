@@ -134,7 +134,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     deliveryPin?: string,
     deliveryArea?: string
   ) => {
-    const addQuantity = Math.max(1, qty);
+    const minQty = Math.max(1, bouquet.minQuantity || 1);
+    const addQuantity = Math.max(minQty, qty);
     const resolvedPin = deliveryPin || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_pincode") || undefined : undefined);
     const resolvedArea = deliveryArea || (typeof window !== "undefined" ? localStorage.getItem("occassions_delivery_area") || undefined : undefined);
 
@@ -193,7 +194,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) => {
       const next = [...prev];
       if (next[index]) {
-        next[index] = { ...next[index], quantity: newQty };
+        const minQty = Math.max(1, next[index].bouquet?.minQuantity || 1);
+        next[index] = { ...next[index], quantity: Math.max(minQty, newQty) };
       }
       return next;
     });

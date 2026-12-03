@@ -21,6 +21,7 @@ export interface Bouquet {
   dimensions: string;
   basketType?: 'cane' | 'bamboo' | 'container';
   deliveryDate?: string;
+  minQuantity?: number;
 }
 
 export interface FlowerProduct extends Bouquet {

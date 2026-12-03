@@ -16,6 +16,7 @@ export interface CheckoutItem {
   customization?: any;
   deliveryPin?: string;
   deliveryArea?: string;
+  minQuantity?: number;
 }
 
 export interface CompletedOrder {
@@ -217,7 +218,11 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const updateQuantity = (id: string, qty: number) => {
     if (qty < 1) return;
     setCheckoutItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, quantity: qty } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const minQty = Math.max(1, item.minQuantity || 1);
+        return { ...item, quantity: Math.max(minQty, qty) };
+      })
     );
   };
 

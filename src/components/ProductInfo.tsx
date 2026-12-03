@@ -136,8 +136,18 @@ export default function ProductInfo({
     product.slug?.includes("wreath") ||
     product.name.toLowerCase().includes("wreath");
 
-  const isBouquet = isFlowerBouquet(product) && !isBasket && !isWreath && !isCake;
-  const isFlower = product.category === "flower" || isBouquet || isBasket;
+  const isTableDecor =
+    product.category === "table-decor" ||
+    (product.category as string) === "table-arrangements" ||
+    product.id.startsWith("table-") ||
+    Boolean(product.categoryLabel?.toLowerCase().includes("table")) ||
+    Boolean(product.slug?.includes("table-decor")) ||
+    product.name.toLowerCase().includes("table decor") ||
+    product.name.toLowerCase().includes("table arrangement") ||
+    product.name.toLowerCase().includes("centerpiece");
+
+  const isBouquet = isFlowerBouquet(product) && !isBasket && !isWreath && !isCake && !isTableDecor;
+  const isFlower = (product.category === "flower" || isBouquet || isBasket) && !isTableDecor;
 
   const isStemBased =
     !isBasket &&
@@ -229,19 +239,55 @@ export default function ProductInfo({
             image: product.images?.[0] || product.image,
           },
         ]
+      : isTableDecor
+      ? [
+          {
+            id: "standard",
+            name: "Standard",
+            price: product.price,
+            originalPrice: product.originalPrice,
+            image: product.images?.[0] || product.image,
+          },
+          {
+            id: "custom",
+            name: "Custom",
+            price: product.price,
+            originalPrice: product.originalPrice,
+            image: product.images?.[0] || product.image,
+          },
+        ]
       : null;
 
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
-    variants
-      ? isCake
-        ? variants[1] || variants[0] // Default 1kg for cakes
-        : variants[0]
-      : null
+  const isExplicitCustomName = isTableDecor && product.name.toLowerCase().includes("custom");
+  const defaultVariant = variants
+    ? isCake
+      ? variants[1] || variants[0] // Default 1kg for cakes
+      : isExplicitCustomName
+      ? variants.find((v) => v.id === "custom") || variants[0]
+      : variants[0]
+    : null;
+
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(defaultVariant);
+
+  const isCustomTableDecor = Boolean(
+    isTableDecor &&
+      (selectedVariant?.id === "custom" ||
+        selectedVariant?.name?.toLowerCase() === "custom" ||
+        (variants === null && product.name.toLowerCase().includes("custom")))
   );
+  const minQuantity = isCustomTableDecor ? 6 : 1;
 
   const handleSelectVariant = (v: ProductVariant) => {
     setSelectedVariant(v);
-    if (v.id === "custom") {
+    if (isTableDecor) {
+      setIsCustomMode(false);
+      if (v.id === "custom" || v.name.toLowerCase() === "custom") {
+        setQuantity(6);
+      } else {
+        setQuantity(1);
+        setValidationErrors((prev) => ({ ...prev, quantity: undefined }));
+      }
+    } else if (v.id === "custom") {
       setIsCustomMode(true);
     } else {
       setIsCustomMode(false);
@@ -341,9 +387,31 @@ export default function ProductInfo({
   const showDeliveryAccordion = productDeliveryList.length > 0;
   const [validationErrors, setValidationErrors] = useState<{
     location?: string;
+    quantity?: string;
   }>({});
   const [addedFeedback, setAddedFeedback] = useState(false);
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(isCustomTableDecor ? 6 : 1);
+
+  // Respect ?custom=true / ?variant=custom query param for Table Decor & ensure min 6 units
+  useEffect(() => {
+    if (typeof window !== "undefined" && isTableDecor && variants) {
+      const params = new URLSearchParams(window.location.search);
+      const vParam = (params.get("variant") || "").toLowerCase();
+      if (params.get("custom") === "true" || vParam === "custom") {
+        const customVar = variants.find((v) => v.id === "custom");
+        if (customVar) {
+          setSelectedVariant(customVar);
+          setQuantity((q) => Math.max(6, q < 6 ? 6 : q));
+        }
+      }
+    }
+  }, [isTableDecor]);
+
+  useEffect(() => {
+    if (isCustomTableDecor && quantity < 6) {
+      setQuantity(6);
+    }
+  }, [isCustomTableDecor, quantity]);
 
   // Delivery check state
   const [deliveryStatus, setDeliveryStatus] = useState(EMPTY_DELIVERY_STATUS);
@@ -611,8 +679,13 @@ export default function ProductInfo({
   };
 
   const validateForm = () => {
-    const errors: { location?: string } = {};
+    const errors: { location?: string; quantity?: string } = {};
     let isValid = true;
+
+    if (isCustomTableDecor && quantity < 6) {
+      errors.quantity = "Custom Table Décor orders start from a minimum of 6 units.";
+      isValid = false;
+    }
 
     if (!pinCode) {
       errors.location = "Please enter a valid Delivery Location pincode before proceeding.";
@@ -674,11 +747,13 @@ export default function ProductInfo({
     } else {
       addItem(
         {
-          id: product.id,
+          id: isCustomTableDecor ? `${product.id}-custom-table-decor` : product.id,
           slug: product.slug,
           category: product.category,
           name: product.name,
-          subtitle: selectedVariant
+          subtitle: isCustomTableDecor
+            ? "Custom Table Décor (Min. 6 units)"
+            : selectedVariant
             ? selectedVariant.id === "custom"
               ? `${customStems} Stems (Custom Arrangement)`
               : `${selectedVariant.name} Arrangement`
@@ -692,12 +767,15 @@ export default function ProductInfo({
           description: product.description,
           flowerCount: selectedVariant
             ? selectedVariant.id === "custom"
-              ? `${customStems} Stems`
+              ? isCustomTableDecor
+                ? "Custom Table Décor"
+                : `${customStems} Stems`
               : `${selectedVariant.name}`
             : `${product.includes?.length || 12} items`,
           scent: "Fresh & Green",
           badge: product.badge,
           dimensions: "45cm H × 35cm W",
+          minQuantity: isCustomTableDecor ? 6 : undefined,
         },
         "Signature",
         false,
@@ -776,7 +854,11 @@ export default function ProductInfo({
     const activeAddonsMap = customAddons !== undefined ? customAddons : (selectedAddons || {});
 
     const mainItem: CheckoutItem = {
-      id: isCustomMode && (isBouquet || isStemBased) ? `${product.id}-custom-${customFlowerQty}` : product.id,
+      id: isCustomMode && (isBouquet || isStemBased)
+        ? `${product.id}-custom-${customFlowerQty}`
+        : isCustomTableDecor
+        ? `${product.id}-custom-table-decor`
+        : product.id,
       slug: product.slug,
       name: isCustomMode && (isBouquet || isStemBased)
         ? `${product.name} (Custom: ${customFlowerQty} ${isStemBased ? "Stems" : "Flowers"})`
@@ -785,7 +867,14 @@ export default function ProductInfo({
       price: activePrice,
       image: selectedVariant ? selectedVariant.image : product.image,
       quantity: quantity,
-      subtitle: isCake && cakeMessage ? `Message on Cake: ${cakeMessage}` : (isFlower && cardMessage ? `Message on Card: ${cardMessage}` : undefined),
+      minQuantity: isCustomTableDecor ? 6 : undefined,
+      subtitle: isCake && cakeMessage
+        ? `Message on Cake: ${cakeMessage}`
+        : isFlower && cardMessage
+        ? `Message on Card: ${cardMessage}`
+        : isCustomTableDecor
+        ? "Custom Table Décor (Min. 6 units)"
+        : undefined,
       deliveryPin: pinCode,
       deliveryArea: deliveryStatus.area || undefined,
     };
@@ -1435,14 +1524,35 @@ export default function ProductInfo({
 
       {/* Purchase Controls: Quantity Selector + Add to Cart (Row 1), Buy Now (Row 2) */}
       <div className={styles.purchaseControlsWrapper}>
+        {isCustomTableDecor && (
+          <div
+            role="status"
+            style={{
+              fontSize: "11.5px",
+              color: "#be185d",
+              fontWeight: 500,
+              lineHeight: 1.35,
+            }}
+          >
+            Custom Table Décor orders start from a minimum of 6 units.
+          </div>
+        )}
+
+        {validationErrors.quantity && !isCustomTableDecor && (
+          <div className={styles.validationError}>
+            <AlertTriangle size={13} strokeWidth={2.5} color="#d9381e" />
+            <span>{validationErrors.quantity}</span>
+          </div>
+        )}
+
         {/* Row 1: Quantity on Left + Add to Cart on Right */}
         <div className={styles.qtyAndCartRow}>
           <div className={styles.quantityStepper}>
             <button
               type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              onClick={() => setQuantity((q) => Math.max(minQuantity, q - 1))}
               className={styles.qtyStepperBtn}
-              disabled={quantity <= 1}
+              disabled={quantity <= minQuantity}
               aria-label="Decrease quantity"
             >
               <Minus size={13} strokeWidth={2.2} />

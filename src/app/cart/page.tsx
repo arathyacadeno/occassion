@@ -496,6 +496,7 @@ export default function CartPage() {
       originalPrice: item.bouquet.originalPrice,
       image: item.bouquet.image,
       quantity: item.quantity,
+      minQuantity: item.bouquet?.minQuantity,
       customization: item.customization,
       deliveryPin: item.deliveryPin || effectiveDeliveryPin || undefined,
       deliveryArea: item.deliveryArea || (deliveryStatus?.area ? deliveryStatus.area : undefined),
@@ -786,9 +787,9 @@ export default function CartPage() {
                         <div className={styles.qtyStepperWrap}>
                           <button
                             type="button"
-                            onClick={() => handleQuantityChange(idx, Math.max(1, item.quantity - 1))}
+                            onClick={() => handleQuantityChange(idx, Math.max(item.bouquet?.minQuantity || 1, item.quantity - 1))}
                             className={styles.qtyStepperBtn}
-                            disabled={item.quantity <= 1}
+                            disabled={item.quantity <= (item.bouquet?.minQuantity || 1)}
                             aria-label={`Decrease quantity of ${item.bouquet.name}`}
                           >
                             <Minus size={13} strokeWidth={2.4} />
