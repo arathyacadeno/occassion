@@ -75,7 +75,7 @@ export default async function TableDecorCategoryPage() {
       />
       <CategoryPage
         title="Table Decoration in Calicut"
-        description="Elevate your banquets and celebrations with bespoke table decoration in Calicut by Occasions. From romantic wedding table decoration Kozhikode and grand reception table decor Kozhikode to festive birthday table decoration Calicut, each flower table centrepiece Calicut is custom-styled for unforgettable party table decoration."
+        description="Create beautiful table settings for weddings, receptions, birthdays, and special celebrations with custom floral décor by Occasions. From elegant dining centrepieces to stunning stage and banquet arrangements, each design is thoughtfully styled to make your event memorable. Explore our table decoration services in Kozhikode and find the perfect arrangement for your occasion."
         products={tableProducts}
         filterTabs={tableTabs}
         categorySlug="table-decor"
