@@ -37,6 +37,7 @@ interface ProductFormModalProps {
   flowerTypes?: Array<{ id: string; name: string; slug: string }>;
   occasions?: Array<{ id: string; name: string; slug: string }>;
   onSave: (productData: any) => Promise<boolean>;
+  onCategoriesUpdated?: () => Promise<void> | void;
 }
 
 export default function ProductFormModal({
@@ -47,6 +48,7 @@ export default function ProductFormModal({
   flowerTypes = EMPTY_ARRAY,
   occasions = EMPTY_ARRAY,
   onSave,
+  onCategoriesUpdated,
 }: ProductFormModalProps) {
   const isEditing = Boolean(product?.id);
 
@@ -70,7 +72,16 @@ export default function ProductFormModal({
   const [deliveryPoints, setDeliveryPoints] = useState<string[]>([]);
   const [newDeliveryInput, setNewDeliveryInput] = useState("");
 
+  const [localCategories, setLocalCategories] = useState<Array<{ id: string; name: string; slug: string }>>(categories);
   const [categoryId, setCategoryId] = useState("");
+  const [additionalCategoryIds, setAdditionalCategoryIds] = useState<string[]>([]);
+  const [filterCategories, setFilterCategories] = useState<string[]>([]);
+  const [availableFilterTabs, setAvailableFilterTabs] = useState<Array<{ id: string; tab_id: string; label: string }>>([]);
+  const [loadingFilterTabs, setLoadingFilterTabs] = useState(false);
+  const [newFilterCatName, setNewFilterCatName] = useState("");
+  const [creatingFilterCat, setCreatingFilterCat] = useState(false);
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [categoryActionError, setCategoryActionError] = useState<string | null>(null);
   const [addonCategory, setAddonCategory] = useState<string>("Chocolates");
   const [showNewCatInput, setShowNewCatInput] = useState(false);
   const [newCatName, setNewCatName] = useState("");
@@ -256,7 +267,18 @@ export default function ProductFormModal({
         const matched = categories.find((c) => c.slug === slug || c.id === `cat-${slug}` || c.id === slug);
         if (matched) initialCat = matched.id;
       }
-      setCategoryId(initialCat || (categories[0]?.id || "cat-flower-bouquet"));
+      const resolvedInitCat = initialCat || (categories[0]?.id || "cat-flower-bouquet");
+      setCategoryId(resolvedInitCat);
+      setAdditionalCategoryIds(
+        Array.isArray(attrs?.additionalCategoryIds)
+          ? attrs.additionalCategoryIds.filter((cid: string) => cid && cid !== resolvedInitCat)
+          : []
+      );
+      setFilterCategories(
+        Array.isArray(attrs?.filterCategories)
+          ? attrs.filterCategories.map((c: any) => String(c).trim()).filter(Boolean)
+          : []
+      );
       const defaultAddonCat =
         product.type === "cake" || (product.name && /cake|pastry/i.test(product.name))
           ? "Cakes"
@@ -318,6 +340,8 @@ export default function ProductFormModal({
       setDeliveryPoints([]);
       setNewDeliveryInput("");
       setCategoryId(categories[0]?.id || "cat-flower-bouquet");
+      setAdditionalCategoryIds([]);
+      setFilterCategories([]);
       setAddonCategory("Chocolates");
       setFlowerTypeId("");
       setOccasionId(occasions[0]?.id || "occ-birthday");
@@ -343,7 +367,175 @@ export default function ProductFormModal({
     setUploadProgress(null);
     setShowNewCatInput(false);
     setNewCatName("");
+    setNewFilterCatName("");
+    setCategoryActionError(null);
   }, [isOpen, product]);
+
+  useEffect(() => {
+    setLocalCategories(categories);
+  }, [categories]);
+
+  // Dynamically load available filter categories/tabs for the currently selected product category
+  useEffect(() => {
+    if (!isOpen || !categoryId) return;
+    let active = true;
+    const matchedCat = localCategories.find((c) => c.id === categoryId);
+    const catSlug = matchedCat?.slug || categoryId.replace(/^cat-/, "");
+
+    setLoadingFilterTabs(true);
+    fetch(
+      `/api/admin/category-tabs?category=${encodeURIComponent(catSlug)}&category_id=${encodeURIComponent(categoryId)}&_t=${Date.now()}`,
+      {
+        cache: "no-store",
+        credentials: "include",
+        headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
+      }
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.success && Array.isArray(data.tabs)) {
+          setAvailableFilterTabs(
+            data.tabs.filter((t: any) => String(t.tab_id || "").toLowerCase() !== "all")
+          );
+        } else {
+          setAvailableFilterTabs([]);
+        }
+      })
+      .catch(() => {
+        if (active) setAvailableFilterTabs([]);
+      })
+      .finally(() => {
+        if (active) setLoadingFilterTabs(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, categoryId, localCategories, getAuthHeaders]);
+
+  const handleCreatePrimaryCategory = async (): Promise<string | null> => {
+    const cleanName = newCatName.trim();
+    setCategoryActionError(null);
+    if (!cleanName) {
+      setCategoryActionError("Please enter a category name.");
+      return null;
+    }
+
+    const dup = localCategories.find(
+      (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (dup) {
+      setCategoryActionError(`Category "${dup.name}" already exists.`);
+      return null;
+    }
+
+    setCreatingCat(true);
+    try {
+      const cleanSlug = cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const res = await fetch("/api/categories", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        body: JSON.stringify({
+          name: cleanName,
+          slug: cleanSlug,
+          displayOrder: localCategories.length + 1,
+          active: 1,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success || !data.category) {
+        setCategoryActionError(data.error || "Failed to create category.");
+        return null;
+      }
+
+      const createdCat = {
+        id: data.category.id,
+        name: data.category.name,
+        slug: data.category.slug,
+      };
+      setLocalCategories((prev) =>
+        prev.some((c) => c.id === createdCat.id) ? prev : [...prev, createdCat]
+      );
+      setCategoryId(createdCat.id);
+      setAdditionalCategoryIds((prev) => prev.filter((id) => id !== createdCat.id));
+      setShowNewCatInput(false);
+      setNewCatName("");
+      await onCategoriesUpdated?.();
+      return createdCat.id;
+    } catch {
+      setCategoryActionError("Network error creating category.");
+      return null;
+    } finally {
+      setCreatingCat(false);
+    }
+  };
+
+  const handleCreateFilterCategory = async () => {
+    const cleanLabel = newFilterCatName.trim();
+    setCategoryActionError(null);
+    if (!cleanLabel) {
+      setCategoryActionError("Please enter a filter category name.");
+      return;
+    }
+
+    const dup = availableFilterTabs.some(
+      (t) => t.label.trim().toLowerCase() === cleanLabel.toLowerCase()
+    );
+    if (dup) {
+      setCategoryActionError(`Category "${cleanLabel}" already exists.`);
+      return;
+    }
+
+    const matchedCat = localCategories.find((c) => c.id === categoryId);
+    const catSlug = matchedCat?.slug || categoryId.replace(/^cat-/, "");
+
+    setCreatingFilterCat(true);
+    try {
+      const res = await fetch("/api/admin/category-tabs", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        body: JSON.stringify({
+          category_id: categoryId,
+          category_slug: catSlug,
+          label: cleanLabel,
+          keywords: cleanLabel.toLowerCase(),
+          display_order: availableFilterTabs.length + 2,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success || !data.tab) {
+        setCategoryActionError(data.error || "Failed to create filter category.");
+        return;
+      }
+
+      const createdTab = data.tab;
+      setAvailableFilterTabs((prev) => [...prev, createdTab]);
+      setFilterCategories((prev) =>
+        prev.includes(createdTab.tab_id) ? prev : [...prev, createdTab.tab_id]
+      );
+      setNewFilterCatName("");
+      if (typeof window !== "undefined") {
+        try {
+          window.dispatchEvent(
+            new CustomEvent("occasions:category-tabs-updated", {
+              detail: { categorySlug: catSlug },
+            })
+          );
+          localStorage.setItem("occasions_tabs_updated", Date.now().toString());
+        } catch {}
+      }
+    } catch {
+      setCategoryActionError("Network error creating filter category.");
+    } finally {
+      setCreatingFilterCat(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -515,6 +707,25 @@ export default function ProductFormModal({
       const finalInstructions = instructionPoints.map((i) => i.trim()).filter(Boolean);
       const finalDelivery = deliveryPoints.map((d) => d.trim()).filter(Boolean);
 
+      let finalCategoryId = categoryId;
+      let createdCategoryName: string | undefined;
+      if (showNewCatInput && newCatName.trim()) {
+        const createdId = await handleCreatePrimaryCategory();
+        if (!createdId) {
+          setSaving(false);
+          return;
+        }
+        finalCategoryId = createdId;
+        createdCategoryName = newCatName.trim();
+      }
+
+      const finalAdditionalCats = Array.from(
+        new Set(additionalCategoryIds.filter((cid) => cid && cid !== finalCategoryId))
+      );
+      const finalFilterCats = Array.from(
+        new Set(filterCategories.map((c) => c.trim()).filter(Boolean))
+      );
+
       const payload = {
         id: isEditing ? product?.id : undefined,
         name: name.trim(),
@@ -524,7 +735,8 @@ export default function ProductFormModal({
         description: description.trim(),
         includes: finalSpecs,
         instructions: finalInstructions.join("\n"),
-        categoryId: showNewCatInput && newCatName.trim() ? `cat-${newCatName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : categoryId,
+        categoryId: finalCategoryId,
+        newCategoryName: createdCategoryName,
         flowerTypeId: isFlowerProduct && flowerTypeId ? flowerTypeId : undefined,
         occasionId: occasionId || undefined,
         price: numPrice,
@@ -541,6 +753,8 @@ export default function ProductFormModal({
         attributes: {
           ...attributes,
           careQuality: careQuality.trim() || null,
+          additionalCategoryIds: finalAdditionalCats,
+          filterCategories: finalFilterCats,
         },
         addonCategory: isAddonCategory ? addonCategory : undefined,
       };
@@ -1285,7 +1499,7 @@ export default function ProductFormModal({
                       background: "#fff",
                     }}
                   >
-                    {categories.map((c) => (
+                    {localCategories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
@@ -1298,7 +1512,10 @@ export default function ProductFormModal({
                       type="text"
                       placeholder="e.g. Car Decor, Stage Decor"
                       value={newCatName}
-                      onChange={(e) => setNewCatName(e.target.value)}
+                      onChange={(e) => {
+                        setNewCatName(e.target.value);
+                        setCategoryActionError(null);
+                      }}
                       style={{
                         flex: 1,
                         padding: "10px 12px",
@@ -1309,7 +1526,28 @@ export default function ProductFormModal({
                     />
                     <button
                       type="button"
-                      onClick={() => setShowNewCatInput(false)}
+                      disabled={creatingCat}
+                      onClick={handleCreatePrimaryCategory}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: "#db2777",
+                        color: "#fff",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {creatingCat ? "Saving..." : "Save"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewCatInput(false);
+                        setNewCatName("");
+                        setCategoryActionError(null);
+                      }}
                       style={{
                         padding: "6px 12px",
                         borderRadius: 8,
@@ -1425,6 +1663,143 @@ export default function ProductFormModal({
                 </div>
               )}
             </div>
+
+            {categoryActionError && (
+              <div style={{ marginTop: 12, padding: "8px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "0.8rem", fontWeight: 600 }}>
+                {categoryActionError}
+              </div>
+            )}
+
+            {/* Filter Categories / Sub-Categories (e.g. Birthday, Anniversary, Chocolate Cakes, Celebration Cake) */}
+            <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #e2e8f0" }}>
+              <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 8 }}>
+                Filter Categories / Sub-Categories (Select multiple or add new)
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                {loadingFilterTabs ? (
+                  <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Loading categories...</span>
+                ) : availableFilterTabs.length === 0 ? (
+                  <span style={{ fontSize: "0.8rem", color: "#64748b" }}>No filter categories for this category yet.</span>
+                ) : (
+                  availableFilterTabs.map((tab) => {
+                    const checked = filterCategories.some(
+                      (fc) =>
+                        fc.toLowerCase() === tab.tab_id.toLowerCase() ||
+                        fc.toLowerCase() === tab.label.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setFilterCategories((prev) =>
+                            checked
+                              ? prev.filter(
+                                  (fc) =>
+                                    fc.toLowerCase() !== tab.tab_id.toLowerCase() &&
+                                    fc.toLowerCase() !== tab.label.toLowerCase()
+                                )
+                              : [...prev, tab.tab_id]
+                          );
+                        }}
+                        style={{
+                          padding: "6px 12px",
+                          borderRadius: 999,
+                          border: checked ? "1.5px solid #db2777" : "1.5px solid #cbd5e1",
+                          background: checked ? "#db2777" : "#ffffff",
+                          color: checked ? "#ffffff" : "#334155",
+                          fontSize: "0.8rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {checked ? "✓ " : ""}{tab.label}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <input
+                  type="text"
+                  placeholder="Create new sub-category (e.g. Celebration Cake, Red Velvet)"
+                  value={newFilterCatName}
+                  onChange={(e) => {
+                    setNewFilterCatName(e.target.value);
+                    setCategoryActionError(null);
+                  }}
+                  style={{
+                    flex: "1 1 240px",
+                    padding: "8px 12px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    fontSize: "0.85rem",
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={creatingFilterCat}
+                  onClick={handleCreateFilterCategory}
+                  style={{
+                    padding: "8px 14px",
+                    borderRadius: 8,
+                    border: "none",
+                    background: "#db2777",
+                    color: "#ffffff",
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Plus size={14} />
+                  <span>{creatingFilterCat ? "Adding..." : "Add Filter Category"}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Additional Storefront Categories (Multi-Category Assignment) */}
+            {localCategories.filter((c) => c.id !== categoryId).length > 0 && (
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #e2e8f0" }}>
+                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 8 }}>
+                  Additional Categories (Optional — show this product in multiple categories)
+                </label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {localCategories
+                    .filter((c) => c.id !== categoryId)
+                    .map((c) => {
+                      const selected = additionalCategoryIds.includes(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setAdditionalCategoryIds((prev) =>
+                              selected ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                            );
+                          }}
+                          style={{
+                            padding: "5px 12px",
+                            borderRadius: 999,
+                            border: selected ? "1.5px solid #db2777" : "1.5px solid #cbd5e1",
+                            background: selected ? "#fdf2f8" : "#ffffff",
+                            color: selected ? "#be185d" : "#475569",
+                            fontSize: "0.78rem",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {selected ? "✓ " : "+ "}{c.name}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 3: Pricing & Inventory */}

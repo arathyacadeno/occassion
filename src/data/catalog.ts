@@ -32,6 +32,8 @@ export interface Product {
   customizable?: boolean;
   display_order?: number;
   stock?: number;
+  additionalCategoryIds?: string[];
+  filterCategories?: string[];
 }
 
 export const CATALOG_PRODUCTS: Product[] = [

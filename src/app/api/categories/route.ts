@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { requireAdminAuth } from "@/lib/auth/jwt";
+import { revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +45,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const body = await request.json();
@@ -56,32 +60,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Category name is required" }, { status: 400 });
     }
 
+    const cleanName = name.trim();
     const cleanSlug = slug
       ? slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
-      : name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      : cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+    if (!cleanSlug) {
+      return NextResponse.json({ success: false, error: "Category name must contain letters or numbers" }, { status: 400 });
+    }
 
     const id = body.id || `cat-${cleanSlug}`;
     const cleanOrder = Number(displayOrder) || 0;
     const cleanActive = active !== undefined ? (active ? 1 : 0) : 1;
     const cleanImage = image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647383/occasions/products/flower-bouquet/flower-bouquet-sunshine-and-peach-orchids.jpg";
 
-    // Check slug uniqueness in Neon
-    const existing = await sql`SELECT id FROM categories WHERE slug = ${cleanSlug} OR id = ${id} LIMIT 1`;
+    // Prevent duplicate category names, slugs, or IDs in Neon
+    const existing = await sql`
+      SELECT id, name FROM categories
+      WHERE LOWER(TRIM(name)) = LOWER(TRIM(${cleanName}))
+         OR slug = ${cleanSlug}
+         OR id = ${id}
+      LIMIT 1
+    `;
     if (existing && existing.length > 0) {
-      return NextResponse.json({ success: false, error: "Category with this slug or ID already exists" }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: `Category "${existing[0].name}" already exists.` },
+        { status: 409 }
+      );
     }
 
     await sql`
       INSERT INTO categories (id, name, slug, description, image, display_order, active)
-      VALUES (${id}, ${name.trim()}, ${cleanSlug}, ${description || ""}, ${cleanImage}, ${cleanOrder}, ${cleanActive})
+      VALUES (${id}, ${cleanName}, ${cleanSlug}, ${description || ""}, ${cleanImage}, ${cleanOrder}, ${cleanActive})
     `;
+
+    revalidateStorefrontCategoryPaths([cleanSlug]);
 
     return NextResponse.json({
       success: true,
       message: "Category created successfully",
       category: {
         id,
-        name: name.trim(),
+        name: cleanName,
         slug: cleanSlug,
         description: description || "",
         image: cleanImage,
@@ -98,9 +118,12 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const body = await request.json();

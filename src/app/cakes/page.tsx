@@ -51,13 +51,6 @@ export const metadata: Metadata = {
   },
 };
 
-const CAKE_TABS = [
-  { id: "all", label: "All Items" },
-  { id: "birthday", label: "Birthday" },
-  { id: "anniversary", label: "Anniversary" },
-  { id: "chocolate", label: "Chocolate Cakes" },
-];
-
 export default async function CakesCategoryPage() {
   const cakeProducts = await getStorefrontCategoryProducts("cakes");
   const cakeTabs = await getCategoryFilterTabs("cakes");

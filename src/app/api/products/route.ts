@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser, requireAdminAuth } from "@/lib/auth/jwt";
+import { ensureCategoryRecord, revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
 export const dynamic = "force-dynamic";
 
@@ -396,26 +397,11 @@ export async function POST(request: Request) {
     }
 
     // Ensure category exists in categories table if newly created inline
-    if (categoryId && categoryId.startsWith("cat-")) {
-      const existingCategory = await sql`SELECT id FROM categories WHERE id = ${categoryId} OR slug = ${categoryId.replace(/^cat-/, "")} LIMIT 1`;
-      if (!existingCategory || existingCategory.length === 0) {
-        const catSlug = categoryId.replace(/^cat-/, "");
-        const catName = catSlug
-          .split("-")
-          .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(" ");
-        const catImg = imageArray[0] || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg";
-        try {
-          await sql`
-            INSERT INTO categories (id, name, slug, description, image, display_order, active)
-            VALUES (${categoryId}, ${catName}, ${catSlug}, ${`${catName} collection`}, ${catImg}, 99, 1)
-            ON CONFLICT (id) DO NOTHING
-          `;
-        } catch (catErr) {
-          console.warn("Auto-insert category warning:", catErr);
-        }
-      }
-    }
+    const resolvedCategoryId = await ensureCategoryRecord({
+      categoryId,
+      categoryName: body.newCategoryName || body.categoryName,
+      image: imageArray[0],
+    }) || categoryId || "cat-flower-bouquet";
 
     await sql`
       INSERT INTO products (
@@ -428,7 +414,7 @@ export async function POST(request: Request) {
         ${id}, ${name.trim()}, ${cleanSlug}, ${description || ""}, ${instructions || ""}, ${shortDescription || ""},
         ${JSON.stringify(imageArray)}, ${numPrice}, ${originalPrice ? Number(originalPrice) : null},
         ${stock !== undefined ? Number(stock) : 45}, ${lowStockThreshold !== undefined ? Number(lowStockThreshold) : 5},
-        ${sku || `SKU-${id.toUpperCase()}`}, ${categoryId || "cat-flower-bouquet"}, ${flowerTypeId || "ft-mixed-flowers"},
+        ${sku || `SKU-${id.toUpperCase()}`}, ${resolvedCategoryId}, ${flowerTypeId || "ft-mixed-flowers"},
         ${occasionId || "occ-birthday"}, ${featured ? 1 : 0}, ${active !== undefined ? (active ? 1 : 0) : 1},
         5.0, 1, ${deliveryInfo || ""},
         ${JSON.stringify(Array.isArray(offers) ? offers : [])},
@@ -448,6 +434,7 @@ export async function POST(request: Request) {
       revalidatePath(`/wreaths/${cleanSlug}`);
       revalidatePath(`/special-occasions/${cleanSlug}`);
       revalidatePath(`/table-decor/${cleanSlug}`);
+      revalidateStorefrontCategoryPaths([resolvedCategoryId]);
     } catch {
       // non-blocking
     }

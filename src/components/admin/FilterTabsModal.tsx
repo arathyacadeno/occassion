@@ -17,6 +17,7 @@ import {
   Layers,
 } from "lucide-react";
 import { useScrollLock } from "@/lib/scrollLock";
+import { useAuth } from "@/context/AuthContext";
 
 export interface FilterTabRecord {
   id: string;
@@ -33,14 +34,17 @@ interface FilterTabsModalProps {
   category: { id: string; name: string; slug: string } | null;
   isOpen: boolean;
   onClose: () => void;
+  onUpdated?: () => void;
 }
 
 export default function FilterTabsModal({
   category,
   isOpen,
   onClose,
+  onUpdated,
 }: FilterTabsModalProps) {
   useScrollLock(isOpen);
+  const { getAuthHeaders } = useAuth();
 
   const [tabs, setTabs] = useState<FilterTabRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +83,8 @@ export default function FilterTabsModal({
         `/api/admin/category-tabs?category=${encodeURIComponent(category.slug)}&category_id=${encodeURIComponent(category.id)}&_t=${Date.now()}`,
         {
           cache: "no-store",
-          headers: { "Cache-Control": "no-cache" },
+          credentials: "include",
+          headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
         }
       );
       const data = await res.json();
@@ -126,28 +131,41 @@ export default function FilterTabsModal({
       return;
     }
 
+    const cleanLabel = formLabel.trim();
+    const isDuplicate = tabs.some(
+      (t) =>
+        t.id !== editingTabId &&
+        t.label.trim().toLowerCase() === cleanLabel.toLowerCase()
+    );
+    if (isDuplicate) {
+      showToast(`Category "${cleanLabel}" already exists`, true);
+      return;
+    }
+
     setSaving(true);
     try {
       if (isEditing && editingTabId) {
         // Update existing tab
         const res = await fetch("/api/admin/category-tabs", {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           body: JSON.stringify({
             id: editingTabId,
-            label: formLabel.trim(),
+            label: cleanLabel,
             keywords: formKeywords.trim(),
           }),
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Tab "${formLabel.trim()}" updated successfully!`);
+          showToast(`Tab "${cleanLabel}" updated successfully!`);
           setIsEditing(false);
           setEditingTabId(null);
           setFormLabel("");
           setFormKeywords("");
           fetchTabs();
           notifyStorefrontSync();
+          onUpdated?.();
         } else {
           showToast(data.error || "Failed to update tab", true);
         }
@@ -155,22 +173,24 @@ export default function FilterTabsModal({
         // Create new tab
         const res = await fetch("/api/admin/category-tabs", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           body: JSON.stringify({
             category_id: category.id,
             category_slug: category.slug,
-            label: formLabel.trim(),
+            label: cleanLabel,
             keywords: formKeywords.trim(),
             display_order: tabs.length + 1,
           }),
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Tab "${formLabel.trim()}" added successfully!`);
+          showToast(`Tab "${cleanLabel}" added successfully!`);
           setFormLabel("");
           setFormKeywords("");
           fetchTabs();
           notifyStorefrontSync();
+          onUpdated?.();
         } else {
           showToast(data.error || "Failed to add tab", true);
         }
@@ -194,12 +214,15 @@ export default function FilterTabsModal({
     try {
       const res = await fetch(`/api/admin/category-tabs?id=${encodeURIComponent(tab.id)}`, {
         method: "DELETE",
+        credentials: "include",
+        headers: getAuthHeaders(),
       });
       const data = await res.json();
       if (data.success) {
         showToast(`Tab "${tab.label}" deleted`);
         fetchTabs();
         notifyStorefrontSync();
+        onUpdated?.();
       } else {
         showToast(data.error || "Failed to delete tab", true);
       }
@@ -226,13 +249,15 @@ export default function FilterTabsModal({
     try {
       await fetch("/api/admin/category-tabs", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({
           category_slug: category?.slug,
           tabs: updated.map((t) => ({ id: t.id, display_order: t.display_order })),
         }),
       });
       notifyStorefrontSync();
+      onUpdated?.();
     } catch {
       showToast("Failed to save reordering", true);
       fetchTabs();

@@ -59,6 +59,13 @@ export function mapDbToProduct(dbProduct: any): Product {
   else if (nameAndDesc.includes("bamboo")) basketType = "bamboo";
   else if (nameAndDesc.includes("container") || nameAndDesc.includes("conatiner")) basketType = "container";
 
+  const additionalCategoryIds = Array.isArray(attrs?.additionalCategoryIds)
+    ? attrs.additionalCategoryIds.map((c: any) => String(c).trim()).filter(Boolean)
+    : [];
+  const filterCategories = Array.isArray(attrs?.filterCategories)
+    ? attrs.filterCategories.map((c: any) => String(c).trim()).filter(Boolean)
+    : [];
+
   // When a product has 5 images (1 main display + 4 side angle views):
   // images[0] is the primary storefront card image.
   // images.slice(1) are the 4 side-angle views for the product gallery.
@@ -88,6 +95,8 @@ export function mapDbToProduct(dbProduct: any): Product {
     display_order: dbProduct.display_order != null ? Number(dbProduct.display_order) : undefined,
     basketType: dbProduct.basket_type || basketType,
     stock: dbProduct.stock != null ? Number(dbProduct.stock) : undefined,
+    additionalCategoryIds,
+    filterCategories,
   };
 }
 
@@ -130,6 +139,50 @@ export async function getProduct(category: string, slug: string): Promise<Produc
   if (catalogProduct) return catalogProduct;
 
   return null;
+}
+
+function singleCategoryMatchesType(rawCategoryId: string, categoryType: string): boolean {
+  const cat = (rawCategoryId || "").toLowerCase().trim().replace(/^cat-/, "");
+  if (!cat) return false;
+
+  if (categoryType === "flower-bouquets" || categoryType === "bouquets") {
+    return cat === "flower-bouquet" || cat === "flower-bouquets" || cat === "bouquet" || cat === "bouquets";
+  }
+  if (categoryType === "flower-baskets" || categoryType === "baskets") {
+    return cat === "flower-basket" || cat === "flower-baskets" || cat === "basket" || cat === "baskets";
+  }
+  if (categoryType === "cakes") {
+    return cat === "cakes" || cat === "cake";
+  }
+  if (categoryType === "table-decor") {
+    return cat === "table-decor" || cat === "decor" || cat === "table-decorations";
+  }
+  if (categoryType === "wreaths") {
+    return cat === "wreath" || cat === "wreaths";
+  }
+  if (categoryType === "special-occasions") {
+    return cat.includes("occ") || cat === "special-occasions";
+  }
+  const cleanType = categoryType.toLowerCase().trim().replace(/^cat-/, "");
+  return cat === cleanType;
+}
+
+function rowMatchesCategoryType(row: any, categoryType: string): boolean {
+  if (singleCategoryMatchesType(row.category_id, categoryType)) return true;
+
+  let attrs: Record<string, any> = {};
+  try {
+    attrs = typeof row.attributes === "string" ? JSON.parse(row.attributes || "{}") : (row.attributes || {});
+  } catch {
+    attrs = {};
+  }
+
+  if (Array.isArray(attrs?.additionalCategoryIds)) {
+    return attrs.additionalCategoryIds.some((cid: any) =>
+      singleCategoryMatchesType(String(cid || ""), categoryType)
+    );
+  }
+  return false;
 }
 
 export async function getStorefrontCategoryProducts(categoryType: string): Promise<Product[]> {
@@ -234,6 +287,9 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
       if (dbMatch.active === 0 || dbMatch.status === "draft" || dbMatch.status === "archived") {
         continue;
       }
+      if (dbMatch.category_id && !rowMatchesCategoryType(dbMatch, categoryType)) {
+        continue;
+      }
       const mapped = mapDbToProduct(dbMatch);
       updatedBaseProducts.push({
         ...bp,
@@ -265,24 +321,7 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
       continue;
     }
 
-    const cat = (row.category_id || "").toLowerCase().replace(/^cat-/, "");
-    const name = (row.name || "").toLowerCase();
-    const desc = (row.description || "").toLowerCase();
-
-    let matchesCategory = false;
-    if (categoryType === "flower-bouquets" || categoryType === "bouquets") {
-      matchesCategory = cat === "flower-bouquet" || cat === "bouquet";
-    } else if (categoryType === "flower-baskets" || categoryType === "baskets") {
-      matchesCategory = cat === "flower-basket" || cat === "basket";
-    } else if (categoryType === "cakes") {
-      matchesCategory = cat === "cakes" || cat === "cake";
-    } else if (categoryType === "table-decor") {
-      matchesCategory = cat === "table-decor" || cat === "decor";
-    } else if (categoryType === "wreaths") {
-      matchesCategory = cat === "wreath" || cat === "wreaths";
-    } else if (categoryType === "special-occasions") {
-      matchesCategory = cat.includes("occ") || cat === "special-occasions";
-    }
+    const matchesCategory = rowMatchesCategoryType(row, categoryType);
 
     if (!matchesCategory) {
       continue;

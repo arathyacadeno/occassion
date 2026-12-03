@@ -5,6 +5,10 @@ import CategoryPage from "@/components/CategoryPage";
 import { sql } from "@/lib/db/neon";
 import { Product } from "@/data/catalog";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
+import { getCategoryFilterTabs } from "@/lib/categoryTabs";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -87,16 +91,41 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
   const catName = category?.name || cleanSlug.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
   const catDesc = category?.description || `Explore handcrafted ${catName} curated with fresh blooms and boutique designs.`;
 
-  // Query products belonging to this category from Neon PostgreSQL
+  // Query products belonging to this category (primary or additionalCategoryIds) from Neon PostgreSQL
   let rawProducts: any[] = [];
   try {
-    rawProducts = await sql`
+    const slugPattern = `%${cleanSlug}%`;
+    const candidateRows = await sql`
       SELECT p.* FROM products p
-      WHERE (p.category_id = ${catId} OR p.category_id = ${cleanSlug} OR p.category_id = ${`cat-${cleanSlug}`})
+      WHERE (
+        p.category_id = ${catId}
+        OR p.category_id = ${cleanSlug}
+        OR p.category_id = ${`cat-${cleanSlug}`}
+        OR (p.attributes IS NOT NULL AND p.attributes ILIKE ${slugPattern})
+      )
         AND p.active = 1
         AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
       ORDER BY p.featured DESC, p.created_at DESC
     `;
+
+    const matchKeys = new Set([
+      catId.toLowerCase(),
+      cleanSlug,
+      `cat-${cleanSlug}`,
+    ]);
+    rawProducts = (candidateRows || []).filter((p: any) => {
+      const primary = String(p.category_id || "").toLowerCase().trim();
+      if (matchKeys.has(primary)) return true;
+      try {
+        const attrs = typeof p.attributes === "string" ? JSON.parse(p.attributes || "{}") : (p.attributes || {});
+        if (Array.isArray(attrs?.additionalCategoryIds)) {
+          return attrs.additionalCategoryIds.some((cid: any) =>
+            matchKeys.has(String(cid || "").toLowerCase().trim())
+          );
+        }
+      } catch {}
+      return false;
+    });
   } catch (e) {
     console.error("Neon category products query error:", e);
   }
@@ -104,6 +133,8 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
   if (!category && (!rawProducts || rawProducts.length === 0)) {
     notFound();
   }
+
+  const dynamicTabs = await getCategoryFilterTabs(cleanSlug);
 
   const products: Product[] = (rawProducts || []).map((p) => {
     let parsedImages: string[] = [];
@@ -133,6 +164,13 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
       parsedIncludes = p.includes;
     }
 
+    let parsedAttrs: Record<string, any> = {};
+    try {
+      parsedAttrs = typeof p.attributes === "string" ? JSON.parse(p.attributes || "{}") : (p.attributes || {});
+    } catch {
+      parsedAttrs = {};
+    }
+
     const catType: Product["category"] =
       p.type === "cakes" || p.type === "cake" ? "cakes" :
       p.type === "table-decor" || p.type === "decor" ? "table-decor" :
@@ -158,6 +196,12 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
       deliveryInfo: p.delivery_info || "Same-day Calicut express delivery available",
       offers: parsedOffers,
       includes: parsedIncludes,
+      additionalCategoryIds: Array.isArray(parsedAttrs?.additionalCategoryIds)
+        ? parsedAttrs.additionalCategoryIds
+        : [],
+      filterCategories: Array.isArray(parsedAttrs?.filterCategories)
+        ? parsedAttrs.filterCategories
+        : [],
     };
   });
 
@@ -176,9 +220,8 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
         title={catName}
         description={catDesc}
         products={products}
-        filterTabs={[
-          { id: "all", label: "All Items" },
-        ]}
+        filterTabs={dynamicTabs}
+        categorySlug={cleanSlug}
       />
     </>
   );

@@ -99,6 +99,15 @@ export default function CategoryPage({
   );
   const [searchParam, setSearchParam] = useState<string>(initialSearch || "");
 
+  // Ensure active filter falls back cleanly if a previously selected tab was deleted
+  useEffect(() => {
+    if (tabs.length === 0) return;
+    const exists = tabs.some((t) => t.id.toLowerCase() === activeFilterId.toLowerCase());
+    if (!exists) {
+      setActiveFilterId(tabs[0].id);
+    }
+  }, [tabs, activeFilterId]);
+
   // Sync tab with URL search parameter if present (e.g. /flower-bouquets?tab=roses or ?flower=roses or ?search=cake)
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -234,7 +243,24 @@ export default function CategoryPage({
       }
 
       return products.filter((p) => {
-        const text = `${p.name} ${p.description ?? ""} ${p.slug ?? ""} ${p.badge ?? ""}`.toLowerCase();
+        const text = `${p.name} ${p.shortDescription ?? ""} ${p.description ?? ""} ${p.slug ?? ""} ${p.badge ?? ""}`.toLowerCase();
+
+        // 0. Explicit product-to-category/tab assignments from Admin Panel
+        if (Array.isArray(p.filterCategories) && p.filterCategories.length > 0) {
+          const targetKeys = new Set<string>([f]);
+          if (matchedTab?.id) targetKeys.add(matchedTab.id.toLowerCase().trim());
+          if (matchedTab?.label) {
+            const lbl = matchedTab.label.toLowerCase().trim();
+            targetKeys.add(lbl);
+            targetKeys.add(lbl.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+          }
+          const assignedMatch = p.filterCategories.some((fc) => {
+            const normFc = String(fc || "").toLowerCase().trim();
+            const slugFc = normFc.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+            return targetKeys.has(normFc) || targetKeys.has(slugFc);
+          });
+          if (assignedMatch) return true;
+        }
 
         // 1. Dynamic Match Keywords: products matching any tab keyword display automatically
         if (kwList.length > 0) {
@@ -524,7 +550,7 @@ export default function CategoryPage({
       if (imgKey) seenImages.add(imgKey);
       return true;
     });
-  }, [activeFilterId, products, searchParam]);
+  }, [activeFilterId, products, searchParam, tabs]);
 
   return (
     <div className={styles.pageWrapper}>

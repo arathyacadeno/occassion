@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { requireAdminAuth } from "@/lib/auth/jwt";
+import { revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
 export async function GET(
   _request: Request,
@@ -42,9 +43,12 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const { id } = await params;
@@ -65,7 +69,19 @@ export async function PUT(
     };
 
     if (body.name !== undefined) {
-      updates.push(`name = ${addParam(body.name.trim())}`);
+      const cleanName = String(body.name || "").trim();
+      if (!cleanName) {
+        return NextResponse.json({ success: false, error: "Category name cannot be empty" }, { status: 400 });
+      }
+      const dupName = await sql`
+        SELECT id FROM categories
+        WHERE LOWER(TRIM(name)) = LOWER(TRIM(${cleanName})) AND id != ${category.id}
+        LIMIT 1
+      `;
+      if (dupName && dupName.length > 0) {
+        return NextResponse.json({ success: false, error: `Category "${cleanName}" already exists.` }, { status: 409 });
+      }
+      updates.push(`name = ${addParam(cleanName)}`);
     }
 
     if (body.slug !== undefined) {
@@ -102,6 +118,8 @@ export async function PUT(
     const idPlaceholder = addParam(category.id);
     await sql.query(`UPDATE categories SET ${updates.join(", ")} WHERE id = ${idPlaceholder}`, values);
 
+    revalidateStorefrontCategoryPaths([category.slug, body.slug]);
+
     return NextResponse.json({ success: true, message: "Category updated successfully" });
   } catch (error: any) {
     console.error("Category update error:", error);
@@ -114,9 +132,12 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = getAuthenticatedUser(request);
-    if (!auth || auth.role !== "admin") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
+    const authResult = await requireAdminAuth(request);
+    if (!authResult.ok || !authResult.user) {
+      return NextResponse.json(
+        { success: false, error: authResult.error || "Forbidden: Admin access required" },
+        { status: authResult.status }
+      );
     }
 
     const { id } = await params;
@@ -145,6 +166,8 @@ export async function DELETE(
 
     // Delete category
     await sql`DELETE FROM categories WHERE id = ${category.id}`;
+    await sql`DELETE FROM category_filter_tabs WHERE category_id = ${category.id} OR category_slug = ${category.slug}`;
+    revalidateStorefrontCategoryPaths([category.slug]);
 
     return NextResponse.json({
       success: true,

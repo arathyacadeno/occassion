@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser, requireAdminAuth } from "@/lib/auth/jwt";
 import { ADDON_PRODUCTS } from "@/data/addons";
+import { ensureCategoryRecord, revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
 export async function GET(
   _request: Request,
@@ -349,8 +350,15 @@ export async function PUT(
       };
       updates.push(`attributes = ${addParam(JSON.stringify(mergedAttrs))}`);
     }
+    let resolvedCategoryId = body.categoryId;
     if (body.categoryId !== undefined) {
-      updates.push(`category_id = ${addParam(body.categoryId)}`);
+      resolvedCategoryId =
+        (await ensureCategoryRecord({
+          categoryId: body.categoryId,
+          categoryName: body.newCategoryName || body.categoryName,
+          image: Array.isArray(body.images) ? body.images[0] : undefined,
+        })) || body.categoryId;
+      updates.push(`category_id = ${addParam(resolvedCategoryId)}`);
     }
     if (body.addonCategory !== undefined || body.addon_category !== undefined) {
       const catVal = body.addonCategory ?? body.addon_category;
@@ -379,6 +387,14 @@ export async function PUT(
         revalidatePath(`/special-occasions/${s}`);
         revalidatePath(`/table-decor/${s}`);
       }
+      const extraCats: string[] = [
+        product.category_id,
+        resolvedCategoryId,
+        ...(Array.isArray(body.attributes?.additionalCategoryIds)
+          ? body.attributes.additionalCategoryIds
+          : []),
+      ].filter(Boolean);
+      revalidateStorefrontCategoryPaths(extraCats);
     } catch {
       // non-blocking
     }

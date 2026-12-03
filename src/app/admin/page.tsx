@@ -612,14 +612,23 @@ export default function AdminPage() {
           const normCatSlug = pCatSlug.replace(/^cat-/, "").replace(/s$/, "");
           const normCatName = pCatName.replace(/s$/, "");
 
-          const matches =
+          const matchesPrimary =
             pCatId === filterVal ||
             pCatSlug === filterVal ||
             normCatId === filterNorm ||
             normCatSlug === filterNorm ||
             (normCatName !== "" && normCatName === filterNorm);
 
-          if (!matches) return false;
+          const additionalCats: string[] = Array.isArray(p.attributes?.additionalCategoryIds)
+            ? p.attributes.additionalCategoryIds
+            : [];
+          const matchesAdditional = additionalCats.some((cid) => {
+            const cLower = String(cid || "").toLowerCase();
+            const cNorm = cLower.replace(/^cat-/, "").replace(/s$/, "");
+            return cLower === filterVal || cNorm === filterNorm;
+          });
+
+          if (!matchesPrimary && !matchesAdditional) return false;
         }
 
         if (productFlowerTypeFilter !== "all") {
@@ -2227,6 +2236,7 @@ export default function AdminPage() {
           ]}
           flowerTypes={flowerTypesList}
           onSave={handleCreateOrUpdateProduct}
+          onCategoriesUpdated={fetchAdminData}
         />
 
         <DeleteConfirmModal

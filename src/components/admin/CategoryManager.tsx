@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useScrollLock } from "@/lib/scrollLock";
+import { useAuth } from "@/context/AuthContext";
 import {
   Layers,
   Plus,
@@ -17,7 +18,7 @@ import {
   ShoppingBag,
   Tag,
 } from "lucide-react";
-import FilterTabsModal from "@/components/admin/FilterTabsModal";
+import FilterTabsModal, { FilterTabRecord } from "@/components/admin/FilterTabsModal";
 
 interface Category {
   id: string;
@@ -37,9 +38,58 @@ interface CategoryManagerProps {
 }
 
 export default function CategoryManager({ categories, onRefresh, onManageOrder }: CategoryManagerProps) {
+  const { getAuthHeaders } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [filterTabsModalCategory, setFilterTabsModalCategory] = useState<Category | null>(null);
+
+  // Dynamic Cake Categories (Storefront Filter Tabs) state
+  const [cakeTabs, setCakeTabs] = useState<FilterTabRecord[]>([]);
+  const [cakeTabsLoading, setCakeTabsLoading] = useState(false);
+  const [cakeTabNameInput, setCakeTabNameInput] = useState("");
+  const [cakeTabKeywordsInput, setCakeTabKeywordsInput] = useState("");
+  const [editingCakeTab, setEditingCakeTab] = useState<FilterTabRecord | null>(null);
+  const [savingCakeTab, setSavingCakeTab] = useState(false);
+  const [cakeTabError, setCakeTabError] = useState<string | null>(null);
+
+  const notifyCakeTabsUpdated = () => {
+    if (typeof window !== "undefined") {
+      try {
+        window.dispatchEvent(
+          new CustomEvent("occasions:category-tabs-updated", {
+            detail: { categorySlug: "cakes" },
+          })
+        );
+        localStorage.setItem("occasions_tabs_updated", Date.now().toString());
+      } catch {}
+    }
+  };
+
+  const fetchCakeTabs = useCallback(async () => {
+    setCakeTabsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/admin/category-tabs?category=cakes&category_id=cat-cakes&_t=${Date.now()}`,
+        {
+          cache: "no-store",
+          credentials: "include",
+          headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (data.success && Array.isArray(data.tabs)) {
+        setCakeTabs(data.tabs);
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setCakeTabsLoading(false);
+    }
+  }, [getAuthHeaders]);
+
+  useEffect(() => {
+    fetchCakeTabs();
+  }, [fetchCakeTabs]);
 
   // Form State
   const [name, setName] = useState("");
@@ -109,6 +159,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
 
       const res = await fetch("/api/admin/upload", {
         method: "POST",
+        headers: getAuthHeaders(),
         body: formData,
         credentials: "include",
       });
@@ -136,11 +187,22 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
       return;
     }
 
+    const cleanName = name.trim();
+    const isDuplicate = categories.some(
+      (c) =>
+        c.id !== editingCategory?.id &&
+        c.name.trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (isDuplicate) {
+      setError(`Category "${cleanName}" already exists.`);
+      return;
+    }
+
     setSaving(true);
     try {
       const cleanSlug = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
       const payload = {
-        name: name.trim(),
+        name: cleanName,
         slug: cleanSlug,
         description: description.trim(),
         image: image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg",
@@ -155,7 +217,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
 
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(payload),
         credentials: "include",
       });
@@ -181,7 +243,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
     try {
       const res = await fetch(`/api/categories/${encodeURIComponent(cat.id)}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify({ active: nextActive }),
         credentials: "include",
       });
@@ -210,6 +272,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
     try {
       const res = await fetch(`/api/categories/${encodeURIComponent(categoryToDelete.id)}`, {
         method: "DELETE",
+        headers: getAuthHeaders(),
         credentials: "include",
       });
 
@@ -226,6 +289,98 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
       setDeleteError(err.message || "Failed to delete category");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleSaveCakeTab = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCakeTabError(null);
+    const cleanLabel = cakeTabNameInput.trim();
+    if (!cleanLabel) {
+      setCakeTabError("Cake category name is required.");
+      return;
+    }
+
+    const dup = cakeTabs.some(
+      (t) =>
+        t.id !== editingCakeTab?.id &&
+        t.label.trim().toLowerCase() === cleanLabel.toLowerCase()
+    );
+    if (dup) {
+      setCakeTabError(`Cake category "${cleanLabel}" already exists.`);
+      return;
+    }
+
+    setSavingCakeTab(true);
+    try {
+      const isEdit = Boolean(editingCakeTab);
+      const res = await fetch("/api/admin/category-tabs", {
+        method: isEdit ? "PUT" : "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        body: JSON.stringify(
+          isEdit
+            ? {
+                id: editingCakeTab!.id,
+                label: cleanLabel,
+                keywords: cakeTabKeywordsInput.trim(),
+              }
+            : {
+                category_id: "cat-cakes",
+                category_slug: "cakes",
+                label: cleanLabel,
+                keywords: cakeTabKeywordsInput.trim(),
+                display_order: cakeTabs.length + 1,
+              }
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success) {
+        setCakeTabError(data.error || "Failed to save cake category.");
+        return;
+      }
+      setSuccessMsg(
+        `✓ Cake category '${cleanLabel}' ${isEdit ? "updated" : "added"} successfully`
+      );
+      setTimeout(() => setSuccessMsg(null), 4000);
+      setEditingCakeTab(null);
+      setCakeTabNameInput("");
+      setCakeTabKeywordsInput("");
+      await fetchCakeTabs();
+      notifyCakeTabsUpdated();
+    } catch {
+      setCakeTabError("Network error saving cake category.");
+    } finally {
+      setSavingCakeTab(false);
+    }
+  };
+
+  const handleDeleteCakeTab = async (tab: FilterTabRecord) => {
+    if (tab.tab_id === "all") return;
+    if (!window.confirm(`Delete cake category "${tab.label}"?`)) return;
+    setCakeTabError(null);
+    try {
+      const res = await fetch(`/api/admin/category-tabs?id=${encodeURIComponent(tab.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.success) {
+        setCakeTabError(data.error || "Failed to delete cake category.");
+        return;
+      }
+      setSuccessMsg(`✓ Cake category '${tab.label}' deleted successfully`);
+      setTimeout(() => setSuccessMsg(null), 4000);
+      if (editingCakeTab?.id === tab.id) {
+        setEditingCakeTab(null);
+        setCakeTabNameInput("");
+        setCakeTabKeywordsInput("");
+      }
+      await fetchCakeTabs();
+      notifyCakeTabsUpdated();
+    } catch {
+      setCakeTabError("Network error deleting cake category.");
     }
   };
 
@@ -467,6 +622,210 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
             )))}
           </tbody>
         </table>
+      </div>
+
+      {/* Dynamic Cake Categories (Storefront Filter Tabs) Section */}
+      <div
+        style={{
+          marginTop: 28,
+          padding: 20,
+          borderRadius: 14,
+          border: "1px solid #fbcfe8",
+          background: "#fdf2f8",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+          <div>
+            <h3 style={{ fontFamily: "var(--font-serif)", color: "#831843", fontSize: "1.15rem", margin: "0 0 2px" }}>
+              Cake Categories (Frontend Filter Tabs)
+            </h3>
+            <p style={{ margin: 0, fontSize: "0.82rem", color: "#64748b" }}>
+              Add, rename, or delete cake filter categories displayed on the Cakes page.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const cakeCat = categories.find((c) => c.slug === "cakes" || c.id === "cat-cakes") || {
+                id: "cat-cakes",
+                name: "Cakes",
+                slug: "cakes",
+              };
+              setFilterTabsModalCategory(cakeCat);
+            }}
+            style={{
+              padding: "7px 14px",
+              borderRadius: 8,
+              border: "1px solid #f472b6",
+              background: "#ffffff",
+              color: "#be185d",
+              fontSize: "0.82rem",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Reorder / Advanced Tabs
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSaveCakeTab}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 10,
+            alignItems: "center",
+            marginBottom: 14,
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Category name (e.g. Celebration Cake, Red Velvet)"
+            value={cakeTabNameInput}
+            onChange={(e) => setCakeTabNameInput(e.target.value)}
+            style={{
+              flex: "1 1 220px",
+              padding: "9px 12px",
+              borderRadius: 8,
+              border: "1px solid #f472b6",
+              background: "#ffffff",
+              fontSize: "0.88rem",
+            }}
+          />
+          <input
+            type="text"
+            placeholder="Match keywords (optional, e.g. celebration, red velvet)"
+            value={cakeTabKeywordsInput}
+            onChange={(e) => setCakeTabKeywordsInput(e.target.value)}
+            style={{
+              flex: "1 1 220px",
+              padding: "9px 12px",
+              borderRadius: 8,
+              border: "1px solid #e2e8f0",
+              background: "#ffffff",
+              fontSize: "0.88rem",
+            }}
+          />
+          <button
+            type="submit"
+            disabled={savingCakeTab}
+            style={{
+              padding: "9px 16px",
+              borderRadius: 8,
+              border: "none",
+              background: "#db2777",
+              color: "#ffffff",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            {editingCakeTab ? <Check size={15} /> : <Plus size={15} />}
+            <span>{savingCakeTab ? "Saving..." : editingCakeTab ? "Update Category" : "Add Cake Category"}</span>
+          </button>
+          {editingCakeTab && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCakeTab(null);
+                setCakeTabNameInput("");
+                setCakeTabKeywordsInput("");
+                setCakeTabError(null);
+              }}
+              style={{
+                padding: "9px 12px",
+                borderRadius: 8,
+                border: "1px solid #cbd5e1",
+                background: "#ffffff",
+                color: "#475569",
+                fontSize: "0.82rem",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          )}
+        </form>
+
+        {cakeTabError && (
+          <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "0.82rem", fontWeight: 600 }}>
+            {cakeTabError}
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {cakeTabsLoading ? (
+            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>Loading cake categories...</span>
+          ) : cakeTabs.length === 0 ? (
+            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>No cake categories found.</span>
+          ) : (
+            cakeTabs.map((tab) => {
+              const isAll = tab.tab_id === "all";
+              const isBeingEdited = editingCakeTab?.id === tab.id;
+              return (
+                <div
+                  key={tab.id}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 12px",
+                    borderRadius: 999,
+                    background: isBeingEdited ? "#db2777" : "#ffffff",
+                    color: isBeingEdited ? "#ffffff" : "#1e293b",
+                    border: "1px solid #fbcfe8",
+                    fontSize: "0.84rem",
+                    fontWeight: 600,
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+                  }}
+                >
+                  <span>{tab.label}</span>
+                  <button
+                    type="button"
+                    title={`Edit "${tab.label}"`}
+                    onClick={() => {
+                      setEditingCakeTab(tab);
+                      setCakeTabNameInput(tab.label);
+                      setCakeTabKeywordsInput(tab.keywords || "");
+                      setCakeTabError(null);
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 2,
+                      cursor: "pointer",
+                      color: isBeingEdited ? "#ffffff" : "#64748b",
+                      display: "inline-flex",
+                    }}
+                  >
+                    <Edit size={13} />
+                  </button>
+                  {!isAll && (
+                    <button
+                      type="button"
+                      title={`Delete "${tab.label}"`}
+                      onClick={() => handleDeleteCakeTab(tab)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 2,
+                        cursor: "pointer",
+                        color: isBeingEdited ? "#ffffff" : "#dc2626",
+                        display: "inline-flex",
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
       {/* Add / Edit Category Modal */}
@@ -760,6 +1119,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         category={filterTabsModalCategory}
         isOpen={!!filterTabsModalCategory}
         onClose={() => setFilterTabsModalCategory(null)}
+        onUpdated={fetchCakeTabs}
       />
     </div>
   );
