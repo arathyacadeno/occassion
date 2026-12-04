@@ -5,6 +5,13 @@ import MediaLibrary from "@/components/admin/MediaLibrary";
 import { useScrollLock } from "@/lib/scrollLock";
 import { useAuth } from "@/context/AuthContext";
 import {
+  AllCustomOptionsConfig,
+  CakeWeightOption,
+  ProductCustomOptions,
+  resolveProductCategoryKey,
+  slugifyOptionKey,
+} from "@/lib/customOptions";
+import {
   X,
   Upload,
   Image as ImageIcon,
@@ -99,13 +106,24 @@ export default function ProductFormModal({
   const [images, setImages] = useState<string[]>([]);
   const [customImageUrl, setCustomImageUrl] = useState("");
 
-  // Category specific attributes
+  // Category specific attributes & dynamic custom options
   const [flavour, setFlavour] = useState("");
   const [cakeWeight, setCakeWeight] = useState("1kg");
   const [egglessAvailable, setEgglessAvailable] = useState(true);
   const [stemPrice, setStemPrice] = useState<number | string>(60);
   const [minStems, setMinStems] = useState<number | string>(12);
   const [maxStems, setMaxStems] = useState<number | string>(42);
+  const [categoryCustomConfig, setCategoryCustomConfig] = useState<AllCustomOptionsConfig | null>(null);
+  const [allowCustomOption, setAllowCustomOption] = useState<boolean>(true);
+  const [useCategoryDefaults, setUseCategoryDefaults] = useState<boolean>(true);
+  const [allowedFlowerIds, setAllowedFlowerIds] = useState<string[]>([]);
+  const [tableCustomUnitPrice, setTableCustomUnitPrice] = useState<string>("");
+  const [tableMinQty, setTableMinQty] = useState<number | string>(6);
+  const [tableMaxQty, setTableMaxQty] = useState<number | string>(500);
+  const [useCustomCakeWeights, setUseCustomCakeWeights] = useState<boolean>(false);
+  const [cakeWeights, setCakeWeights] = useState<CakeWeightOption[]>([]);
+  const [newCakeWeightLabel, setNewCakeWeightLabel] = useState("");
+  const [newCakeWeightPrice, setNewCakeWeightPrice] = useState("");
 
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
@@ -319,6 +337,38 @@ export default function ProductFormModal({
       setStemPrice(attrs?.stemPrice ?? 60);
       setMinStems(attrs?.minStems ?? 12);
       setMaxStems(attrs?.maxStems ?? 42);
+
+      const savedCustom: ProductCustomOptions | undefined = attrs?.customOptions;
+      setAllowCustomOption(savedCustom?.allowCustom !== false);
+      setUseCategoryDefaults(savedCustom?.useCategoryDefaults !== false);
+      setAllowedFlowerIds(
+        Array.isArray(savedCustom?.allowedFlowerIds)
+          ? savedCustom.allowedFlowerIds
+          : []
+      );
+      if (savedCustom?.customPricePerFlower != null) {
+        setStemPrice(savedCustom.customPricePerFlower);
+      }
+      if (savedCustom?.minFlowers != null) {
+        setMinStems(savedCustom.minFlowers);
+      }
+      if (savedCustom?.maxFlowers != null) {
+        setMaxStems(savedCustom.maxFlowers);
+      }
+      setTableCustomUnitPrice(
+        savedCustom?.customPricePerUnit != null
+          ? String(savedCustom.customPricePerUnit)
+          : ""
+      );
+      setTableMinQty(savedCustom?.minQty ?? 6);
+      setTableMaxQty(savedCustom?.maxQty ?? 500);
+      if (Array.isArray(savedCustom?.weights) && savedCustom.weights.length > 0) {
+        setUseCustomCakeWeights(true);
+        setCakeWeights(savedCustom.weights);
+      } else {
+        setUseCustomCakeWeights(false);
+        setCakeWeights([]);
+      }
     } else {
       // Reset for new product
       setName("");
@@ -361,6 +411,16 @@ export default function ProductFormModal({
       setStemPrice(60);
       setMinStems(12);
       setMaxStems(42);
+      setAllowCustomOption(true);
+      setUseCategoryDefaults(true);
+      setAllowedFlowerIds([]);
+      setTableCustomUnitPrice("");
+      setTableMinQty(6);
+      setTableMaxQty(500);
+      setUseCustomCakeWeights(false);
+      setCakeWeights([]);
+      setNewCakeWeightLabel("");
+      setNewCakeWeightPrice("");
     }
     setError(null);
     setUploadError(null);
@@ -370,6 +430,18 @@ export default function ProductFormModal({
     setNewFilterCatName("");
     setCategoryActionError(null);
   }, [isOpen, product]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch(`/api/custom-options?all=true&_t=${Date.now()}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.success && d.options) {
+          setCategoryCustomConfig(d.options);
+        }
+      })
+      .catch(() => null);
+  }, [isOpen]);
 
   useEffect(() => {
     setLocalCategories(categories);
@@ -690,15 +762,85 @@ export default function ProductFormModal({
 
     setSaving(true);
     try {
+      const selectedCatObj = localCategories.find((c) => c.id === categoryId);
+      const customCategoryKey =
+        resolveProductCategoryKey({
+          id: product?.id,
+          slug: product?.slug,
+          name,
+          categoryId,
+          categorySlug: selectedCatObj?.slug,
+          categoryLabel: selectedCatObj?.name,
+        }) ||
+        (type === "cake"
+          ? "cakes"
+          : type === "basket"
+          ? "flower-basket"
+          : type === "decor"
+          ? "table-decor"
+          : type === "flower"
+          ? "flower-bouquet"
+          : null);
+
       const attributes: Record<string, any> = {};
-      if (type === "cake") {
+      if (customCategoryKey === "cakes" || type === "cake") {
         if (flavour) attributes.flavour = flavour;
         attributes.weight = cakeWeight;
         attributes.egglessAvailable = egglessAvailable;
-      } else if (type === "flower") {
+        if (useCustomCakeWeights && cakeWeights.length > 0) {
+          attributes.customOptions = {
+            weights: cakeWeights.map((w, i) => ({
+              id: w.id || slugifyOptionKey(w.label),
+              label: w.label.trim(),
+              price:
+                w.price != null && Number(w.price) >= 0
+                  ? Math.round(Number(w.price))
+                  : Math.round(numPrice * (Number(w.priceMultiplier) || 1)),
+              priceMultiplier: w.priceMultiplier ?? null,
+              active: w.active !== false,
+              isDefault: Boolean(w.isDefault),
+              displayOrder: i + 1,
+            })),
+          } as ProductCustomOptions;
+        } else {
+          attributes.customOptions = undefined;
+        }
+      } else if (
+        customCategoryKey === "flower-bouquet" ||
+        customCategoryKey === "flower-basket" ||
+        type === "flower" ||
+        type === "basket"
+      ) {
+        const minFlw = Math.max(1, Math.round(Number(minStems) || 3));
+        const maxFlw = Math.max(minFlw, Math.round(Number(maxStems) || 100));
         attributes.stemPrice = Number(stemPrice) || 60;
-        attributes.minStems = Number(minStems) || 12;
-        attributes.maxStems = Number(maxStems) || 42;
+        attributes.minStems = minFlw;
+        attributes.maxStems = maxFlw;
+        attributes.customOptions = {
+          allowCustom: allowCustomOption,
+          useCategoryDefaults,
+          customPricePerFlower:
+            !useCategoryDefaults && Number(stemPrice) > 0
+              ? Math.round(Number(stemPrice))
+              : null,
+          minFlowers: !useCategoryDefaults ? minFlw : null,
+          maxFlowers: !useCategoryDefaults ? maxFlw : null,
+          allowedFlowerIds:
+            allowedFlowerIds.length > 0 ? allowedFlowerIds : null,
+        } as ProductCustomOptions;
+      } else if (customCategoryKey === "table-decor" || type === "decor") {
+        const parsedMin = Math.max(1, Math.round(Number(tableMinQty) || 6));
+        const parsedMax = Math.max(parsedMin, Math.round(Number(tableMaxQty) || 500));
+        const parsedUnit =
+          tableCustomUnitPrice.trim() !== ""
+            ? Math.max(0, Math.round(Number(tableCustomUnitPrice) || 0))
+            : null;
+        attributes.customOptions = {
+          allowCustom: allowCustomOption,
+          customPricePerUnit: parsedUnit,
+          minQty: parsedMin,
+          maxQty: parsedMax,
+        } as ProductCustomOptions;
       }
 
       const finalSlug = formatSlug(slug.trim() || name.trim()) || `item-${Date.now().toString().slice(-6)}`;
@@ -2267,101 +2409,431 @@ export default function ProductFormModal({
             )}
           </div>
 
-          {/* Section 5: Category-Specific Attributes */}
-          {type === "cake" && (
-            <div style={{ marginBottom: 28, background: "#fff7ed", padding: 18, borderRadius: 14, border: "1px solid #fed7aa" }}>
-              <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#9a3412", margin: "0 0 12px" }}>
-                🎂 Cake Specific Attributes
-              </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                    Flavour / Profile
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Belgian Truffle, Red Velvet"
-                    value={flavour}
-                    onChange={(e) => setFlavour(e.target.value)}
-                    style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                    Default Weight
-                  </label>
-                  <select
-                    value={cakeWeight}
-                    onChange={(e) => setCakeWeight(e.target.value)}
-                    style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                  >
-                    <option value="0.5kg">0.5 kg (Half kg)</option>
-                    <option value="1kg">1.0 kg</option>
-                    <option value="1.5kg">1.5 kg</option>
-                    <option value="2kg">2.0 kg</option>
-                  </select>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 24 }}>
-                  <input
-                    type="checkbox"
-                    id="egglessCheck"
-                    checked={egglessAvailable}
-                    onChange={(e) => setEgglessAvailable(e.target.checked)}
-                    style={{ width: 18, height: 18, cursor: "pointer" }}
-                  />
-                  <label htmlFor="egglessCheck" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#334155", cursor: "pointer" }}>
-                    Eggless Customization Available
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Section 5: Category-Specific Custom Options & Attributes */}
+          {(() => {
+            const selectedCatObj = localCategories.find((c) => c.id === categoryId);
+            const activeCustomCat =
+              resolveProductCategoryKey({
+                id: product?.id,
+                slug: product?.slug,
+                name,
+                categoryId,
+                categorySlug: selectedCatObj?.slug,
+                categoryLabel: selectedCatObj?.name,
+              }) ||
+              (type === "cake"
+                ? "cakes"
+                : type === "basket"
+                ? "flower-basket"
+                : type === "decor"
+                ? "table-decor"
+                : type === "flower"
+                ? "flower-bouquet"
+                : null);
 
-          {type === "flower" && (
-            <div style={{ marginBottom: 28, background: "#f0fdf4", padding: 18, borderRadius: 14, border: "1px solid #bbf7d0" }}>
-              <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#166534", margin: "0 0 12px" }}>
-                🌸 Flower Stems &amp; Customization Rules
-              </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 14 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                    Stem Price (₹/stem)
-                  </label>
-                  <input
-                    type="number"
-                    min="10"
-                    value={stemPrice}
-                    onChange={(e) => setStemPrice(e.target.value)}
-                    style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                  />
+            if (activeCustomCat === "cakes") {
+              const initWeightsFromCategory = () => {
+                const base = Number(price) || 1000;
+                const catWeights = categoryCustomConfig?.cakes?.weights || [
+                  { id: "500g", label: "500 gm", price: null, priceMultiplier: 0.55, active: true },
+                  { id: "1kg", label: "1 kg", price: null, priceMultiplier: 1.0, active: true, isDefault: true },
+                  { id: "1-5kg", label: "1.5 kg", price: null, priceMultiplier: 1.45, active: true },
+                  { id: "2kg", label: "2 kg", price: null, priceMultiplier: 1.9, active: true },
+                  { id: "2-5kg", label: "2.5 kg", price: null, priceMultiplier: 2.35, active: true },
+                ];
+                setCakeWeights(
+                  catWeights.map((w, i) => ({
+                    ...w,
+                    price:
+                      w.price != null && Number(w.price) > 0
+                        ? Math.round(Number(w.price))
+                        : Math.round(base * (Number(w.priceMultiplier) || 1)),
+                    displayOrder: i + 1,
+                  }))
+                );
+              };
+
+              return (
+                <div style={{ marginBottom: 28, background: "#fff7ed", padding: 18, borderRadius: 14, border: "1px solid #fed7aa" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#9a3412", margin: "0 0 12px" }}>
+                    🎂 Cake Attributes &amp; Dynamic Weight Options
+                  </h3>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 16 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Flavour / Profile
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Belgian Truffle, Red Velvet"
+                        value={flavour}
+                        onChange={(e) => setFlavour(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Default Weight
+                      </label>
+                      <select
+                        value={cakeWeight}
+                        onChange={(e) => setCakeWeight(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                      >
+                        <option value="500g">500 gm</option>
+                        <option value="1kg">1 kg</option>
+                        <option value="1.5kg">1.5 kg</option>
+                        <option value="2kg">2 kg</option>
+                        <option value="2.5kg">2.5 kg</option>
+                      </select>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 24 }}>
+                      <input
+                        type="checkbox"
+                        id="egglessCheck"
+                        checked={egglessAvailable}
+                        onChange={(e) => setEgglessAvailable(e.target.checked)}
+                        style={{ width: 18, height: 18, cursor: "pointer" }}
+                      />
+                      <label htmlFor="egglessCheck" style={{ fontSize: "0.88rem", fontWeight: 600, color: "#334155", cursor: "pointer" }}>
+                        Eggless Customization Available
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Dynamic Per-Weight Pricing */}
+                  <div style={{ background: "#fff", border: "1px solid #fed7aa", borderRadius: 10, padding: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem", fontWeight: 700, color: "#9a3412", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={useCustomCakeWeights}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setUseCustomCakeWeights(checked);
+                            if (checked && cakeWeights.length === 0) {
+                              initWeightsFromCategory();
+                            }
+                          }}
+                        />
+                        <span>Customize Weight Options &amp; Individual Prices for This Cake</span>
+                      </label>
+                      {useCustomCakeWeights && (
+                        <button
+                          type="button"
+                          onClick={initWeightsFromCategory}
+                          style={{ padding: "4px 10px", borderRadius: 6, border: "1px solid #fdba74", background: "#fff7ed", color: "#9a3412", fontSize: "0.75rem", fontWeight: 700, cursor: "pointer" }}
+                        >
+                          Reset from Base Price
+                        </button>
+                      )}
+                    </div>
+
+                    {!useCustomCakeWeights ? (
+                      <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                        Using global Cake weights from Custom Options Setup ({(categoryCustomConfig?.cakes?.weights || []).filter((w) => w.active).map((w) => w.label).join(", ") || "500 gm, 1 kg, 1.5 kg, 2 kg, 2.5 kg"}). Check the box above to set exact ₹ prices or add/disable weights for this cake.
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr auto", gap: 8, alignItems: "end" }}>
+                          <div>
+                            <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 600, color: "#475569", marginBottom: 3 }}>
+                              New Weight (e.g. 3 kg)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. 3 kg"
+                              value={newCakeWeightLabel}
+                              onChange={(e) => setNewCakeWeightLabel(e.target.value)}
+                              style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 600, color: "#475569", marginBottom: 3 }}>
+                              Price (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="e.g. 2800"
+                              value={newCakeWeightPrice}
+                              onChange={(e) => setNewCakeWeightPrice(e.target.value)}
+                              style={{ width: "100%", padding: "6px 10px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: "0.84rem" }}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const lbl = newCakeWeightLabel.trim();
+                              const prc = Number(newCakeWeightPrice);
+                              if (!lbl || isNaN(prc) || prc < 0) return;
+                              const wid = slugifyOptionKey(lbl);
+                              if (cakeWeights.some((w) => w.id === wid || w.label.toLowerCase() === lbl.toLowerCase())) {
+                                setError(`Weight "${lbl}" already exists on this cake.`);
+                                return;
+                              }
+                              setCakeWeights((prev) => [
+                                ...prev,
+                                {
+                                  id: wid,
+                                  label: lbl,
+                                  price: Math.round(prc),
+                                  priceMultiplier: null,
+                                  active: true,
+                                  isDefault: prev.length === 0,
+                                },
+                              ]);
+                              setNewCakeWeightLabel("");
+                              setNewCakeWeightPrice("");
+                            }}
+                            style={{ padding: "7px 12px", borderRadius: 7, border: "none", background: "#db2777", color: "#fff", fontWeight: 700, fontSize: "0.8rem", cursor: "pointer" }}
+                          >
+                            + Add Weight
+                          </button>
+                        </div>
+
+                        {cakeWeights.map((w, idx) => (
+                          <div key={w.id || idx} style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr auto auto auto", gap: 8, alignItems: "center" }}>
+                            <input
+                              type="text"
+                              value={w.label}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setCakeWeights((prev) => prev.map((it, i) => (i === idx ? { ...it, label: val } : it)));
+                              }}
+                              style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: "0.84rem" }}
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              value={w.price ?? ""}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value) || 0);
+                                setCakeWeights((prev) => prev.map((it, i) => (i === idx ? { ...it, price: val } : it)));
+                              }}
+                              style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid #cbd5e1", fontSize: "0.84rem" }}
+                            />
+                            <label style={{ fontSize: "0.75rem", display: "flex", alignItems: "center", gap: 4, color: "#475569" }}>
+                              <input
+                                type="radio"
+                                name="productDefaultWeight"
+                                checked={Boolean(w.isDefault)}
+                                onChange={() => {
+                                  setCakeWeights((prev) => prev.map((it, i) => ({ ...it, isDefault: i === idx })));
+                                }}
+                              />
+                              Default
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCakeWeights((prev) => prev.map((it, i) => (i === idx ? { ...it, active: !it.active } : it)));
+                              }}
+                              style={{
+                                padding: "4px 9px",
+                                borderRadius: 999,
+                                border: "none",
+                                fontSize: "0.74rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                                background: w.active ? "#dcfce7" : "#f1f5f9",
+                                color: w.active ? "#166534" : "#64748b",
+                              }}
+                            >
+                              {w.active ? "Enabled" : "Disabled"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCakeWeights((prev) => prev.filter((_, i) => i !== idx))}
+                              style={{ padding: "5px 7px", borderRadius: 6, border: "1px solid #fee2e2", background: "#fff1f2", color: "#e11d48", cursor: "pointer" }}
+                              title="Delete weight option"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                    Min Stems Count
+              );
+            }
+
+            if (activeCustomCat === "table-decor") {
+              const catTd = categoryCustomConfig?.["table-decor"];
+              return (
+                <div style={{ marginBottom: 28, background: "#fdf2f8", padding: 18, borderRadius: 14, border: "1px solid #fbcfe8" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#9d174d", margin: "0 0 10px" }}>
+                    🕯️ Table Décor Custom Option Rules
+                  </h3>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem", fontWeight: 700, color: "#831843", marginBottom: 12, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={allowCustomOption}
+                      onChange={(e) => setAllowCustomOption(e.target.checked)}
+                    />
+                    <span>Enable CUSTOM Option on Storefront</span>
                   </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={minStems}
-                    onChange={(e) => setMinStems(e.target.value)}
-                    style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                  />
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 14 }}>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Custom Price / Unit (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder={catTd?.customPricePerUnit ? `Default: ₹${catTd.customPricePerUnit}` : "Uses product price"}
+                        value={tableCustomUnitPrice}
+                        onChange={(e) => setTableCustomUnitPrice(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Minimum Units (Default: 6)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={tableMinQty}
+                        onChange={(e) => setTableMinQty(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Maximum Units
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={tableMaxQty}
+                        onChange={(e) => setTableMaxQty(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                    Max Stems Count
-                  </label>
-                  <input
-                    type="number"
-                    min="5"
-                    value={maxStems}
-                    onChange={(e) => setMaxStems(e.target.value)}
-                    style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                  />
+              );
+            }
+
+            if (activeCustomCat === "flower-bouquet" || activeCustomCat === "flower-basket") {
+              const isBasketCat = activeCustomCat === "flower-basket";
+              const catFlowers = (categoryCustomConfig?.[activeCustomCat]?.flowers || []).filter((f) => f.active);
+
+              return (
+                <div style={{ marginBottom: 28, background: "#f0fdf4", padding: 18, borderRadius: 14, border: "1px solid #bbf7d0" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#166534", margin: "0 0 10px" }}>
+                    {isBasketCat ? "🧺 Flower Basket Customization Rules" : "🌸 Flower Bouquet Customization Rules"}
+                  </h3>
+                  <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginBottom: 12 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", fontWeight: 700, color: "#166534", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={allowCustomOption}
+                        onChange={(e) => setAllowCustomOption(e.target.checked)}
+                      />
+                      <span>Enable Customize Option</span>
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", fontWeight: 600, color: "#334155", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={useCategoryDefaults}
+                        onChange={(e) => setUseCategoryDefaults(e.target.checked)}
+                      />
+                      <span>Use Category Flower Prices &amp; Limits</span>
+                    </label>
+                  </div>
+
+                  {!useCategoryDefaults && (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 14, marginBottom: 12 }}>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Override Price / Flower (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={stemPrice}
+                          onChange={(e) => setStemPrice(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Min Flowers Count
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={minStems}
+                          onChange={(e) => setMinStems(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Max Flowers Count
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={maxStems}
+                          onChange={(e) => setMaxStems(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {catFlowers.length > 0 && (
+                    <div style={{ background: "#fff", border: "1px solid #bbf7d0", borderRadius: 10, padding: 12 }}>
+                      <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#166534", marginBottom: 6 }}>
+                        Allowed Custom Flower Options (leave all unchecked to allow all active {isBasketCat ? "Basket" : "Bouquet"} flowers):
+                      </div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        {catFlowers.map((fl) => {
+                          const checked = allowedFlowerIds.includes(fl.id);
+                          return (
+                            <label
+                              key={fl.id}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                                padding: "4px 10px",
+                                borderRadius: 999,
+                                border: checked ? "1.5px solid #16a34a" : "1px solid #cbd5e1",
+                                background: checked ? "#f0fdf4" : "#f8fafc",
+                                fontSize: "0.78rem",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  setAllowedFlowerIds((prev) =>
+                                    prev.includes(fl.id)
+                                      ? prev.filter((id) => id !== fl.id)
+                                      : [...prev, fl.id]
+                                  );
+                                }}
+                              />
+                              <span>{fl.name} (₹{fl.pricePerFlower})</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            </div>
-          )}
+              );
+            }
+
+            return null;
+          })()}
 
           {/* Section 6: Publishing Status */}
           <div style={{ marginBottom: 12 }}>

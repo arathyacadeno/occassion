@@ -1,3 +1,5 @@
+import type { ProductCustomOptions } from "@/lib/customOptions";
+
 export interface Product {
   id: string;
   slug: string;
@@ -34,6 +36,9 @@ export interface Product {
   stock?: number;
   additionalCategoryIds?: string[];
   filterCategories?: string[];
+  customOptions?: ProductCustomOptions;
+  flowerTypeSlug?: string;
+  flowerTypeName?: string;
 }
 
 export const CATALOG_PRODUCTS: Product[] = [

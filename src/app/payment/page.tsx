@@ -843,11 +843,13 @@ export default function SinglePageCheckoutPayment() {
         total: finalTotal,
         items: (checkoutItems.length > 0 ? checkoutItems : [primaryItem]).map((it: any) => ({
           id: it.id,
-          productId: it.id,
+          productId: it.customMeta?.productId || it.id,
+          slug: it.slug,
           name: it.name,
           quantity: it.quantity || 1,
           price: it.price,
           image: it.image,
+          customMeta: it.customMeta,
         })),
       }),
     });

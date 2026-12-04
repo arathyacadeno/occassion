@@ -194,8 +194,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) => {
       const next = [...prev];
       if (next[index]) {
-        const minQty = Math.max(1, next[index].bouquet?.minQuantity || 1);
-        next[index] = { ...next[index], quantity: Math.max(minQty, newQty) };
+        const minQty = Math.max(1, next[index].bouquet?.minQuantity || next[index].bouquet?.customMeta?.minQuantity || 1);
+        const maxQty = next[index].bouquet?.customMeta?.maxQuantity || 9999;
+        next[index] = { ...next[index], quantity: Math.min(maxQty, Math.max(minQty, newQty)) };
       }
       return next;
     });

@@ -158,6 +158,11 @@ export default function CheckoutPage() {
                     <h3 className={styles.summaryProductName}>
                       {item.name}
                     </h3>
+                    {item.subtitle && (
+                      <div style={{ fontSize: "0.78rem", color: "#9d174d", fontWeight: 500, marginBottom: 4 }}>
+                        {item.subtitle}
+                      </div>
+                    )}
                     <div className={styles.summaryPriceUnit}>
                       ₹{item.price.toLocaleString("en-IN")} each
                     </div>

@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import type { CustomOptionMeta } from "@/lib/customOptions";
+
 export interface CheckoutItem {
   id: string;
   slug: string;
@@ -17,6 +19,7 @@ export interface CheckoutItem {
   deliveryPin?: string;
   deliveryArea?: string;
   minQuantity?: number;
+  customMeta?: CustomOptionMeta;
 }
 
 export interface CompletedOrder {
@@ -220,8 +223,9 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     setCheckoutItems((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
-        const minQty = Math.max(1, item.minQuantity || 1);
-        return { ...item, quantity: Math.max(minQty, qty) };
+        const minQty = Math.max(1, item.minQuantity || item.customMeta?.minQuantity || 1);
+        const maxQty = item.customMeta?.maxQuantity || 9999;
+        return { ...item, quantity: Math.min(maxQty, Math.max(minQty, qty)) };
       })
     );
   };

@@ -11,6 +11,13 @@ import { ADDON_PRODUCTS } from "@/data/addons";
 import { sendWhatsAppToOwner } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
 import { upsertUserSavedAddress } from "@/lib/db/addresses";
+import { getAllCustomOptions } from "@/lib/customOptionsServer";
+import {
+  CustomOptionMeta,
+  resolveEffectiveCakeWeights,
+  resolveEffectiveFlowerOptions,
+  resolveEffectiveTableDecorConfig,
+} from "@/lib/customOptions";
 
 export async function GET(request: Request) {
   try {
@@ -200,7 +207,8 @@ export async function POST(request: Request) {
     const customDeliveryFee = isCustomDelivery ? CUSTOM_DELIVERY_FEE : 0;
     const verifiedDeliveryCharge = baseDeliveryCharge + customDeliveryFee;
 
-    // 3. Validate each item against DB product & stock, calculate verified subtotal
+    // 3. Validate each item against DB product, dynamic custom options & stock, calculate verified subtotal
+    const allCustomOptions = await getAllCustomOptions(false).catch(() => null);
     let verifiedSubtotal = 0;
     const validatedOrderItems: {
       productId: string;
@@ -212,10 +220,12 @@ export async function POST(request: Request) {
     }[] = [];
 
     for (const it of items) {
-      const pId = it.productId || it.id;
+      const meta: CustomOptionMeta | undefined = it.customMeta;
+      const pId = meta?.productId || it.productId || it.id;
+      const slugLookup = it.slug || pId;
       const requestedQty = Math.max(1, Number(it.quantity) || 1);
 
-      const dbProducts = await sql`SELECT * FROM products WHERE id = ${pId} OR slug = ${pId} LIMIT 1`;
+      const dbProducts = await sql`SELECT * FROM products WHERE id = ${pId} OR slug = ${pId} OR slug = ${slugLookup} LIMIT 1`;
       let product: any = dbProducts[0];
 
       if (!product) {
@@ -282,7 +292,134 @@ export async function POST(request: Request) {
         images = [product.images];
       }
 
-      const itemPrice = Number(product.price);
+      let parsedAttrs: Record<string, any> = {};
+      try {
+        parsedAttrs =
+          typeof product.attributes === "string"
+            ? JSON.parse(product.attributes || "{}")
+            : product.attributes || {};
+      } catch {
+        parsedAttrs = {};
+      }
+
+      let itemPrice = Number(product.price);
+      let displayProductName: string = product.name;
+
+      // Authoritative backend validation for dynamic custom options
+      if (meta && allCustomOptions) {
+        const productForOpts = {
+          price: Number(product.price),
+          customOptions: parsedAttrs?.customOptions,
+        };
+
+        if (meta.optionType === "cake-weight") {
+          const weights = resolveEffectiveCakeWeights(
+            productForOpts,
+            allCustomOptions.cakes,
+            false
+          );
+          const matchedWeight = weights.find(
+            (w) =>
+              (meta.weightId && w.id === meta.weightId) ||
+              (meta.weightLabel &&
+                w.label.toLowerCase() === meta.weightLabel.toLowerCase())
+          );
+          if (!matchedWeight) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Selected weight "${meta.weightLabel || meta.weightId}" is not available for ${product.name}.`,
+              },
+              { status: 400 }
+            );
+          }
+          itemPrice = matchedWeight.price;
+          displayProductName = `${product.name} (${matchedWeight.label})`;
+        } else if (
+          meta.optionType === "custom-flower" ||
+          meta.optionType === "custom-basket"
+        ) {
+          if (parsedAttrs?.customOptions?.allowCustom === false) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Customization is currently disabled for ${product.name}.`,
+              },
+              { status: 400 }
+            );
+          }
+          const catKey =
+            meta.optionType === "custom-basket" ||
+            meta.categoryKey === "flower-basket"
+              ? "flower-basket"
+              : "flower-bouquet";
+          const flowers = resolveEffectiveFlowerOptions(
+            productForOpts,
+            allCustomOptions[catKey],
+            false
+          );
+          const matchedFlower = flowers.find(
+            (f) =>
+              (meta.flowerId &&
+                (f.id === meta.flowerId || f.slug === meta.flowerId)) ||
+              (meta.flowerName &&
+                f.name.toLowerCase() === meta.flowerName.toLowerCase())
+          );
+          if (!matchedFlower) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Selected flower "${meta.flowerName || meta.flowerId}" is unavailable or disabled.`,
+              },
+              { status: 400 }
+            );
+          }
+          const flowerQty = Math.round(Number(meta.flowerQty) || 0);
+          if (
+            flowerQty < matchedFlower.minQty ||
+            flowerQty > matchedFlower.maxQty
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `${matchedFlower.name} quantity must be between ${matchedFlower.minQty} and ${matchedFlower.maxQty}.`,
+              },
+              { status: 400 }
+            );
+          }
+          itemPrice = matchedFlower.pricePerFlower * flowerQty;
+          displayProductName = `${product.name} (${flowerQty}× ${matchedFlower.name})`;
+        } else if (meta.optionType === "custom-table-decor") {
+          const tdCfg = resolveEffectiveTableDecorConfig(
+            productForOpts,
+            allCustomOptions["table-decor"]
+          );
+          if (!tdCfg.active) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Custom Table Décor option is currently disabled for ${product.name}.`,
+              },
+              { status: 400 }
+            );
+          }
+          if (requestedQty < tdCfg.minQty || requestedQty > tdCfg.maxQty) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Custom Table Décor quantity for ${product.name} must be between ${tdCfg.minQty} and ${tdCfg.maxQty} units.`,
+              },
+              { status: 400 }
+            );
+          }
+          itemPrice = tdCfg.customPricePerUnit;
+          displayProductName = `${product.name} (Custom Table Décor)`;
+        }
+      } else if (it.customization?.finalPrice !== undefined) {
+        // Legacy /customize FlowerCustomizer payload fallback
+        itemPrice = Math.max(0, Number(it.customization.finalPrice) || itemPrice);
+      }
+
       const itemSubtotal = itemPrice * requestedQty;
       verifiedSubtotal += itemSubtotal;
 
@@ -295,7 +432,7 @@ export async function POST(request: Request) {
 
       validatedOrderItems.push({
         productId: product.id,
-        productName: product.name,
+        productName: displayProductName,
         productPrice: itemPrice,
         quantity: requestedQty,
         productImage: cleanImage,

@@ -13,7 +13,15 @@ import {
   Plus,
   AlertTriangle,
 } from "lucide-react";
-import { Product, isFlowerBouquet, getPricePerFlower } from "@/data/catalog";
+import { Product, isFlowerBouquet } from "@/data/catalog";
+import {
+  AllCustomOptionsConfig,
+  CustomOptionMeta,
+  matchDefaultFlowerOption,
+  resolveEffectiveCakeWeights,
+  resolveEffectiveFlowerOptions,
+  resolveEffectiveTableDecorConfig,
+} from "@/lib/customOptions";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useCheckout, CheckoutItem } from "@/context/CheckoutContext";
@@ -156,128 +164,282 @@ export default function ProductInfo({
     isBouquet &&
     (isOrchid || isChrysanthemum || isSunflower || isRose || isCarnation || isLily || isGladiolus || isRajnigandha);
 
-  const pricePerFlower = getPricePerFlower(product);
+  const [dynamicCustomConfig, setDynamicCustomConfig] = useState<AllCustomOptionsConfig | null>(null);
+  const [selectedFlowerId, setSelectedFlowerId] = useState<string | null>(null);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
   const [customFlowerQty, setCustomFlowerQty] = useState<number>(12);
   const [customQtyDraft, setCustomQtyDraft] = useState<string | null>(null);
+
+  const loadDynamicCustomOptions = useCallback(() => {
+    fetch(`/api/custom-options?_t=${Date.now()}`, {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && data.options) {
+          setDynamicCustomConfig(data.options);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  useEffect(() => {
+    loadDynamicCustomOptions();
+    if (typeof window === "undefined") return;
+    const onUpdated = () => loadDynamicCustomOptions();
+    window.addEventListener("occasions:custom-options-updated", onUpdated);
+    return () => {
+      window.removeEventListener("occasions:custom-options-updated", onUpdated);
+    };
+  }, [loadDynamicCustomOptions]);
+
+  const flowerCatKey = isBasket ? "flower-basket" : "flower-bouquet";
+  const effectiveFlowers = useMemo(
+    () =>
+      isBouquet || isBasket
+        ? resolveEffectiveFlowerOptions(product, dynamicCustomConfig?.[flowerCatKey], false)
+        : [],
+    [isBouquet, isBasket, product, dynamicCustomConfig, flowerCatKey]
+  );
+
+  useEffect(() => {
+    if (effectiveFlowers.length === 0) return;
+    const stillValid = selectedFlowerId
+      ? effectiveFlowers.some((f) => f.id === selectedFlowerId)
+      : false;
+    if (!stillValid) {
+      const matched = matchDefaultFlowerOption(product, effectiveFlowers);
+      const chosen = matched || effectiveFlowers[0];
+      if (chosen) {
+        setSelectedFlowerId(chosen.id);
+        setCustomFlowerQty((prev) =>
+          Math.max(chosen.minQty, Math.min(chosen.maxQty, prev || chosen.minQty))
+        );
+      }
+    }
+  }, [effectiveFlowers, selectedFlowerId, product]);
+
+  const activeFlowerOption = useMemo(
+    () =>
+      effectiveFlowers.find((f) => f.id === selectedFlowerId) ||
+      effectiveFlowers[0] ||
+      null,
+    [effectiveFlowers, selectedFlowerId]
+  );
+
+  const flowerMinQty =
+    activeFlowerOption?.minQty ??
+    dynamicCustomConfig?.[flowerCatKey]?.defaultMinQty ??
+    3;
+  const flowerMaxQty =
+    activeFlowerOption?.maxQty ??
+    dynamicCustomConfig?.[flowerCatKey]?.defaultMaxQty ??
+    100;
+  const pricePerFlower = activeFlowerOption?.pricePerFlower ?? 0;
+  const allowFlowerCustom =
+    product.customOptions?.allowCustom !== false && effectiveFlowers.length > 0;
+
+  const tableDecorCfg = useMemo(
+    () =>
+      resolveEffectiveTableDecorConfig(
+        product,
+        dynamicCustomConfig?.["table-decor"]
+      ),
+    [product, dynamicCustomConfig]
+  );
+
+  const effectiveCakeWeights = useMemo(
+    () =>
+      isCake
+        ? resolveEffectiveCakeWeights(product, dynamicCustomConfig?.cakes, false)
+        : [],
+    [isCake, product, dynamicCustomConfig]
+  );
 
   // Auto-activate customize mode if URL has ?customize=true
   React.useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("customize") === "true" && isBouquet && !isBasket) {
+      if (params.get("customize") === "true" && (isBouquet || isBasket) && allowFlowerCustom) {
         setIsCustomMode(true);
       }
     }
-  }, [isBouquet, isBasket]);
+  }, [isBouquet, isBasket, allowFlowerCustom]);
 
   const [customStems, setCustomStems] = useState<number>(8);
 
-  // Resolve variants if explicitly defined, for cakes (weight options), or for bouquets
-  const variants: ProductVariant[] | null =
-    product.variants && product.variants.length > 0
-      ? product.variants
-      : isCake
-      ? [
-          {
-            id: "500g",
-            name: "500g",
-            price: Math.round(product.price * 0.55),
-            image: product.image,
-          },
-          {
-            id: "1kg",
-            name: "1 KG",
-            price: product.price,
-            image: product.image,
-          },
-          {
-            id: "1.5kg",
-            name: "1.5 KG",
-            price: Math.round(product.price * 1.45),
-            image: product.image,
-          },
-          {
-            id: "2kg",
-            name: "2 KG",
-            price: Math.round(product.price * 1.9),
-            image: product.image,
-          },
-        ]
-      : !isBasket && !isWreath && isBouquet && isStemBased
-      ? [
-          {
-            id: "6-stems",
-            name: "6 Stems",
-            price: pricePerFlower * 6,
-            image: product.images?.[0] || product.image,
-          },
-          {
-            id: "12-stems",
-            name: "12 Stems",
-            price: pricePerFlower * 12,
-            image: product.images?.[0] || product.image,
-          },
-          {
-            id: "custom",
-            name: "Custom",
-            price: pricePerFlower * 12,
-            image: product.images?.[0] || product.image,
-          },
-        ]
-      : !isBasket && !isWreath && isBouquet
-      ? [
-          {
-            id: "classic",
-            name: "Classic",
-            price: product.price,
-            image: product.images?.[0] || product.image,
-          },
-          {
-            id: "custom",
-            name: "Customize",
-            price: pricePerFlower * 12,
-            image: product.images?.[0] || product.image,
-          },
-        ]
-      : isTableDecor
-      ? [
-          {
-            id: "standard",
-            name: "Standard",
-            price: product.price,
-            originalPrice: product.originalPrice,
-            image: product.images?.[0] || product.image,
-          },
-          {
-            id: "custom",
-            name: "Custom",
-            price: product.price * 6,
-            originalPrice: product.originalPrice ? product.originalPrice * 6 : undefined,
-            image: product.images?.[0] || product.image,
-          },
-        ]
-      : null;
+  // Resolve variants dynamically from DB custom options or product variants
+  const variants: ProductVariant[] | null = useMemo(() => {
+    if (product.variants && product.variants.length > 0) {
+      return product.variants;
+    }
+    if (isCake) {
+      if (effectiveCakeWeights.length > 0) {
+        return effectiveCakeWeights.map((w) => ({
+          id: w.id,
+          name: w.label,
+          price: w.price,
+          image: product.image,
+        }));
+      }
+      return [
+        {
+          id: "1kg",
+          name: "1 kg",
+          price: product.price,
+          image: product.image,
+        },
+      ];
+    }
+    if (!isBasket && !isWreath && isBouquet && isStemBased) {
+      const baseUnit = pricePerFlower > 0 ? pricePerFlower : Math.max(1, Math.round(product.price / 12));
+      const baseList: ProductVariant[] = [
+        {
+          id: "6-stems",
+          name: "6 Stems",
+          price: baseUnit * 6,
+          image: product.images?.[0] || product.image,
+        },
+        {
+          id: "12-stems",
+          name: "12 Stems",
+          price: baseUnit * 12,
+          image: product.images?.[0] || product.image,
+        },
+      ];
+      if (allowFlowerCustom) {
+        baseList.push({
+          id: "custom",
+          name: "Custom",
+          price: baseUnit * customFlowerQty,
+          image: product.images?.[0] || product.image,
+        });
+      }
+      return baseList;
+    }
+    if (!isBasket && !isWreath && isBouquet) {
+      const baseList: ProductVariant[] = [
+        {
+          id: "classic",
+          name: "Classic",
+          price: product.price,
+          image: product.images?.[0] || product.image,
+        },
+      ];
+      if (allowFlowerCustom) {
+        baseList.push({
+          id: "custom",
+          name: "Customize",
+          price: pricePerFlower * customFlowerQty,
+          image: product.images?.[0] || product.image,
+        });
+      }
+      return baseList;
+    }
+    if (isBasket) {
+      if (!allowFlowerCustom) return null;
+      return [
+        {
+          id: "standard",
+          name: "Standard",
+          price: product.price,
+          originalPrice: product.originalPrice,
+          image: product.images?.[0] || product.image,
+        },
+        {
+          id: "custom",
+          name: "Customize",
+          price: pricePerFlower * customFlowerQty,
+          image: product.images?.[0] || product.image,
+        },
+      ];
+    }
+    if (isTableDecor) {
+      const list: ProductVariant[] = [
+        {
+          id: "standard",
+          name: "Standard",
+          price: product.price,
+          originalPrice: product.originalPrice,
+          image: product.images?.[0] || product.image,
+        },
+      ];
+      if (tableDecorCfg.active) {
+        list.push({
+          id: "custom",
+          name: "Custom",
+          price: tableDecorCfg.customPricePerUnit * tableDecorCfg.minQty,
+          originalPrice: product.originalPrice
+            ? product.originalPrice * tableDecorCfg.minQty
+            : undefined,
+          image: product.images?.[0] || product.image,
+        });
+      }
+      return list;
+    }
+    return null;
+  }, [
+    product,
+    isCake,
+    effectiveCakeWeights,
+    isBasket,
+    isWreath,
+    isBouquet,
+    isStemBased,
+    pricePerFlower,
+    allowFlowerCustom,
+    customFlowerQty,
+    isTableDecor,
+    tableDecorCfg,
+  ]);
 
   const isExplicitCustomName = isTableDecor && product.name.toLowerCase().includes("custom");
-  const defaultVariant = variants
-    ? isCake
-      ? variants[1] || variants[0] // Default 1kg for cakes
-      : isExplicitCustomName
-      ? variants.find((v) => v.id === "custom") || variants[0]
-      : variants[0]
-    : null;
+  const defaultVariant = useMemo(() => {
+    if (!variants || variants.length === 0) return null;
+    if (isCake) {
+      const defWeight = effectiveCakeWeights.find((w) => w.isDefault);
+      if (defWeight) {
+        const match = variants.find((v) => v.id === defWeight.id);
+        if (match) return match;
+      }
+      return variants.find((v) => v.id === "1kg") || variants[0];
+    }
+    if (isExplicitCustomName && tableDecorCfg.active) {
+      return variants.find((v) => v.id === "custom") || variants[0];
+    }
+    return variants[0];
+  }, [variants, isCake, effectiveCakeWeights, isExplicitCustomName, tableDecorCfg.active]);
 
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(defaultVariant);
 
+  // Sync selectedVariant cleanly when dynamic options load/change
+  useEffect(() => {
+    if (!variants || variants.length === 0) {
+      setSelectedVariant(null);
+      return;
+    }
+    setSelectedVariant((prev) => {
+      if (prev) {
+        const refreshed = variants.find((v) => v.id === prev.id);
+        if (refreshed) return refreshed;
+      }
+      return defaultVariant || variants[0];
+    });
+  }, [variants, defaultVariant]);
+
   const isCustomTableDecor = Boolean(
     isTableDecor &&
+      tableDecorCfg.active &&
       (selectedVariant?.id === "custom" ||
         selectedVariant?.name?.toLowerCase() === "custom" ||
         (variants === null && product.name.toLowerCase().includes("custom")))
   );
-  const minQuantity = isCustomTableDecor ? 6 : 1;
-  const [quantity, setQuantity] = useState(isCustomTableDecor ? 6 : 1);
+  const minQuantity = isCustomTableDecor ? tableDecorCfg.minQty : 1;
+  const maxQuantity = isCustomTableDecor ? tableDecorCfg.maxQty : 999;
+  const [quantity, setQuantity] = useState(
+    isCustomTableDecor ? tableDecorCfg.minQty : 1
+  );
 
   const handleSelectVariant = (v: ProductVariant) => {
     setSelectedVariant(v);
@@ -285,27 +447,31 @@ export default function ProductInfo({
     if (isTableDecor) {
       setIsCustomMode(false);
       if (v.id === "custom" || v.name.toLowerCase() === "custom") {
-        setQuantity(6);
+        setQuantity(tableDecorCfg.minQty);
       } else {
         setQuantity(1);
         setValidationErrors((prev) => ({ ...prev, quantity: undefined }));
       }
     } else if (v.id === "custom") {
       setIsCustomMode(true);
+      setCustomFlowerQty((prev) =>
+        Math.max(flowerMinQty, Math.min(flowerMaxQty, prev || flowerMinQty))
+      );
     } else {
       setIsCustomMode(false);
     }
     onVariantChange?.(v);
   };
 
-  const tableDecorUnitPrice = product.price;
+  const tableDecorUnitPrice = tableDecorCfg.customPricePerUnit;
   const customBouquetPrice = pricePerFlower * customFlowerQty;
   const customTableDecorTotal = tableDecorUnitPrice * quantity;
-  const isCustomPanelVisible = isCustomTableDecor || (isCustomMode && !isBasket && !isWreath && !isCake);
+  const isCustomPanelVisible =
+    isCustomTableDecor || (isCustomMode && !isWreath && !isCake && allowFlowerCustom);
 
   const activePrice = isCustomTableDecor
     ? customTableDecorTotal
-    : isCustomMode && !isBasket
+    : isCustomMode && (isBouquet || isBasket)
     ? customBouquetPrice
     : selectedVariant
     ? selectedVariant.price
@@ -315,7 +481,7 @@ export default function ProductInfo({
     ? product.originalPrice
       ? product.originalPrice * quantity
       : undefined
-    : isCustomMode && !isBasket
+    : isCustomMode && (isBouquet || isBasket)
     ? Math.round(customBouquetPrice * 1.15)
     : selectedVariant
     ? selectedVariant.originalPrice
@@ -403,7 +569,7 @@ export default function ProductInfo({
   }>({});
   const [addedFeedback, setAddedFeedback] = useState(false);
 
-  // Respect ?custom=true / ?variant=custom query param for Table Decor & ensure min 6 units
+  // Respect ?custom=true / ?variant=custom query param for Table Decor & ensure dynamic min/max units
   useEffect(() => {
     if (typeof window !== "undefined" && isTableDecor && variants) {
       const params = new URLSearchParams(window.location.search);
@@ -412,17 +578,21 @@ export default function ProductInfo({
         const customVar = variants.find((v) => v.id === "custom");
         if (customVar) {
           setSelectedVariant(customVar);
-          setQuantity((q) => Math.max(6, q < 6 ? 6 : q));
+          setQuantity((q) => Math.max(tableDecorCfg.minQty, q < tableDecorCfg.minQty ? tableDecorCfg.minQty : q));
         }
       }
     }
-  }, [isTableDecor]);
+  }, [isTableDecor, tableDecorCfg.minQty, variants]);
 
   useEffect(() => {
-    if (isCustomTableDecor && quantity < 6) {
-      setQuantity(6);
+    if (isCustomTableDecor) {
+      if (quantity < tableDecorCfg.minQty) {
+        setQuantity(tableDecorCfg.minQty);
+      } else if (quantity > tableDecorCfg.maxQty) {
+        setQuantity(tableDecorCfg.maxQty);
+      }
     }
-  }, [isCustomTableDecor, quantity]);
+  }, [isCustomTableDecor, quantity, tableDecorCfg.minQty, tableDecorCfg.maxQty]);
 
   // Delivery check state
   const [deliveryStatus, setDeliveryStatus] = useState(EMPTY_DELIVERY_STATUS);
@@ -693,8 +863,11 @@ export default function ProductInfo({
     const errors: { location?: string; quantity?: string } = {};
     let isValid = true;
 
-    if (isCustomTableDecor && quantity < 6) {
-      errors.quantity = "Custom Table Décor orders start from a minimum of 6 units.";
+    if (isCustomTableDecor && (quantity < tableDecorCfg.minQty || quantity > tableDecorCfg.maxQty)) {
+      errors.quantity =
+        quantity < tableDecorCfg.minQty
+          ? `Custom Table Décor orders start from a minimum of ${tableDecorCfg.minQty} units.`
+          : `Custom Table Décor orders cannot exceed ${tableDecorCfg.maxQty} units.`;
       isValid = false;
     }
 
@@ -727,25 +900,39 @@ export default function ProductInfo({
   const handleAddToCart = () => {
     if (!validateForm()) return;
 
-    if (isCustomMode && (isBouquet || isStemBased)) {
+    if (isCustomMode && (isBouquet || isBasket) && activeFlowerOption) {
+      const catKey = isBasket ? "flower-basket" : "flower-bouquet";
+      const unitLbl = isStemBased ? "stem" : "flower";
+      const customMeta: CustomOptionMeta = {
+        categoryKey: catKey,
+        productId: product.id,
+        optionType: isBasket ? "custom-basket" : "custom-flower",
+        flowerId: activeFlowerOption.id,
+        flowerName: activeFlowerOption.name,
+        unitPrice: pricePerFlower,
+        flowerQty: customFlowerQty,
+        minQuantity: flowerMinQty,
+        maxQuantity: flowerMaxQty,
+      };
       addItem(
         {
-          id: `${product.id}-custom-${customFlowerQty}`,
+          id: `${product.id}-${isBasket ? "basket-" : ""}custom-${activeFlowerOption.slug}-${customFlowerQty}`,
           slug: product.slug,
           category: product.category,
-          name: `${product.name} (Custom Bouquet)`,
-          subtitle: `${customFlowerQty} ${isStemBased ? "Stems" : "Flowers"} @ ₹${pricePerFlower}/${isStemBased ? "stem" : "flower"}`,
+          name: `${product.name} (${customFlowerQty}× ${activeFlowerOption.name})`,
+          subtitle: `${customFlowerQty} ${activeFlowerOption.name} @ ₹${pricePerFlower}/${unitLbl}`,
           price: activePrice,
           image: product.image,
           occasion: "celebration",
           rating: product.rating,
           reviewsCount: product.reviewsCount,
-          stems: [`${customFlowerQty} Hand-Picked Fresh ${isOrchid ? "Orchid Stems" : isChrysanthemum ? "Chrysanthemum Stems" : isSunflower ? "Sunflower Stems" : isRose ? "Rose Stems" : isCarnation ? "Carnation Stems" : isLily ? "Lily Stems" : isGladiolus ? "Gladiolus Stems" : isRajnigandha ? "Rajnigandha Stems" : "Blooms"}`],
-          description: `Customized arrangement with ${customFlowerQty} ${isStemBased ? "stems" : "flowers"}. (Price: ₹${pricePerFlower}/${isStemBased ? "stem" : "flower"} × ${customFlowerQty} = ₹${activePrice})`,
-          flowerCount: `${customFlowerQty} ${isStemBased ? "Stems" : "Flowers"}`,
+          stems: [`${customFlowerQty} Hand-Picked Fresh ${activeFlowerOption.name}`],
+          description: `Customized ${isBasket ? "basket" : "bouquet"} with ${customFlowerQty} ${activeFlowerOption.name}. (Price: ₹${pricePerFlower}/${unitLbl} × ${customFlowerQty} = ₹${activePrice})`,
+          flowerCount: `${customFlowerQty} ${activeFlowerOption.name}`,
           scent: "Fresh & Green",
-          badge: "Custom Bouquet",
+          badge: isBasket ? "Custom Basket" : "Custom Bouquet",
           dimensions: "45cm H × 35cm W",
+          customMeta,
         },
         "Signature",
         false,
@@ -756,14 +943,52 @@ export default function ProductInfo({
         deliveryStatus.area || undefined
       );
     } else {
+      const customMeta: CustomOptionMeta | undefined = isCustomTableDecor
+        ? {
+            categoryKey: "table-decor",
+            productId: product.id,
+            optionType: "custom-table-decor",
+            unitPrice: tableDecorUnitPrice,
+            minQuantity: tableDecorCfg.minQty,
+            maxQuantity: tableDecorCfg.maxQty,
+          }
+        : isCake && selectedVariant
+        ? {
+            categoryKey: "cakes",
+            productId: product.id,
+            optionType: "cake-weight",
+            weightId: selectedVariant.id,
+            weightLabel: selectedVariant.name,
+            unitPrice: selectedVariant.price,
+          }
+        : isBouquet && selectedVariant && (selectedVariant.id === "6-stems" || selectedVariant.id === "12-stems") && activeFlowerOption
+        ? {
+            categoryKey: "flower-bouquet",
+            productId: product.id,
+            optionType: "custom-flower",
+            flowerId: activeFlowerOption.id,
+            flowerName: activeFlowerOption.name,
+            unitPrice: pricePerFlower,
+            flowerQty: selectedVariant.id === "6-stems" ? 6 : 12,
+          }
+        : undefined;
+
       addItem(
         {
-          id: isCustomTableDecor ? `${product.id}-custom-table-decor` : product.id,
+          id: isCustomTableDecor
+            ? `${product.id}-custom-table-decor`
+            : isCake && selectedVariant
+            ? `${product.id}-w-${selectedVariant.id}`
+            : selectedVariant && selectedVariant.id !== "standard" && selectedVariant.id !== "classic"
+            ? `${product.id}-${selectedVariant.id}`
+            : product.id,
           slug: product.slug,
           category: product.category,
-          name: product.name,
+          name: isCake && selectedVariant ? `${product.name} (${selectedVariant.name})` : product.name,
           subtitle: isCustomTableDecor
-            ? "Custom Table Décor (Min. 6 units)"
+            ? `Custom Table Décor (₹${tableDecorUnitPrice}/unit • Min. ${tableDecorCfg.minQty} units)`
+            : isCake && selectedVariant
+            ? `Weight: ${selectedVariant.name}`
             : selectedVariant
             ? selectedVariant.id === "custom"
               ? `${customStems} Stems (Custom Arrangement)`
@@ -786,7 +1011,8 @@ export default function ProductInfo({
           scent: "Fresh & Green",
           badge: product.badge,
           dimensions: "45cm H × 35cm W",
-          minQuantity: isCustomTableDecor ? 6 : undefined,
+          minQuantity: isCustomTableDecor ? tableDecorCfg.minQty : undefined,
+          customMeta,
         },
         "Signature",
         false,
@@ -864,30 +1090,82 @@ export default function ProductInfo({
 
     const activeAddonsMap = customAddons !== undefined ? customAddons : (selectedAddons || {});
 
+    const checkoutCustomMeta: CustomOptionMeta | undefined =
+      isCustomMode && (isBouquet || isBasket) && activeFlowerOption
+        ? {
+            categoryKey: isBasket ? "flower-basket" : "flower-bouquet",
+            productId: product.id,
+            optionType: isBasket ? "custom-basket" : "custom-flower",
+            flowerId: activeFlowerOption.id,
+            flowerName: activeFlowerOption.name,
+            unitPrice: pricePerFlower,
+            flowerQty: customFlowerQty,
+            minQuantity: flowerMinQty,
+            maxQuantity: flowerMaxQty,
+          }
+        : isCustomTableDecor
+        ? {
+            categoryKey: "table-decor",
+            productId: product.id,
+            optionType: "custom-table-decor",
+            unitPrice: tableDecorUnitPrice,
+            minQuantity: tableDecorCfg.minQty,
+            maxQuantity: tableDecorCfg.maxQty,
+          }
+        : isCake && selectedVariant
+        ? {
+            categoryKey: "cakes",
+            productId: product.id,
+            optionType: "cake-weight",
+            weightId: selectedVariant.id,
+            weightLabel: selectedVariant.name,
+            unitPrice: selectedVariant.price,
+          }
+        : isBouquet && selectedVariant && (selectedVariant.id === "6-stems" || selectedVariant.id === "12-stems") && activeFlowerOption
+        ? {
+            categoryKey: "flower-bouquet",
+            productId: product.id,
+            optionType: "custom-flower",
+            flowerId: activeFlowerOption.id,
+            flowerName: activeFlowerOption.name,
+            unitPrice: pricePerFlower,
+            flowerQty: selectedVariant.id === "6-stems" ? 6 : 12,
+          }
+        : undefined;
+
     const mainItem: CheckoutItem = {
-      id: isCustomMode && (isBouquet || isStemBased)
-        ? `${product.id}-custom-${customFlowerQty}`
+      id: isCustomMode && (isBouquet || isBasket) && activeFlowerOption
+        ? `${product.id}-${isBasket ? "basket-" : ""}custom-${activeFlowerOption.slug}-${customFlowerQty}`
         : isCustomTableDecor
         ? `${product.id}-custom-table-decor`
+        : isCake && selectedVariant
+        ? `${product.id}-w-${selectedVariant.id}`
         : product.id,
       slug: product.slug,
-      name: isCustomMode && (isBouquet || isStemBased)
-        ? `${product.name} (Custom: ${customFlowerQty} ${isStemBased ? "Stems" : "Flowers"})`
+      name: isCustomMode && (isBouquet || isBasket) && activeFlowerOption
+        ? `${product.name} (${customFlowerQty}× ${activeFlowerOption.name})`
+        : isCake && selectedVariant
+        ? `${product.name} (${selectedVariant.name})`
         : product.name,
       category: product.category,
       price: isCustomTableDecor ? tableDecorUnitPrice : activePrice,
       image: selectedVariant ? selectedVariant.image : product.image,
       quantity: quantity,
-      minQuantity: isCustomTableDecor ? 6 : undefined,
-      subtitle: isCake && cakeMessage
-        ? `Message on Cake: ${cakeMessage}`
+      minQuantity: isCustomTableDecor ? tableDecorCfg.minQty : undefined,
+      subtitle: isCake && selectedVariant
+        ? cakeMessage
+          ? `Weight: ${selectedVariant.name} • Message: ${cakeMessage}`
+          : `Weight: ${selectedVariant.name}`
+        : isCustomMode && (isBouquet || isBasket) && activeFlowerOption
+        ? `${customFlowerQty}× ${activeFlowerOption.name} @ ₹${pricePerFlower}`
         : isFlower && cardMessage
         ? `Message on Card: ${cardMessage}`
         : isCustomTableDecor
-        ? "Custom Table Décor (Min. 6 units)"
+        ? `Custom Table Décor (₹${tableDecorUnitPrice}/unit • Min. ${tableDecorCfg.minQty} units)`
         : undefined,
       deliveryPin: pinCode,
       deliveryArea: deliveryStatus.area || undefined,
+      customMeta: checkoutCustomMeta,
     };
 
     if (typeof window !== "undefined" && pinCode) {
@@ -986,10 +1264,50 @@ export default function ProductInfo({
         </div>
       )}
 
-      {/* Dynamic customization panel reused for Flower Bouquets and Custom Table Décor */}
+      {/* Dynamic customization panel reused for Flower Bouquets, Flower Baskets, and Custom Table Décor */}
       {isCustomPanelVisible && (
         <div className={styles.customBouquetSection}>
           <div className={styles.customPanel}>
+            {!isCustomTableDecor && effectiveFlowers.length > 0 && (
+              <div className={styles.customInfoRow}>
+                <span className={styles.pricePerFlowerLabel}>
+                  Select Flower Type:
+                </span>
+                <select
+                  value={activeFlowerOption?.id || ""}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedFlowerId(nextId);
+                    setCustomQtyDraft(null);
+                    const nextFlower = effectiveFlowers.find((f) => f.id === nextId);
+                    if (nextFlower) {
+                      setCustomFlowerQty((prev) =>
+                        Math.max(nextFlower.minQty, Math.min(nextFlower.maxQty, prev))
+                      );
+                    }
+                  }}
+                  className={styles.stepperInput}
+                  style={{
+                    width: "auto",
+                    minWidth: 165,
+                    padding: "6px 12px",
+                    borderRadius: 999,
+                    border: "1.5px solid #f472b6",
+                    background: "#ffffff",
+                    fontSize: "13px",
+                    textAlign: "left",
+                  }}
+                  aria-label="Select Flower Type"
+                >
+                  {effectiveFlowers.map((fl) => (
+                    <option key={fl.id} value={fl.id}>
+                      {fl.name} (₹{fl.pricePerFlower})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className={styles.customInfoRow}>
               <span className={styles.pricePerFlowerLabel}>
                 {isCustomTableDecor
@@ -1016,15 +1334,15 @@ export default function ProductInfo({
               </span>
               <div className={styles.stepperControls}>
                 {(() => {
-                  const minCustom = isCustomTableDecor ? 6 : 3;
-                  const maxCustom = isCustomTableDecor ? 500 : 100;
+                  const minCustom = isCustomTableDecor ? tableDecorCfg.minQty : flowerMinQty;
+                  const maxCustom = isCustomTableDecor ? tableDecorCfg.maxQty : flowerMaxQty;
                   const currentVal = isCustomTableDecor ? quantity : customFlowerQty;
                   const applyCustomQty = (nextVal: number) => {
                     setCustomQtyDraft(null);
                     if (isCustomTableDecor) {
-                      setQuantity(Math.max(6, Math.min(maxCustom, nextVal)));
+                      setQuantity(Math.max(minCustom, Math.min(maxCustom, nextVal)));
                     } else {
-                      setCustomFlowerQty(Math.max(1, Math.min(maxCustom, nextVal)));
+                      setCustomFlowerQty(Math.max(minCustom, Math.min(maxCustom, nextVal)));
                     }
                   };
                   return (
@@ -1047,13 +1365,11 @@ export default function ProductInfo({
                           const raw = e.target.value;
                           setCustomQtyDraft(raw);
                           const val = parseInt(raw, 10);
-                          if (!isNaN(val)) {
+                          if (!isNaN(val) && val >= minCustom) {
                             if (isCustomTableDecor) {
-                              if (val >= 6) {
-                                setQuantity(Math.min(maxCustom, val));
-                              }
+                              setQuantity(Math.min(maxCustom, val));
                             } else {
-                              setCustomFlowerQty(Math.max(1, Math.min(maxCustom, val)));
+                              setCustomFlowerQty(Math.min(maxCustom, val));
                             }
                           }
                         }}
@@ -1063,8 +1379,14 @@ export default function ProductInfo({
                           if (isCustomTableDecor) {
                             setQuantity(
                               !isNaN(parsed)
-                                ? Math.max(6, Math.min(maxCustom, parsed))
-                                : Math.max(6, quantity)
+                                ? Math.max(minCustom, Math.min(maxCustom, parsed))
+                                : Math.max(minCustom, Math.min(maxCustom, quantity))
+                            );
+                          } else {
+                            setCustomFlowerQty(
+                              !isNaN(parsed)
+                                ? Math.max(minCustom, Math.min(maxCustom, parsed))
+                                : Math.max(minCustom, Math.min(maxCustom, customFlowerQty))
                             );
                           }
                         }}
@@ -1601,7 +1923,7 @@ export default function ProductInfo({
               lineHeight: 1.35,
             }}
           >
-            Custom Table Décor orders start from a minimum of 6 units.
+            Custom Table Décor orders start from a minimum of {tableDecorCfg.minQty} units{tableDecorCfg.maxQty < 500 ? ` (max ${tableDecorCfg.maxQty} units)` : ""}.
           </div>
         )}
 
@@ -1632,8 +1954,9 @@ export default function ProductInfo({
               type="button"
               onClick={() => {
                 setCustomQtyDraft(null);
-                setQuantity((q) => q + 1);
+                setQuantity((q) => Math.min(maxQuantity, q + 1));
               }}
+              disabled={quantity >= maxQuantity}
               className={styles.qtyStepperBtn}
               aria-label="Increase quantity"
             >

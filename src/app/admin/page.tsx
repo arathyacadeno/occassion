@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import ProductFormModal from "@/components/admin/ProductFormModal";
+import CategoryCustomOptionsModal from "@/components/admin/CategoryCustomOptionsModal";
 import DeleteConfirmModal from "@/components/admin/DeleteConfirmModal";
 import ProductQuickViewModal from "@/components/admin/ProductQuickViewModal";
 import OrderDetailsModal from "@/components/admin/OrderDetailsModal";
@@ -168,6 +169,7 @@ export default function AdminPage() {
   const [customCatFilter, setCustomCatFilter] = useState("all");
   const [customSaveMsg, setCustomSaveMsg] = useState<string | null>(null);
   const [customSaving, setCustomSaving] = useState(false);
+  const [isCustomOptionsOpen, setIsCustomOptionsOpen] = useState(false);
   const statsLoadedRef = React.useRef(false);
 
   const fetchAdminData = useCallback(async () => {
@@ -741,7 +743,11 @@ export default function AdminPage() {
               </button>
             </form>
           </div>
-        </main>
+          <CategoryCustomOptionsModal
+          isOpen={isCustomOptionsOpen}
+          onClose={() => setIsCustomOptionsOpen(false)}
+        />
+      </main>
         <Footer />
       </div>
     );
@@ -1315,14 +1321,37 @@ export default function AdminPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={handleOpenAddProduct}
-              >
-                <Plus size={18} />
-                <span>Add New Product</span>
-              </button>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomOptionsOpen(true)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "10px 16px",
+                    borderRadius: 10,
+                    border: "1.5px solid #fbcfe8",
+                    background: "#fdf2f8",
+                    color: "#9d174d",
+                    fontWeight: 700,
+                    fontSize: "0.88rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  <Sliders size={16} />
+                  <span>Custom Options</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={handleOpenAddProduct}
+                >
+                  <Plus size={18} />
+                  <span>Add New Product</span>
+                </button>
+              </div>
             </div>
 
             {/* Toast feedback */}
@@ -2425,6 +2454,10 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+        <CategoryCustomOptionsModal
+          isOpen={isCustomOptionsOpen}
+          onClose={() => setIsCustomOptionsOpen(false)}
+        />
       </main>
 
       <Footer />

@@ -269,6 +269,7 @@ export async function GET(request: Request) {
         includes: parsedIncludes,
         tags: parsedTags,
         attributes: parsedAttributes,
+        customOptions: parsedAttributes?.customOptions,
         seoTitle: r.seo_title || "",
         seoDescription: r.seo_description || "",
         badge: r.badge,

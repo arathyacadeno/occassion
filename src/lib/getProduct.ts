@@ -97,6 +97,9 @@ export function mapDbToProduct(dbProduct: any): Product {
     stock: dbProduct.stock != null ? Number(dbProduct.stock) : undefined,
     additionalCategoryIds,
     filterCategories,
+    customOptions: attrs?.customOptions,
+    flowerTypeSlug: dbProduct.flower_type_slug || undefined,
+    flowerTypeName: dbProduct.flower_type_name || undefined,
   };
 }
 
@@ -106,9 +109,10 @@ export async function getProduct(category: string, slug: string): Promise<Produc
   // 1. Query Neon PostgreSQL as single source of truth
   try {
     const rows = await sql`
-      SELECT p.*, c.name as category_name, c.slug as category_slug
+      SELECT p.*, c.name as category_name, c.slug as category_slug, ft.slug as flower_type_slug, ft.name as flower_type_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
       WHERE p.slug = ${decodedSlug} OR p.id = ${decodedSlug}
       ORDER BY 
         CASE 

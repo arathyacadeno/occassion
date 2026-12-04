@@ -213,6 +213,7 @@ export async function GET(
         includes: parsedIncludes,
         tags: parsedTags,
         attributes: parsedAttributes,
+        customOptions: parsedAttributes?.customOptions,
         seoTitle: product.seo_title || "",
         seoDescription: product.seo_description || "",
         badge: product.badge,

@@ -1,3 +1,5 @@
+import type { CustomOptionMeta } from "@/lib/customOptions";
+
 export interface Bouquet {
   id: string;
   slug?: string;
@@ -22,6 +24,7 @@ export interface Bouquet {
   basketType?: 'cane' | 'bamboo' | 'container';
   deliveryDate?: string;
   minQuantity?: number;
+  customMeta?: CustomOptionMeta;
 }
 
 export interface FlowerProduct extends Bouquet {

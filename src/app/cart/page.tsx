@@ -498,6 +498,7 @@ export default function CartPage() {
       quantity: item.quantity,
       minQuantity: item.bouquet?.minQuantity,
       customization: item.customization,
+      customMeta: item.bouquet?.customMeta,
       deliveryPin: item.deliveryPin || effectiveDeliveryPin || undefined,
       deliveryArea: item.deliveryArea || (deliveryStatus?.area ? deliveryStatus.area : undefined),
     }));
@@ -837,6 +838,11 @@ export default function CartPage() {
                         </div>
 
                         {/* Customization Details (if customized) */}
+                        {!item.customization && item.bouquet.subtitle && item.bouquet.customMeta && (
+                          <div style={{ fontSize: "0.8rem", color: "#9d174d", fontWeight: 600, marginBottom: 4 }}>
+                            {item.bouquet.subtitle}
+                          </div>
+                        )}
                         {item.customization && (
                           <div className={styles.customizationDetails}>
                             <span className={styles.customBadge}>✨ Custom Choice</span>
