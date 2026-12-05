@@ -12,6 +12,7 @@ import {
   Minus,
   Plus,
   AlertTriangle,
+  Info,
 } from "lucide-react";
 import { Product, isFlowerBouquet } from "@/data/catalog";
 import {
@@ -65,6 +66,40 @@ const EMPTY_DELIVERY_STATUS = {
   message: null as string | null,
   tier_label: null as string | null,
 };
+
+const CAKE_SERVINGS_BY_KEY: Record<string, string> = {
+  "500g": "Serves 4 – 6 people",
+  "500gm": "Serves 4 – 6 people",
+  "1kg": "Serves 8 – 12 people",
+  "1-5kg": "Serves 12 – 16 people",
+  "1.5kg": "Serves 12 – 16 people",
+  "2kg": "Serves 18 – 22 people",
+  "2-5kg": "Serves 24 – 28 people",
+  "2.5kg": "Serves 24 – 28 people",
+  "3kg": "Serves 28 – 34 people",
+};
+
+function getCakeServingEstimate(weightLabel: string): string {
+  const normalized = weightLabel.toLowerCase().replace(/\s+/g, "");
+  if (CAKE_SERVINGS_BY_KEY[normalized]) {
+    return CAKE_SERVINGS_BY_KEY[normalized];
+  }
+  const kgMatch = normalized.match(/^([\d.]+)kg$/);
+  if (kgMatch) {
+    const grams = parseFloat(kgMatch[1]) * 1000;
+    if (!isNaN(grams) && grams > 0) {
+      return `Serves ${Math.max(2, Math.round(grams / 125))} – ${Math.max(4, Math.round(grams / 85))} people`;
+    }
+  }
+  const gmMatch = normalized.match(/^([\d.]+)g(?:m|ms)?$/);
+  if (gmMatch) {
+    const grams = parseFloat(gmMatch[1]);
+    if (!isNaN(grams) && grams > 0) {
+      return `Serves ${Math.max(2, Math.round(grams / 125))} – ${Math.max(4, Math.round(grams / 85))} people`;
+    }
+  }
+  return "Standard bakery portioning";
+}
 
 export default function ProductInfo({
   product,
@@ -285,7 +320,7 @@ export default function ProductInfo({
           id: w.id,
           name: w.label,
           price: w.price,
-          image: product.image,
+          image: (w as { image?: string }).image || product.image,
         }));
       }
       return [
@@ -670,8 +705,29 @@ export default function ProductInfo({
   const suggestionsListRef = useRef<HTMLDivElement>(null);
   const [showCountryDropdown, setShowCountryDropdown] = useState(false);
   const countryDropdownRef = useRef<HTMLDivElement>(null);
+  const [showServingInfo, setShowServingInfo] = useState(false);
+  const servingInfoRef = useRef<HTMLDivElement>(null);
   const deliveryWrapperRef = useRef<HTMLDivElement>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
+
+  // Close serving info popup on outside click or Escape
+  useEffect(() => {
+    if (!showServingInfo) return;
+    const handlePointer = (e: MouseEvent) => {
+      if (servingInfoRef.current && !servingInfoRef.current.contains(e.target as Node)) {
+        setShowServingInfo(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowServingInfo(false);
+    };
+    document.addEventListener("mousedown", handlePointer);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handlePointer);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [showServingInfo]);
 
   // Close country dropdown on outside click
   useEffect(() => {
@@ -1230,48 +1286,131 @@ export default function ProductInfo({
           </span>
         </div>
 
-      {/* Available Combos / Weight options for Cakes & Variants */}
+      {/* Weight selection for Cakes / Variant cards for Gifts & Flowers */}
       {variants && variants.length > 0 && (
         <div className={styles.giftExtraSection}>
-          <h3 className={styles.giftExtraTitle}>
-            {isCake ? "Available Combos" : "Make this gift extra special"}
-          </h3>
-          <div className={styles.giftVariantCards}>
-            {variants.map((v) => {
-              const isSelected = selectedVariant?.id === v.id;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => handleSelectVariant(v)}
-                  className={`${styles.giftVariantCard} ${
-                    isSelected ? styles.giftVariantCardSelected : ""
-                  }`}
-                  aria-pressed={isSelected}
-                >
-                  <div className={styles.giftCardThumbWrap}>
-                    <img
-                      src={v.image || product.image}
-                      alt={v.name}
-                      className={styles.giftCardThumbImg}
-                    />
-                  </div>
-                  <div className={styles.giftCardInfo}>
-                    <span className={styles.giftCardName}>{v.name}</span>
-                    <span className={styles.giftCardPrice}>
-                      ₹{(
-                        v.id === "custom" && isCustomTableDecor
-                          ? customTableDecorTotal
-                          : v.id === "custom" && isCustomMode
-                          ? customBouquetPrice
-                          : v.price
-                      ).toLocaleString("en-IN")}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {isCake ? (
+            <>
+              <div className={styles.cakeWeightHeader}>
+                <h3 className={styles.giftExtraTitle}>Weight</h3>
+                <div className={styles.servingInfoWrapper} ref={servingInfoRef}>
+                  <button
+                    type="button"
+                    className={styles.servingInfoBtn}
+                    onClick={() => setShowServingInfo((prev) => !prev)}
+                    aria-expanded={showServingInfo}
+                    aria-controls="cake-serving-info-popover"
+                  >
+                    <Info size={14} className={styles.servingInfoIcon} />
+                    <span>Serving Info</span>
+                  </button>
+                  {showServingInfo && (
+                    <div
+                      id="cake-serving-info-popover"
+                      role="dialog"
+                      aria-label="Cake serving information"
+                      className={styles.servingInfoPopover}
+                    >
+                      <div className={styles.servingInfoPopoverHeader}>
+                        <span className={styles.servingInfoPopoverTitle}>
+                          Serving Guide
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.servingInfoCloseBtn}
+                          onClick={() => setShowServingInfo(false)}
+                          aria-label="Close serving info"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                      <ul className={styles.servingInfoList}>
+                        {variants.map((w) => {
+                          const isCurrent = selectedVariant?.id === w.id;
+                          return (
+                            <li
+                              key={w.id}
+                              className={`${styles.servingInfoRow} ${
+                                isCurrent ? styles.servingInfoRowActive : ""
+                              }`}
+                            >
+                              <span className={styles.servingInfoWeightLabel}>
+                                {w.name}
+                              </span>
+                              <span>{getCakeServingEstimate(w.name)}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className={styles.servingInfoNote}>
+                        Approximate portions (~100g per serving); may vary slightly with cake design.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className={styles.cakeWeightGrid} role="group" aria-label="Cake weight options">
+                {variants.map((v) => {
+                  const isSelected = selectedVariant?.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => handleSelectVariant(v)}
+                      className={`${styles.cakeWeightBtn} ${
+                        isSelected ? styles.cakeWeightBtnSelected : ""
+                      }`}
+                      aria-pressed={isSelected}
+                    >
+                      {v.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className={styles.giftExtraTitle}>
+                Make this gift extra special
+              </h3>
+              <div className={styles.giftVariantCards}>
+                {variants.map((v) => {
+                  const isSelected = selectedVariant?.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => handleSelectVariant(v)}
+                      className={`${styles.giftVariantCard} ${
+                        isSelected ? styles.giftVariantCardSelected : ""
+                      }`}
+                      aria-pressed={isSelected}
+                    >
+                      <div className={styles.giftCardThumbWrap}>
+                        <img
+                          src={v.image || product.image}
+                          alt={v.name}
+                          className={styles.giftCardThumbImg}
+                        />
+                      </div>
+                      <div className={styles.giftCardInfo}>
+                        <span className={styles.giftCardName}>{v.name}</span>
+                        <span className={styles.giftCardPrice}>
+                          ₹{(
+                            v.id === "custom" && isCustomTableDecor
+                              ? customTableDecorTotal
+                              : v.id === "custom" && isCustomMode
+                              ? customBouquetPrice
+                              : v.price
+                          ).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       )}
 

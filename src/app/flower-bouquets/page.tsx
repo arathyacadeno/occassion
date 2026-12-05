@@ -77,7 +77,7 @@ export default async function FlowerBouquetsPage() {
       />
       <CategoryPage
         title="Buy Flower Bouquet Online in Calicut"
-        description="Looking to buy flower bouquet online in Calicut? Occasions brings you handcrafted fresh rose bouquet delivery in Calicut, luxury orchids, and lilies. Whether choosing a radiant birthday bouquet Calicut, planning to send flowers to Calicut for an anniversary, or looking for Valentines day flowers Kozhikode, enjoy express flower bouquet delivery Kozhikode."
+        description="Looking to buy beautiful flower bouquets online? Occasions brings you a stunning collection of handcrafted floral arrangements, featuring fresh roses, elegant orchids, and graceful lilies. Whether you're celebrating a birthday, surprising someone on an anniversary, or expressing your love on Valentine's Day, find the perfect bouquet to make every moment special. Enjoy convenient online ordering and reliable flower delivery across Calicut."
         products={bouquetProducts}
         filterTabs={bouquetTabs}
         categorySlug="flower-bouquets"

@@ -138,6 +138,198 @@
   letter-spacing: -0.01em;
 }
 
+/* Cake Weight Selection Section */
+.cakeWeightHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cakeWeightHeader .giftExtraTitle {
+  margin: 0;
+}
+
+.servingInfoWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.servingInfoBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #9d174d;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.servingInfoBtn:hover {
+  background-color: rgba(214, 51, 132, 0.1);
+  color: #D63384;
+}
+
+.servingInfoIcon {
+  color: #D63384;
+  flex-shrink: 0;
+}
+
+.servingInfoPopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 260px;
+  max-width: calc(100vw - 44px);
+  background: #ffffff;
+  border: 1.5px solid #f5bfd2;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 26px rgba(214, 51, 132, 0.15);
+  text-align: left;
+}
+
+.servingInfoPopoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #fce7f3;
+}
+
+.servingInfoPopoverTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.servingInfoCloseBtn {
+  background: transparent;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.servingInfoCloseBtn:hover {
+  background-color: #fdf2f8;
+  color: #D63384;
+}
+
+.servingInfoList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.servingInfoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #374151;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.servingInfoRowActive {
+  background-color: #fdf2f8;
+  color: #9d174d;
+  font-weight: 600;
+}
+
+.servingInfoWeightLabel {
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.servingInfoNote {
+  margin: 8px 0 0 0;
+  padding-top: 6px;
+  border-top: 1px solid #fce7f3;
+  font-size: 11px;
+  color: #6b7280;
+  line-height: 1.35;
+}
+
+.cakeWeightGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.cakeWeightBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 6px;
+  background-color: #ffffff;
+  border: 1.5px solid #f5bfd2;
+  border-radius: 10px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  box-sizing: border-box;
+}
+
+.cakeWeightBtn:hover {
+  border-color: #D63384;
+  background-color: #fff5f8;
+  color: #9d174d;
+}
+
+.cakeWeightBtnSelected {
+  background-color: #ffeef5;
+  border: 1.5px solid #D63384;
+  box-shadow: 0 0 0 1px #D63384, 0 2px 6px rgba(214, 51, 132, 0.14);
+  color: #9d174d;
+  font-weight: 700;
+}
+
+.cakeWeightBtnSelected:hover {
+  background-color: #ffe6f0;
+  border-color: #D63384;
+  color: #9d174d;
+}
+
+@media (max-width: 640px) {
+  .cakeWeightGrid {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 8px;
+  }
+
+  .cakeWeightBtn {
+    min-height: 42px;
+    font-size: 12.5px;
+    padding: 8px 6px;
+  }
+}
+
 .giftVariantCards {
   display: flex;
   align-items: stretch;
