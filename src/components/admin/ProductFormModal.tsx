@@ -107,7 +107,6 @@ export default function ProductFormModal({
   const [customImageUrl, setCustomImageUrl] = useState("");
 
   // Category specific attributes & dynamic custom options
-  const [flavour, setFlavour] = useState("");
   const [cakeWeight, setCakeWeight] = useState("1kg");
   const [egglessAvailable, setEgglessAvailable] = useState(true);
   const [stemPrice, setStemPrice] = useState<number | string>(60);
@@ -331,7 +330,6 @@ export default function ProductFormModal({
       setImages(parsedImgs.length > 0 ? parsedImgs : [product.image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg"]);
 
       // Attributes already extracted above as `attrs`
-      setFlavour(attrs?.flavour || "");
       setCakeWeight(attrs?.weight || "1kg");
       setEgglessAvailable(attrs?.egglessAvailable ?? true);
       setStemPrice(attrs?.stemPrice ?? 60);
@@ -405,7 +403,6 @@ export default function ProductFormModal({
       setBadge("");
       setDeliveryInfo("");
       setImages([]);
-      setFlavour("");
       setCakeWeight("1kg");
       setEgglessAvailable(true);
       setStemPrice(60);
@@ -784,7 +781,6 @@ export default function ProductFormModal({
 
       const attributes: Record<string, any> = {};
       if (customCategoryKey === "cakes" || type === "cake") {
-        if (flavour) attributes.flavour = flavour;
         attributes.weight = cakeWeight;
         attributes.egglessAvailable = egglessAvailable;
         if (useCustomCakeWeights && cakeWeights.length > 0) {
@@ -2459,18 +2455,6 @@ export default function ProductFormModal({
                     🎂 Cake Attributes &amp; Dynamic Weight Options
                   </h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 16 }}>
-                    <div>
-                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                        Flavour / Profile
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Belgian Truffle, Red Velvet"
-                        value={flavour}
-                        onChange={(e) => setFlavour(e.target.value)}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
-                      />
-                    </div>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
                         Default Weight
