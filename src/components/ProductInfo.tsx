@@ -1418,47 +1418,6 @@ export default function ProductInfo({
       {isCustomPanelVisible && (
         <div className={styles.customBouquetSection}>
           <div className={styles.customPanel}>
-            {!isCustomTableDecor && effectiveFlowers.length > 0 && (
-              <div className={styles.customInfoRow}>
-                <span className={styles.pricePerFlowerLabel}>
-                  Select Flower Type:
-                </span>
-                <select
-                  value={activeFlowerOption?.id || ""}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    setSelectedFlowerId(nextId);
-                    setCustomQtyDraft(null);
-                    const nextFlower = effectiveFlowers.find((f) => f.id === nextId);
-                    if (nextFlower) {
-                      const nextMin = Math.max(MIN_CUSTOMIZE_FLOWERS, nextFlower.minQty);
-                      setCustomFlowerQty((prev) =>
-                        Math.max(nextMin, Math.min(nextFlower.maxQty, prev || nextMin))
-                      );
-                    }
-                  }}
-                  className={styles.stepperInput}
-                  style={{
-                    width: "auto",
-                    minWidth: 165,
-                    padding: "6px 12px",
-                    borderRadius: 999,
-                    border: "1.5px solid #f472b6",
-                    background: "#ffffff",
-                    fontSize: "13px",
-                    textAlign: "left",
-                  }}
-                  aria-label="Select Flower Type"
-                >
-                  {effectiveFlowers.map((fl) => (
-                    <option key={fl.id} value={fl.id}>
-                      {fl.name} (₹{fl.pricePerFlower})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             <div className={styles.customInfoRow}>
               <span className={styles.pricePerFlowerLabel}>
                 {isCustomTableDecor
