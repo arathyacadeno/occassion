@@ -64,7 +64,6 @@ export interface ProductCustomOptions {
   customPricePerFlower?: number | null;
   minFlowers?: number | null;
   maxFlowers?: number | null;
-  allowedFlowerIds?: string[] | null;
   flowerOverrides?: Record<string, ProductFlowerOverride>;
   // Table Decor product overrides
   customPricePerUnit?: number | null;
@@ -216,23 +215,12 @@ export function resolveEffectiveFlowerOptions(
   const baseFlowers = categoryConfig?.flowers || [];
   const pCustom = product.customOptions;
   const overrides = pCustom?.flowerOverrides || {};
-  const allowedSet =
-    Array.isArray(pCustom?.allowedFlowerIds) && pCustom.allowedFlowerIds.length > 0
-      ? new Set(pCustom.allowedFlowerIds.map((id) => id.toLowerCase()))
-      : null;
 
   const resolved: FlowerCustomOption[] = [];
   for (const f of baseFlowers) {
     const ov = overrides[f.id] || overrides[f.slug];
     const active = ov?.active !== undefined ? ov.active : f.active;
     if (!includeInactive && !active) continue;
-    if (
-      allowedSet &&
-      !allowedSet.has(f.id.toLowerCase()) &&
-      !allowedSet.has(f.slug.toLowerCase())
-    ) {
-      continue;
-    }
 
     const useProductPrice =
       pCustom?.useCategoryDefaults === false &&

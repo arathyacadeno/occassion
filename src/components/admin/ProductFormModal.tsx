@@ -115,7 +115,6 @@ export default function ProductFormModal({
   const [categoryCustomConfig, setCategoryCustomConfig] = useState<AllCustomOptionsConfig | null>(null);
   const [allowCustomOption, setAllowCustomOption] = useState<boolean>(true);
   const [useCategoryDefaults, setUseCategoryDefaults] = useState<boolean>(true);
-  const [allowedFlowerIds, setAllowedFlowerIds] = useState<string[]>([]);
   const [tableCustomUnitPrice, setTableCustomUnitPrice] = useState<string>("");
   const [tableMinQty, setTableMinQty] = useState<number | string>(6);
   const [tableMaxQty, setTableMaxQty] = useState<number | string>(500);
@@ -339,11 +338,6 @@ export default function ProductFormModal({
       const savedCustom: ProductCustomOptions | undefined = attrs?.customOptions;
       setAllowCustomOption(savedCustom?.allowCustom !== false);
       setUseCategoryDefaults(savedCustom?.useCategoryDefaults !== false);
-      setAllowedFlowerIds(
-        Array.isArray(savedCustom?.allowedFlowerIds)
-          ? savedCustom.allowedFlowerIds
-          : []
-      );
       if (savedCustom?.customPricePerFlower != null) {
         setStemPrice(savedCustom.customPricePerFlower);
       }
@@ -410,7 +404,6 @@ export default function ProductFormModal({
       setMaxStems(42);
       setAllowCustomOption(true);
       setUseCategoryDefaults(true);
-      setAllowedFlowerIds([]);
       setTableCustomUnitPrice("");
       setTableMinQty(6);
       setTableMaxQty(500);
@@ -821,8 +814,6 @@ export default function ProductFormModal({
               : null,
           minFlowers: !useCategoryDefaults ? minFlw : null,
           maxFlowers: !useCategoryDefaults ? maxFlw : null,
-          allowedFlowerIds:
-            allowedFlowerIds.length > 0 ? allowedFlowerIds : null,
         } as ProductCustomOptions;
       } else if (customCategoryKey === "table-decor" || type === "decor") {
         const parsedMin = Math.max(1, Math.round(Number(tableMinQty) || 6));
@@ -2703,7 +2694,6 @@ export default function ProductFormModal({
 
             if (activeCustomCat === "flower-bouquet" || activeCustomCat === "flower-basket") {
               const isBasketCat = activeCustomCat === "flower-basket";
-              const catFlowers = (categoryCustomConfig?.[activeCustomCat]?.flowers || []).filter((f) => f.active);
 
               return (
                 <div style={{ marginBottom: 28, background: "#f0fdf4", padding: 18, borderRadius: 14, border: "1px solid #bbf7d0" }}>
@@ -2766,49 +2756,6 @@ export default function ProductFormModal({
                           onChange={(e) => setMaxStems(e.target.value)}
                           style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
                         />
-                      </div>
-                    </div>
-                  )}
-
-                  {catFlowers.length > 0 && (
-                    <div style={{ background: "#fff", border: "1px solid #bbf7d0", borderRadius: 10, padding: 12 }}>
-                      <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#166534", marginBottom: 6 }}>
-                        Allowed Custom Flower Options (leave all unchecked to allow all active {isBasketCat ? "Basket" : "Bouquet"} flowers):
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                        {catFlowers.map((fl) => {
-                          const checked = allowedFlowerIds.includes(fl.id);
-                          return (
-                            <label
-                              key={fl.id}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                                padding: "4px 10px",
-                                borderRadius: 999,
-                                border: checked ? "1.5px solid #16a34a" : "1px solid #cbd5e1",
-                                background: checked ? "#f0fdf4" : "#f8fafc",
-                                fontSize: "0.78rem",
-                                fontWeight: 600,
-                                cursor: "pointer",
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => {
-                                  setAllowedFlowerIds((prev) =>
-                                    prev.includes(fl.id)
-                                      ? prev.filter((id) => id !== fl.id)
-                                      : [...prev, fl.id]
-                                  );
-                                }}
-                              />
-                              <span>{fl.name} (₹{fl.pricePerFlower})</span>
-                            </label>
-                          );
-                        })}
                       </div>
                     </div>
                   )}
