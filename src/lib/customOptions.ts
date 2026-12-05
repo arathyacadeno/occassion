@@ -1,3 +1,5 @@
+export const MIN_CUSTOMIZE_FLOWERS = 6;
+
 export type CategoryKey =
   | "flower-bouquet"
   | "flower-basket"
@@ -244,14 +246,15 @@ export function resolveEffectiveFlowerOptions(
         ? Number(pCustom!.customPricePerFlower)
         : Number(f.pricePerFlower);
 
-    const minQty =
+    const rawMin =
       ov?.minQty != null && Number(ov.minQty) >= 1
         ? Math.round(Number(ov.minQty))
         : pCustom?.useCategoryDefaults === false &&
           pCustom?.minFlowers != null &&
           Number(pCustom.minFlowers) >= 1
         ? Math.round(Number(pCustom.minFlowers))
-        : Math.max(1, Math.round(Number(f.minQty) || categoryConfig?.defaultMinQty || 3));
+        : Math.max(MIN_CUSTOMIZE_FLOWERS, Math.round(Number(f.minQty) || categoryConfig?.defaultMinQty || MIN_CUSTOMIZE_FLOWERS));
+    const minQty = Math.max(MIN_CUSTOMIZE_FLOWERS, rawMin);
 
     const rawMax =
       ov?.maxQty != null && Number(ov.maxQty) >= 1

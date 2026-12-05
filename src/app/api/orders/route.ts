@@ -14,6 +14,7 @@ import { upsertUserSavedAddress } from "@/lib/db/addresses";
 import { getAllCustomOptions } from "@/lib/customOptionsServer";
 import {
   CustomOptionMeta,
+  MIN_CUSTOMIZE_FLOWERS,
   resolveEffectiveCakeWeights,
   resolveEffectiveFlowerOptions,
   resolveEffectiveTableDecorConfig,
@@ -375,14 +376,15 @@ export async function POST(request: Request) {
             );
           }
           const flowerQty = Math.round(Number(meta.flowerQty) || 0);
+          const minRequiredFlowers = Math.max(MIN_CUSTOMIZE_FLOWERS, matchedFlower.minQty);
           if (
-            flowerQty < matchedFlower.minQty ||
+            flowerQty < minRequiredFlowers ||
             flowerQty > matchedFlower.maxQty
           ) {
             return NextResponse.json(
               {
                 success: false,
-                error: `${matchedFlower.name} quantity must be between ${matchedFlower.minQty} and ${matchedFlower.maxQty}.`,
+                error: `${matchedFlower.name} quantity must be between ${minRequiredFlowers} and ${matchedFlower.maxQty}.`,
               },
               { status: 400 }
             );

@@ -5,23 +5,24 @@ import {
   CategoryKey,
   FlowerCategoryCustomConfig,
   FlowerCustomOption,
+  MIN_CUSTOMIZE_FLOWERS,
   TableDecorCustomConfig,
   slugifyOptionKey,
 } from "./customOptions";
 
 const SEED_BOUQUET_FLOWERS: FlowerCustomOption[] = [
-  { id: "flw-rose", name: "Rose", slug: "rose", pricePerFlower: 60, minQty: 3, maxQty: 100, active: true, displayOrder: 1 },
-  { id: "flw-carnation", name: "Carnation", slug: "carnation", pricePerFlower: 60, minQty: 3, maxQty: 100, active: true, displayOrder: 2 },
-  { id: "flw-orchid", name: "Orchid", slug: "orchid", pricePerFlower: 80, minQty: 3, maxQty: 60, active: true, displayOrder: 3 },
-  { id: "flw-tulip", name: "Tulip", slug: "tulip", pricePerFlower: 95, minQty: 3, maxQty: 60, active: true, displayOrder: 4 },
-  { id: "flw-rajnigandha", name: "Rajnigandha (Tuberose)", slug: "rajnigandha", pricePerFlower: 90, minQty: 4, maxQty: 60, active: true, displayOrder: 5 },
-  { id: "flw-chrysanthemum", name: "Chrysanthemum", slug: "chrysanthemum", pricePerFlower: 100, minQty: 3, maxQty: 60, active: true, displayOrder: 6 },
-  { id: "flw-asiatic-lily", name: "Asiatic Lily", slug: "asiatic-lily", pricePerFlower: 200, minQty: 2, maxQty: 40, active: true, displayOrder: 7 },
-  { id: "flw-sunflower", name: "Sunflower", slug: "sunflower", pricePerFlower: 250, minQty: 2, maxQty: 40, active: true, displayOrder: 8 },
-  { id: "flw-oriental-lily", name: "Oriental / Stargazer Lily", slug: "oriental-lily", pricePerFlower: 300, minQty: 2, maxQty: 30, active: true, displayOrder: 9 },
-  { id: "flw-gerbera", name: "Gerbera", slug: "gerbera", pricePerFlower: 50, minQty: 4, maxQty: 60, active: true, displayOrder: 10 },
-  { id: "flw-gladiolus", name: "Gladiolus", slug: "gladiolus", pricePerFlower: 50, minQty: 3, maxQty: 50, active: true, displayOrder: 11 },
-  { id: "flw-heliconia", name: "Heliconia", slug: "heliconia", pricePerFlower: 200, minQty: 2, maxQty: 30, active: true, displayOrder: 12 },
+  { id: "flw-rose", name: "Rose", slug: "rose", pricePerFlower: 60, minQty: 6, maxQty: 100, active: true, displayOrder: 1 },
+  { id: "flw-carnation", name: "Carnation", slug: "carnation", pricePerFlower: 60, minQty: 6, maxQty: 100, active: true, displayOrder: 2 },
+  { id: "flw-orchid", name: "Orchid", slug: "orchid", pricePerFlower: 80, minQty: 6, maxQty: 60, active: true, displayOrder: 3 },
+  { id: "flw-tulip", name: "Tulip", slug: "tulip", pricePerFlower: 95, minQty: 6, maxQty: 60, active: true, displayOrder: 4 },
+  { id: "flw-rajnigandha", name: "Rajnigandha (Tuberose)", slug: "rajnigandha", pricePerFlower: 90, minQty: 6, maxQty: 60, active: true, displayOrder: 5 },
+  { id: "flw-chrysanthemum", name: "Chrysanthemum", slug: "chrysanthemum", pricePerFlower: 100, minQty: 6, maxQty: 60, active: true, displayOrder: 6 },
+  { id: "flw-asiatic-lily", name: "Asiatic Lily", slug: "asiatic-lily", pricePerFlower: 200, minQty: 6, maxQty: 40, active: true, displayOrder: 7 },
+  { id: "flw-sunflower", name: "Sunflower", slug: "sunflower", pricePerFlower: 250, minQty: 6, maxQty: 40, active: true, displayOrder: 8 },
+  { id: "flw-oriental-lily", name: "Oriental / Stargazer Lily", slug: "oriental-lily", pricePerFlower: 300, minQty: 6, maxQty: 30, active: true, displayOrder: 9 },
+  { id: "flw-gerbera", name: "Gerbera", slug: "gerbera", pricePerFlower: 50, minQty: 6, maxQty: 60, active: true, displayOrder: 10 },
+  { id: "flw-gladiolus", name: "Gladiolus", slug: "gladiolus", pricePerFlower: 50, minQty: 6, maxQty: 50, active: true, displayOrder: 11 },
+  { id: "flw-heliconia", name: "Heliconia", slug: "heliconia", pricePerFlower: 200, minQty: 6, maxQty: 30, active: true, displayOrder: 12 },
 ];
 
 const SEED_CAKE_CONFIG: CakeCategoryCustomConfig = {
@@ -76,8 +77,8 @@ export async function ensureCategoryCustomOptionsSchema() {
               name: sp.flower_name || slug,
               slug,
               pricePerFlower: Math.max(1, Number(sp.price_per_stem) || 60),
-              minQty: Math.max(1, Number(sp.min_stems) || 3),
-              maxQty: Math.max(1, Number(sp.max_stems) || 100),
+              minQty: Math.max(MIN_CUSTOMIZE_FLOWERS, Number(sp.min_stems) || MIN_CUSTOMIZE_FLOWERS),
+              maxQty: Math.max(MIN_CUSTOMIZE_FLOWERS, Number(sp.max_stems) || 100),
               active: sp.active !== 0,
               displayOrder: mergedFlowers.length + 1,
             });
@@ -91,7 +92,7 @@ export async function ensureCategoryCustomOptionsSchema() {
     if (!existingKeys.has("flower-bouquet")) {
       const bouquetConfig: FlowerCategoryCustomConfig = {
         flowers: mergedFlowers,
-        defaultMinQty: 3,
+        defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
         defaultMaxQty: 100,
       };
       await sql`
@@ -106,9 +107,9 @@ export async function ensureCategoryCustomOptionsSchema() {
         flowers: mergedFlowers.map((f) => ({
           ...f,
           id: `bsk-${f.slug}`,
-          minQty: Math.max(3, f.minQty),
+          minQty: Math.max(MIN_CUSTOMIZE_FLOWERS, f.minQty),
         })),
-        defaultMinQty: 3,
+        defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
         defaultMaxQty: 100,
       };
       await sql`
@@ -163,7 +164,10 @@ export function sanitizeCategoryConfig(
         throw new Error(`Invalid price for flower "${cleanName}"`);
       }
 
-      const minQty = Math.max(1, Math.round(Number(item.minQty) || 1));
+      const minQty = Math.max(
+        MIN_CUSTOMIZE_FLOWERS,
+        Math.round(Number(item.minQty) || MIN_CUSTOMIZE_FLOWERS)
+      );
       const maxQty = Math.max(minQty, Math.round(Number(item.maxQty) || 100));
 
       const prefix = categoryKey === "flower-basket" ? "bsk" : "flw";
@@ -185,7 +189,10 @@ export function sanitizeCategoryConfig(
       });
     }
 
-    const defaultMinQty = Math.max(1, Math.round(Number(rawConfig?.defaultMinQty) || 3));
+    const defaultMinQty = Math.max(
+      MIN_CUSTOMIZE_FLOWERS,
+      Math.round(Number(rawConfig?.defaultMinQty) || MIN_CUSTOMIZE_FLOWERS)
+    );
     const defaultMaxQty = Math.max(
       defaultMinQty,
       Math.round(Number(rawConfig?.defaultMaxQty) || 100)
@@ -276,12 +283,12 @@ export async function getAllCustomOptions(
   const result: AllCustomOptionsConfig = {
     "flower-bouquet": {
       flowers: SEED_BOUQUET_FLOWERS,
-      defaultMinQty: 3,
+      defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
       defaultMaxQty: 100,
     },
     "flower-basket": {
       flowers: SEED_BOUQUET_FLOWERS.map((f) => ({ ...f, id: `bsk-${f.slug}` })),
-      defaultMinQty: 3,
+      defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
       defaultMaxQty: 100,
     },
     "table-decor": { ...SEED_TABLE_DECOR_CONFIG },

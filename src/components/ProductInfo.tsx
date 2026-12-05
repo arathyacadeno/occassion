@@ -17,6 +17,7 @@ import { Product, isFlowerBouquet } from "@/data/catalog";
 import {
   AllCustomOptionsConfig,
   CustomOptionMeta,
+  MIN_CUSTOMIZE_FLOWERS,
   matchDefaultFlowerOption,
   resolveEffectiveCakeWeights,
   resolveEffectiveFlowerOptions,
@@ -167,7 +168,7 @@ export default function ProductInfo({
   const [dynamicCustomConfig, setDynamicCustomConfig] = useState<AllCustomOptionsConfig | null>(null);
   const [selectedFlowerId, setSelectedFlowerId] = useState<string | null>(null);
   const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
-  const [customFlowerQty, setCustomFlowerQty] = useState<number>(12);
+  const [customFlowerQty, setCustomFlowerQty] = useState<number>(MIN_CUSTOMIZE_FLOWERS);
   const [customQtyDraft, setCustomQtyDraft] = useState<string | null>(null);
 
   const loadDynamicCustomOptions = useCallback(() => {
@@ -213,8 +214,9 @@ export default function ProductInfo({
       const chosen = matched || effectiveFlowers[0];
       if (chosen) {
         setSelectedFlowerId(chosen.id);
+        const minFlw = Math.max(MIN_CUSTOMIZE_FLOWERS, chosen.minQty);
         setCustomFlowerQty((prev) =>
-          Math.max(chosen.minQty, Math.min(chosen.maxQty, prev || chosen.minQty))
+          Math.max(minFlw, Math.min(chosen.maxQty, prev || minFlw))
         );
       }
     }
@@ -228,10 +230,12 @@ export default function ProductInfo({
     [effectiveFlowers, selectedFlowerId]
   );
 
-  const flowerMinQty =
+  const flowerMinQty = Math.max(
+    MIN_CUSTOMIZE_FLOWERS,
     activeFlowerOption?.minQty ??
-    dynamicCustomConfig?.[flowerCatKey]?.defaultMinQty ??
-    3;
+      dynamicCustomConfig?.[flowerCatKey]?.defaultMinQty ??
+      MIN_CUSTOMIZE_FLOWERS
+  );
   const flowerMaxQty =
     activeFlowerOption?.maxQty ??
     dynamicCustomConfig?.[flowerCatKey]?.defaultMaxQty ??
@@ -263,6 +267,7 @@ export default function ProductInfo({
       const params = new URLSearchParams(window.location.search);
       if (params.get("customize") === "true" && (isBouquet || isBasket) && allowFlowerCustom) {
         setIsCustomMode(true);
+        setCustomFlowerQty(Math.max(MIN_CUSTOMIZE_FLOWERS, flowerMinQty));
       }
     }
   }, [isBouquet, isBasket, allowFlowerCustom]);
@@ -454,9 +459,7 @@ export default function ProductInfo({
       }
     } else if (v.id === "custom") {
       setIsCustomMode(true);
-      setCustomFlowerQty((prev) =>
-        Math.max(flowerMinQty, Math.min(flowerMaxQty, prev || flowerMinQty))
-      );
+      setCustomFlowerQty(Math.max(MIN_CUSTOMIZE_FLOWERS, flowerMinQty));
     } else {
       setIsCustomMode(false);
     }
@@ -871,6 +874,14 @@ export default function ProductInfo({
       isValid = false;
     }
 
+    if (isCustomMode && (isBouquet || isBasket) && (customFlowerQty < flowerMinQty || customFlowerQty > flowerMaxQty)) {
+      errors.quantity =
+        customFlowerQty < flowerMinQty
+          ? `Customized flower selections start from a minimum of ${flowerMinQty} flowers.`
+          : `Customized flower selections cannot exceed ${flowerMaxQty} flowers.`;
+      isValid = false;
+    }
+
     if (!pinCode) {
       errors.location = "Please enter a valid Delivery Location pincode before proceeding.";
       isValid = false;
@@ -1281,8 +1292,9 @@ export default function ProductInfo({
                     setCustomQtyDraft(null);
                     const nextFlower = effectiveFlowers.find((f) => f.id === nextId);
                     if (nextFlower) {
+                      const nextMin = Math.max(MIN_CUSTOMIZE_FLOWERS, nextFlower.minQty);
                       setCustomFlowerQty((prev) =>
-                        Math.max(nextFlower.minQty, Math.min(nextFlower.maxQty, prev))
+                        Math.max(nextMin, Math.min(nextFlower.maxQty, prev || nextMin))
                       );
                     }
                   }}
