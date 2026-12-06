@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { sendTestCampaignEmail } from "@/lib/campaignEmail";
+import { getStoreBrandingSettings } from "@/lib/storeSettingsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export async function POST(
     }
 
     const c = campaignRows[0];
+    const branding = await getStoreBrandingSettings();
 
     const result = await sendTestCampaignEmail(
       {
@@ -55,6 +57,9 @@ export async function POST(
         ctaUrl: c.cta_url,
         emailTheme: c.email_theme || "clean-white",
         bannerBg: c.banner_bg || "#FFFFFF",
+        storeName: branding.store_name ? `${branding.store_name} Florist & Event Decor` : undefined,
+        storeAddress: c.footer_address || branding.store_address,
+        storePhone: branding.store_phone,
       },
       testEmail
     );

@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
       discount_percentage: c.discount_percentage != null ? Number(c.discount_percentage) : (c.discount_percent != null ? Number(c.discount_percent) : null),
       email_theme: c.email_theme || "clean-white",
       banner_bg: c.banner_bg || "#FFFFFF",
+      footer_address: c.footer_address || null,
     }));
 
     // 2. Fetch stats
@@ -99,6 +100,7 @@ export async function POST(req: NextRequest) {
     const cta_url = (body.cta_url || "https://occasionswithflowers.com").trim();
     const email_theme = (body.email_theme || "clean-white").trim();
     const banner_bg = (body.banner_bg || "#FFFFFF").trim();
+    const footer_address = (body.footer_address || "").trim() || null;
     const scheduled_at = body.scheduled_at;
     const status = body.status;
 
@@ -155,6 +157,7 @@ export async function POST(req: NextRequest) {
         cta_url,
         email_theme,
         banner_bg,
+        footer_address,
         scheduled_at,
         status,
         created_at,
@@ -172,6 +175,7 @@ export async function POST(req: NextRequest) {
         ${cta_url || 'https://occasionswithflowers.com'},
         ${email_theme},
         ${banner_bg},
+        ${footer_address},
         ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
         ${campaignStatus},
         NOW(),

@@ -10,7 +10,7 @@ const STORE_NAME = "Occasions";
 const STORE_URL = "https://occasionswithflowers.com";
 const SUPPORT_EMAIL = "occassions.flowers@gmail.com";
 const STORE_PHONE = "+91 86064 64700";
-const STORE_ADDRESS = "Near CH Flyover, Kannur Road, Kozhikode (Calicut), Kerala 673001";
+const STORE_ADDRESS = "Near Y.M.C.A Junction, Opp. Seiken Chambers, Kannur Road, (Calicut -1) 673001";
 
 /**
  * Standard Email Shell with Header, Footer, and Responsive Container

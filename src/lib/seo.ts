@@ -1,12 +1,12 @@
 export const SITE_URL = "https://occasionswithflowers.com";
 export const BRAND_NAME = "Occasions Calicut";
 export const STORE_PHONE = "+91 86064 64700";
-export const STORE_EMAIL = "occasionswithflowers@gmail.com";
+export const STORE_EMAIL = "occassions.flowers@gmail.com";
 export const STORE_ADDRESS = {
-  streetAddress: "Near CH Flyover, Kannur Road, Vandipetta, Nadakkavu",
+  streetAddress: "Near Y.M.C.A Junction, Opp. Seiken Chambers, Kannur Road",
   addressLocality: "Calicut",
   addressRegion: "Kerala",
-  postalCode: "673011",
+  postalCode: "673001",
   addressCountry: "IN",
 };
 

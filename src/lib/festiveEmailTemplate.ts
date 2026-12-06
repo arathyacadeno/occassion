@@ -63,6 +63,9 @@ export interface FestiveEmailData {
   ctaUrl?: string | null;
   emailTheme?: string | null;
   bannerBg?: string | null;
+  storeName?: string | null;
+  storeAddress?: string | null;
+  storePhone?: string | null;
   subscriberEmail?: string;
   unsubscribeUrl?: string;
 }
@@ -242,6 +245,12 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
       : rawBannerBg;
   const logoUrl =
     "https://res.cloudinary.com/hm2hbrdd/image/upload/v1796575752/occasions/branding/stylized-pink-gradient-rose-icon-750188.png";
+  const resolvedStoreName = (data.storeName || "").trim() || "Occasions Florist & Event Decor";
+  const resolvedAddress =
+    (data.storeAddress || "").trim() ||
+    "Near Y.M.C.A Junction, Opp. Seiken Chambers, Kannur Road, (Calicut -1) 673001";
+  const resolvedPhone = (data.storePhone || "").trim() || "+91 86064 64700";
+  const cleanTel = resolvedPhone.replace(/\s+/g, "");
 
   const defaultUnsubscribeUrl = data.unsubscribeUrl || `${siteUrl}/unsubscribe`;
 
@@ -393,12 +402,12 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
         <td style="padding: 30px 28px; background-color: #FFFFFF; text-align: center;">
           <div style="color: #64748B; font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
             Questions or custom order inquiries? We're here to help!<br/>
-            Call or WhatsApp: <a href="tel:+918606464700" style="color: ${theme.primaryColor}; text-decoration: none; font-weight: 600;">+91 86064 64700</a>
+            Call or WhatsApp: <a href="tel:${cleanTel}" style="color: ${theme.primaryColor}; text-decoration: none; font-weight: 600;">${resolvedPhone}</a>
           </div>
 
           <div style="color: #94A3B8; font-size: 11.5px; line-height: 1.6; margin-bottom: 16px;">
-            Occasions Florist &amp; Event Decor<br/>
-            Near CH Flyover, Kannur Road, Vandipetta, Nadakkavu, Calicut, Kerala 673011
+            ${resolvedStoreName}<br/>
+            ${resolvedAddress}
           </div>
 
           <div style="border-top: 1px solid #F1F5F9; padding-top: 16px; color: #94A3B8; font-size: 11.5px;">

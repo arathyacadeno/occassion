@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { sql } from "@/lib/db/neon";
 import { sendEmail, getSenderEmail } from "@/lib/email";
 import { generateFestiveEmailHtml, FestiveEmailData } from "@/lib/festiveEmailTemplate";
+import { getStoreBrandingSettings } from "@/lib/storeSettingsServer";
 
 const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://occasionswithflowers.com";
 const TOKEN_SECRET = process.env.JWT_SECRET || "occasions-festive-newsletter-token-secret-2026";
@@ -148,6 +149,7 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
   let sentCount = 0;
   let failedCount = 0;
 
+  const branding = await getStoreBrandingSettings();
   const campaignData: FestiveEmailData = {
     campaignName: c.campaign_name,
     festivalType: c.festival_type,
@@ -161,6 +163,9 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
     ctaUrl: c.cta_url,
     emailTheme: c.email_theme || "clean-white",
     bannerBg: c.banner_bg || "#FFFFFF",
+    storeName: branding.store_name ? `${branding.store_name} Florist & Event Decor` : undefined,
+    storeAddress: c.footer_address || branding.store_address,
+    storePhone: branding.store_phone,
   };
 
   // Batch sending (10 emails per chunk with 600ms pause)

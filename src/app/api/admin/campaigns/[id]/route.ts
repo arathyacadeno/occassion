@@ -52,6 +52,7 @@ export async function GET(
       discount_percentage: rawCampaign.discount_percentage != null ? Number(rawCampaign.discount_percentage) : (rawCampaign.discount_percent != null ? Number(rawCampaign.discount_percent) : null),
       email_theme: rawCampaign.email_theme || "clean-white",
       banner_bg: rawCampaign.banner_bg || "#FFFFFF",
+      footer_address: rawCampaign.footer_address || null,
     };
 
     return NextResponse.json({
@@ -94,12 +95,12 @@ export async function PUT(
         INSERT INTO festive_campaigns (
           campaign_name, festival_type, email_subject, email_heading, email_content,
           banner_image, discount_percentage, coupon_code, cta_text, cta_url,
-          email_theme, banner_bg, status, created_at, updated_at
+          email_theme, banner_bg, footer_address, status, created_at, updated_at
         ) VALUES (
           ${c.campaign_name + " (Copy)"}, ${c.festival_type}, ${c.email_subject}, ${c.email_heading},
           ${c.email_content}, ${c.banner_image}, ${c.discount_percentage}, ${c.coupon_code},
           ${c.cta_text}, ${c.cta_url}, ${c.email_theme || "clean-white"}, ${c.banner_bg || "#FFFFFF"},
-          'Draft', NOW(), NOW()
+          ${c.footer_address || null}, 'Draft', NOW(), NOW()
         )
         RETURNING *;
       `;
@@ -127,6 +128,9 @@ export async function PUT(
     const cta_url = (body.cta_url || "").trim() || undefined;
     const email_theme = (body.email_theme || "").trim() || undefined;
     const banner_bg = (body.banner_bg || "").trim() || undefined;
+    const footer_address = body.footer_address !== undefined
+      ? (body.footer_address ? String(body.footer_address).trim() : null)
+      : undefined;
     const scheduled_at = body.scheduled_at;
     const status = body.status;
 
@@ -144,6 +148,7 @@ export async function PUT(
           cta_url = COALESCE(${cta_url || null}, cta_url),
           email_theme = COALESCE(${email_theme || null}, email_theme),
           banner_bg = COALESCE(${banner_bg || null}, banner_bg),
+          footer_address = ${footer_address !== undefined ? footer_address : sql`footer_address`},
           scheduled_at = ${scheduled_at !== undefined ? (scheduled_at ? new Date(scheduled_at).toISOString() : null) : sql`scheduled_at`},
           status = COALESCE(${status || null}, status),
           updated_at = NOW()

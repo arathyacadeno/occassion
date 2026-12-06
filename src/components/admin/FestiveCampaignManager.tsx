@@ -29,8 +29,10 @@ import {
   RefreshCw,
   Gift,
   Palette,
+  MapPin,
 } from "lucide-react";
 import { generateFestiveEmailHtml, EMAIL_THEME_OPTIONS } from "@/lib/festiveEmailTemplate";
+import { useStoreSettings } from "@/context/StoreSettingsContext";
 
 interface Campaign {
   id: string;
@@ -52,6 +54,7 @@ interface Campaign {
   cta_url?: string | null;
   email_theme?: string | null;
   banner_bg?: string | null;
+  footer_address?: string | null;
   status: "draft" | "scheduled" | "sending" | "sent" | "failed";
   scheduled_at?: string | null;
   sent_at?: string | null;
@@ -89,6 +92,7 @@ const PREDEFINED_FESTIVALS = [
 ];
 
 export default function FestiveCampaignManager() {
+  const { settings: storeSettings, updateLocalSettings } = useStoreSettings();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [stats, setStats] = useState({
     totalCampaigns: 0,
@@ -142,6 +146,8 @@ export default function FestiveCampaignManager() {
     cta_url: "https://occasionswithflowers.com",
     email_theme: "clean-white",
     banner_bg: "#FFFFFF",
+    footer_address: "",
+    updateStoreAddressGlobally: false,
     sendTiming: "immediate" as "immediate" | "scheduled",
     scheduled_at: "",
   });
@@ -205,6 +211,8 @@ export default function FestiveCampaignManager() {
       cta_url: "https://occasionswithflowers.com",
       email_theme: "clean-white",
       banner_bg: "#FFFFFF",
+      footer_address: storeSettings.store_address || "",
+      updateStoreAddressGlobally: false,
       sendTiming: "immediate",
       scheduled_at: "",
     });
@@ -228,6 +236,8 @@ export default function FestiveCampaignManager() {
       cta_url: c.cta_url || "https://occasionswithflowers.com",
       email_theme: c.email_theme || "clean-white",
       banner_bg: c.banner_bg || "#FFFFFF",
+      footer_address: c.footer_address || storeSettings.store_address || "",
+      updateStoreAddressGlobally: false,
       sendTiming: c.scheduled_at ? "scheduled" : "immediate",
       scheduled_at: c.scheduled_at ? new Date(c.scheduled_at).toISOString().slice(0, 16) : "",
     });
@@ -331,6 +341,7 @@ export default function FestiveCampaignManager() {
       cta_url: formData.cta_url.trim() || "https://occasionswithflowers.com",
       email_theme: formData.email_theme || "clean-white",
       banner_bg: formData.banner_bg || "#FFFFFF",
+      footer_address: formData.footer_address.trim() || null,
       status: asDraft ? "draft" : formData.sendTiming === "scheduled" && formData.scheduled_at ? "scheduled" : "draft",
       scheduled_at: !asDraft && formData.sendTiming === "scheduled" && formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : null,
       asDraft,
@@ -354,6 +365,20 @@ export default function FestiveCampaignManager() {
 
       const data = await res.json();
       if (data.success) {
+        if (formData.updateStoreAddressGlobally && formData.footer_address.trim()) {
+          const newAddr = formData.footer_address.trim();
+          try {
+            await fetch("/api/admin/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ settings: { store_address: newAddr } }),
+            });
+            updateLocalSettings({ store_address: newAddr });
+          } catch {
+            // non-blocking
+          }
+        }
         showToast(
           asDraft
             ? "Campaign saved as draft successfully!"
@@ -396,6 +421,20 @@ export default function FestiveCampaignManager() {
       });
       const data = await res.json();
       if (data.success) {
+        if (formData.updateStoreAddressGlobally && formData.footer_address.trim()) {
+          const newAddr = formData.footer_address.trim();
+          try {
+            await fetch("/api/admin/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ settings: { store_address: newAddr } }),
+            });
+            updateLocalSettings({ store_address: newAddr });
+          } catch {
+            // non-blocking
+          }
+        }
         showToast(`Duplicated "${c.name}"`);
         fetchCampaigns();
       } else {
@@ -413,6 +452,20 @@ export default function FestiveCampaignManager() {
       });
       const data = await res.json();
       if (data.success) {
+        if (formData.updateStoreAddressGlobally && formData.footer_address.trim()) {
+          const newAddr = formData.footer_address.trim();
+          try {
+            await fetch("/api/admin/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ settings: { store_address: newAddr } }),
+            });
+            updateLocalSettings({ store_address: newAddr });
+          } catch {
+            // non-blocking
+          }
+        }
         showToast("Campaign deleted");
         setDeleteConfirmId(null);
         fetchCampaigns();
@@ -433,6 +486,20 @@ export default function FestiveCampaignManager() {
       });
       const data = await res.json();
       if (data.success) {
+        if (formData.updateStoreAddressGlobally && formData.footer_address.trim()) {
+          const newAddr = formData.footer_address.trim();
+          try {
+            await fetch("/api/admin/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ settings: { store_address: newAddr } }),
+            });
+            updateLocalSettings({ store_address: newAddr });
+          } catch {
+            // non-blocking
+          }
+        }
         showToast(`Campaign sent to ${data.sentCount || 0} subscribers!`);
         setSendConfirmCampaign(null);
         fetchCampaigns();
@@ -461,6 +528,20 @@ export default function FestiveCampaignManager() {
       });
       const data = await res.json();
       if (data.success) {
+        if (formData.updateStoreAddressGlobally && formData.footer_address.trim()) {
+          const newAddr = formData.footer_address.trim();
+          try {
+            await fetch("/api/admin/settings", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ settings: { store_address: newAddr } }),
+            });
+            updateLocalSettings({ store_address: newAddr });
+          } catch {
+            // non-blocking
+          }
+        }
         showToast(`Test email sent successfully to ${testEmailAddress}!`);
         setTestModalCampaign(null);
         setTestEmailAddress("");
@@ -536,12 +617,15 @@ export default function FestiveCampaignManager() {
         ctaUrl: previewCampaign.cta_url,
         emailTheme: previewCampaign.email_theme || "clean-white",
         bannerBg: previewCampaign.banner_bg || "#FFFFFF",
+        storeName: storeSettings.store_name ? `${storeSettings.store_name} Florist & Event Decor` : undefined,
+        storeAddress: previewCampaign.footer_address || storeSettings.store_address,
+        storePhone: storeSettings.store_phone,
         subscriberEmail: "customer@example.com",
         unsubscribeUrl: "https://occasionswithflowers.com/unsubscribe",
       });
     }
     return "";
-  }, [previewCampaign]);
+  }, [previewCampaign, storeSettings]);
 
   return (
     <div style={{ padding: "0 4px 60px" }}>
@@ -1539,6 +1623,55 @@ export default function FestiveCampaignManager() {
                     />
                   </label>
                 </div>
+
+                {/* Editable Footer Location / Store Address */}
+                <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #E5E7EB" }}>
+                  <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
+                    Email Footer Shop Location / Address
+                  </label>
+                  <div style={{ position: "relative" }}>
+                    <MapPin
+                      size={15}
+                      style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "#9CA3AF" }}
+                    />
+                    <input
+                      type="text"
+                      placeholder={storeSettings.store_address || "Enter shop address for email footer"}
+                      value={formData.footer_address}
+                      onChange={(e) => setFormData({ ...formData, footer_address: e.target.value })}
+                      style={{
+                        width: "100%",
+                        padding: "9px 12px 9px 34px",
+                        borderRadius: 8,
+                        border: "1px solid #D1D5DB",
+                        fontSize: 13,
+                        backgroundColor: "#FFFFFF",
+                      }}
+                    />
+                  </div>
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      marginTop: 8,
+                      fontSize: 12,
+                      color: "#4B5563",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={formData.updateStoreAddressGlobally}
+                      onChange={(e) =>
+                        setFormData({ ...formData, updateStoreAddressGlobally: e.target.checked })
+                      }
+                    />
+                    <span>
+                      Also save as default shop location across Website &amp; All Emails (Store Branding)
+                    </span>
+                  </label>
+                </div>
               </div>
 
               {/* Offer Details: Discount & Coupon */}
@@ -1738,6 +1871,7 @@ export default function FestiveCampaignManager() {
                     cta_url: formData.cta_url,
                     email_theme: formData.email_theme,
                     banner_bg: formData.banner_bg,
+                    footer_address: formData.footer_address.trim() || storeSettings.store_address || null,
                     status: "draft",
                   });
                 }}
