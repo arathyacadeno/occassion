@@ -14,7 +14,7 @@ export async function GET() {
       store_logo: "/images/occasions-logo.png",
       header_logo: "/images/occasions-logo.png",
       footer_logo: "/images/occasions-logo.png",
-      store_favicon: "/favicon.ico",
+      store_favicon: "",
       brand_description: "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
       primary_color: "#be185d",
       secondary_color: "#831843",
@@ -31,10 +31,17 @@ export async function GET() {
       settings[row.key] = row.value;
     }
 
-    return NextResponse.json({
-      success: true,
-      settings,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        settings,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
+    );
   } catch (err: any) {
     console.error("GET /api/settings error:", err);
     return NextResponse.json(

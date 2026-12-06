@@ -27,7 +27,7 @@ const defaultSettings: StoreSettings = {
   store_logo: "/images/occasions-logo.png",
   header_logo: "/images/occasions-logo.png",
   footer_logo: "/images/occasions-logo.png",
-  store_favicon: "/favicon.ico",
+  store_favicon: "",
   brand_description: "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
   primary_color: "#be185d",
   secondary_color: "#831843",
@@ -60,7 +60,7 @@ export function StoreSettingsProvider({ children }: { children: React.ReactNode 
 
   const fetchSettings = useCallback(async () => {
     try {
-      const res = await fetch("/api/settings");
+      const res = await fetch(`/api/settings?_t=${Date.now()}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success && data.settings) {
         setSettings((prev) => ({
@@ -77,6 +77,17 @@ export function StoreSettingsProvider({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     fetchSettings();
+    if (typeof window === "undefined") return;
+    const onUpdated = () => fetchSettings();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "occasions_settings_updated") fetchSettings();
+    };
+    window.addEventListener("occasions:settings-updated", onUpdated);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("occasions:settings-updated", onUpdated);
+      window.removeEventListener("storage", onStorage);
+    };
   }, [fetchSettings]);
 
   // Dynamically apply primary/secondary colors and favicon
@@ -93,25 +104,35 @@ export function StoreSettingsProvider({ children }: { children: React.ReactNode 
         document.documentElement.style.setProperty("--brand-secondary", settings.secondary_color);
       }
 
-      // Dynamic favicon
-      if (settings.store_favicon) {
+      // Dynamic favicon (browser tabs, bookmarks, and mobile shortcuts)
+      if (settings.store_favicon && settings.store_favicon !== "/favicon.ico") {
         try {
-          // Mutate existing icon link hrefs without removing DOM nodes so React reconciliation never fails
-          const existingIcons = document.querySelectorAll("link[rel*='icon']");
+          const existingIcons = document.querySelectorAll(
+            "link[rel='icon'], link[rel='shortcut icon'], link[rel='apple-touch-icon']"
+          );
           if (existingIcons.length > 0) {
             existingIcons.forEach((el) => {
               (el as HTMLLinkElement).href = settings.store_favicon;
             });
-          } else {
-            let link = document.getElementById("dynamic-favicon") as HTMLLinkElement;
+          }
+          const ensureLink = (id: string, rel: string) => {
+            const existingByRel = document.querySelector(`link[rel='${rel}']`) as HTMLLinkElement | null;
+            if (existingByRel) {
+              existingByRel.href = settings.store_favicon;
+              return;
+            }
+            let link = document.getElementById(id) as HTMLLinkElement | null;
             if (!link) {
               link = document.createElement("link");
-              link.id = "dynamic-favicon";
-              link.rel = "icon";
+              link.id = id;
+              link.rel = rel;
               document.head.appendChild(link);
             }
             link.href = settings.store_favicon;
-          }
+          };
+          ensureLink("dynamic-favicon", "icon");
+          ensureLink("dynamic-shortcut-icon", "shortcut icon");
+          ensureLink("dynamic-apple-touch-icon", "apple-touch-icon");
         } catch (e) {
           console.warn("Could not update dynamic favicon:", e);
         }

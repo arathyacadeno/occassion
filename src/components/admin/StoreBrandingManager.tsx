@@ -55,11 +55,16 @@ export default function StoreBrandingManager() {
     try {
       await fetch("/api/admin/settings", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ settings: updated }),
       });
       updateLocalSettings(updated);
       await refreshSettings();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("occasions:settings-updated"));
+        localStorage.setItem("occasions_settings_updated", Date.now().toString());
+      }
       const label =
         fieldName === "store_favicon"
           ? "Browser Favicon"
@@ -81,7 +86,7 @@ export default function StoreBrandingManager() {
         store_logo: settings.store_logo || "/images/occasions-logo.png",
         header_logo: settings.header_logo || "/images/occasions-logo.png",
         footer_logo: settings.footer_logo || "/images/occasions-logo.png",
-        store_favicon: settings.store_favicon || "/favicon.ico",
+        store_favicon: settings.store_favicon || "",
         brand_description: settings.brand_description || "",
         primary_color: settings.primary_color || "#be185d",
         secondary_color: settings.secondary_color || "#831843",
@@ -133,6 +138,7 @@ export default function StoreBrandingManager() {
       try {
         const saveRes = await fetch("/api/admin/settings", {
           method: "PUT",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ settings: updatedForm }),
         });
@@ -140,6 +146,10 @@ export default function StoreBrandingManager() {
         if (saveRes.ok && saveData.success) {
           updateLocalSettings(updatedForm);
           await refreshSettings();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("occasions:settings-updated"));
+            localStorage.setItem("occasions_settings_updated", Date.now().toString());
+          }
           const label = fieldName === "store_favicon" ? "Browser Favicon" : fieldName === "header_logo" ? "Header Logo" : "Footer Logo";
           setSuccessMsg(`${label} uploaded and saved successfully!`);
           setTimeout(() => setSuccessMsg(null), 5000);
@@ -163,6 +173,7 @@ export default function StoreBrandingManager() {
     try {
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ settings: form }),
       });
@@ -174,6 +185,10 @@ export default function StoreBrandingManager() {
 
       updateLocalSettings(form);
       await refreshSettings();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("occasions:settings-updated"));
+        localStorage.setItem("occasions_settings_updated", Date.now().toString());
+      }
       setSuccessMsg("Branding & Website Settings successfully updated across the entire site!");
       setTimeout(() => setSuccessMsg(null), 5000);
     } catch (err: any) {

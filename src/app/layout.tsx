@@ -2,78 +2,83 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { getLocalBusinessSchema, getOrganizationSchema } from "@/lib/seo";
+import { getStoreFaviconUrl } from "@/lib/storeSettingsServer";
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://occasionswithflowers.com"),
-  title: {
-    default: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
-    template: "%s | Occasions Calicut",
-  },
-  description:
-    "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
-  keywords: [
-    "Flower shop in Calicut",
-    "flower and cake delivery Calicut",
-    "flower shop Kozhikode",
-    "gift shop Calicut",
-    "event decoration Calicut",
-    "online flower delivery Kozhikode",
-    "online cake delivery in Calicut",
-    "buy flower bouquet online in Calicut",
-    "wedding car decoration in Calicut",
-    "wedding garlands in Calicut",
-    "funeral wreath in Calicut",
-    "Occasions Calicut",
-  ],
-  alternates: {
-    canonical: "./",
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata(): Promise<Metadata> {
+  const faviconUrl = await getStoreFaviconUrl();
+  const iconsConfig: Metadata["icons"] = faviconUrl
+    ? {
+        icon: [{ url: faviconUrl }],
+        shortcut: [{ url: faviconUrl }],
+        apple: [{ url: faviconUrl }],
+      }
+    : undefined;
+
+  return {
+    metadataBase: new URL("https://occasionswithflowers.com"),
+    title: {
+      default: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
+      template: "%s | Occasions Calicut",
+    },
+    description:
+      "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
+    keywords: [
+      "Flower shop in Calicut",
+      "flower and cake delivery Calicut",
+      "flower shop Kozhikode",
+      "gift shop Calicut",
+      "event decoration Calicut",
+      "online flower delivery Kozhikode",
+      "online cake delivery in Calicut",
+      "buy flower bouquet online in Calicut",
+      "wedding car decoration in Calicut",
+      "wedding garlands in Calicut",
+      "funeral wreath in Calicut",
+      "Occasions Calicut",
+    ],
+    alternates: {
+      canonical: "./",
+    },
+    robots: {
       index: true,
       follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_IN",
-    url: "https://occasionswithflowers.com",
-    siteName: "Occasions Calicut",
-    title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
-    description:
-      "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
-    images: [
-      {
-        url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
-        width: 1200,
-        height: 630,
-        alt: "Occasions Calicut - Flower Shop and Event Decoration in Calicut",
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-video-preview": -1,
+        "max-image-preview": "large",
+        "max-snippet": -1,
       },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
-    description:
-      "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
-    images: [
-      "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
-    ],
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png", type: "image/png" },
-    ],
-    shortcut: "/favicon.ico",
-    apple: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
-  },
-};
+    },
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      url: "https://occasionswithflowers.com",
+      siteName: "Occasions Calicut",
+      title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
+      description:
+        "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
+      images: [
+        {
+          url: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
+          width: 1200,
+          height: 630,
+          alt: "Occasions Calicut - Flower Shop and Event Decoration in Calicut",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Flower Shop in Calicut | Bouquets, Cakes & Gifts – Occasions",
+      description:
+        "Looking for a flower shop in Calicut? Explore beautiful flower bouquets, fresh flower baskets, cakes and gifts with Occasions. Order online for special occasions.",
+      images: [
+        "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
+      ],
+    },
+    ...(iconsConfig ? { icons: iconsConfig } : {}),
+  };
+}
 
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";

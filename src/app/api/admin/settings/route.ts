@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
       store_logo: "/images/occasions-logo.png",
       header_logo: "/images/occasions-logo.png",
       footer_logo: "/images/occasions-logo.png",
-      store_favicon: "/favicon.ico",
+      store_favicon: "",
       brand_description: "Bespoke floral arrangements, fresh bouquets, luxury cakes, and festive decor crafted in Calicut with love and precision.",
       primary_color: "#be185d",
       secondary_color: "#831843",
@@ -78,6 +79,13 @@ export async function PUT(req: NextRequest) {
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
         `;
       }
+    }
+
+    try {
+      revalidatePath("/", "layout");
+      revalidatePath("/favicon.ico");
+    } catch {
+      // non-blocking
     }
 
     return NextResponse.json({
