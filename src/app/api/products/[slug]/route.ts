@@ -379,6 +379,50 @@ export async function PUT(
     const idPlaceholder = addParam(product.id);
     await sql.query(`UPDATE products SET ${updates.join(", ")} WHERE id = ${idPlaceholder}`, values);
 
+    // Keep any paired addon-* product row synchronized with main product name, price, images & visibility
+    if (!String(product.id || "").startsWith("addon-") && product.category_id !== "cat-addons") {
+      try {
+        const candidateKeys = Array.from(
+          new Set(
+            [
+              `addon-${product.id}`,
+              product.slug ? `addon-${product.slug}` : "",
+              body.slug ? `addon-${String(body.slug).trim().toLowerCase()}` : "",
+            ].filter(Boolean)
+          )
+        );
+        if (candidateKeys.length > 0) {
+          const syncedName = body.name !== undefined ? body.name.trim() : product.name;
+          const syncedPrice = body.price !== undefined ? Number(body.price) : Number(product.price);
+          const syncedDiscount =
+            body.originalPrice !== undefined
+              ? (body.originalPrice ? Number(body.originalPrice) : null)
+              : product.discount_price;
+          const syncedImages =
+            body.images !== undefined
+              ? JSON.stringify(Array.isArray(body.images) ? body.images : [body.images])
+              : product.images;
+          const syncedActive = body.active !== undefined ? (body.active ? 1 : 0) : product.active;
+          const syncedStatus = body.status !== undefined ? body.status : product.status;
+
+          await sql`
+            UPDATE products
+            SET name = ${syncedName},
+                price = ${syncedPrice},
+                discount_price = ${syncedDiscount},
+                images = ${syncedImages},
+                active = ${syncedActive},
+                status = ${syncedStatus},
+                updated_at = ${now}
+            WHERE (id = ANY(${candidateKeys}) OR slug = ANY(${candidateKeys}))
+              AND (id LIKE 'addon-%' OR category_id = 'cat-addons')
+          `;
+        }
+      } catch (syncErr) {
+        console.warn("Addon mirror sync warning:", syncErr);
+      }
+    }
+
     try {
       const slugsToRevalidate = [product.slug, body.slug].filter(Boolean);
       for (const s of slugsToRevalidate) {

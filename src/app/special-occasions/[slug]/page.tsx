@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailView from "@/components/ProductDetailView";
-import { getProduct } from "@/lib/getProduct";
+import { getProduct, getSimilarStorefrontProducts } from "@/lib/getProduct";
 import { SITE_URL, getProductSchema, getBreadcrumbSchema } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +74,8 @@ export default async function SpecialOccasionProductDetailPage({ params }: PageP
     notFound();
   }
 
+  const similarProducts = await getSimilarStorefrontProducts(product);
+
   const productUrl = `${SITE_URL}/special-occasions/${encodeURIComponent(resolvedParams.slug)}`;
   const productJsonLd = getProductSchema({
     name: product.name,
@@ -103,7 +105,7 @@ export default async function SpecialOccasionProductDetailPage({ params }: PageP
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <ProductDetailView product={product} />
+      <ProductDetailView product={product} similarProducts={similarProducts} />
     </>
   );
 }

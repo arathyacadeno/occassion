@@ -83,31 +83,65 @@ function fallbackDetermineCategory(row: any): "Cakes" | "Flower Bouquets" | "Flo
   return "Chocolates";
 }
 
+function extractFirstImage(rawImages: any, fallback: string): string {
+  if (!rawImages) return fallback;
+  try {
+    const parsed = typeof rawImages === "string" ? JSON.parse(rawImages) : rawImages;
+    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]) {
+      return parsed[0];
+    }
+  } catch {
+    if (typeof rawImages === "string" && rawImages.trim()) {
+      return rawImages.trim();
+    }
+  }
+  return fallback;
+}
+
 export async function GET() {
   try {
     let dbRows: any[] = [];
+    let mainRows: any[] = [];
     try {
-      dbRows = await sql`
-        SELECT p.id, p.name, p.slug, p.price, p.discount_price, p.images, p.type,
-               p.addon_category, p.category_id, p.active, p.status, p.description, p.created_at,
-               c.name as category_name, c.slug as category_slug
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        WHERE (
-          p.category_id = 'cat-addons'
-          OR p.category_id = 'addons'
-          OR LOWER(COALESCE(c.slug, '')) = 'addons'
-          OR LOWER(COALESCE(c.name, '')) = 'add-ons'
-          OR LOWER(COALESCE(c.name, '')) = 'addons'
-          OR p.id LIKE 'addon-%'
-          OR p.slug LIKE 'addon-%'
-        )
-        AND p.active = 1
-        AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-        ORDER BY p.created_at DESC
-      `;
+      const [addonRes, mainRes] = await Promise.all([
+        sql`
+          SELECT p.id, p.name, p.slug, p.price, p.discount_price, p.images, p.type,
+                 p.addon_category, p.category_id, p.active, p.status, p.description, p.created_at,
+                 c.name as category_name, c.slug as category_slug
+          FROM products p
+          LEFT JOIN categories c ON p.category_id = c.id
+          WHERE (
+            p.category_id = 'cat-addons'
+            OR p.category_id = 'addons'
+            OR LOWER(COALESCE(c.slug, '')) = 'addons'
+            OR LOWER(COALESCE(c.name, '')) = 'add-ons'
+            OR LOWER(COALESCE(c.name, '')) = 'addons'
+            OR p.id LIKE 'addon-%'
+            OR p.slug LIKE 'addon-%'
+          )
+          AND p.active = 1
+          AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+          ORDER BY p.created_at DESC
+        `,
+        sql`
+          SELECT id, slug, name, price, images, active, status
+          FROM products
+          WHERE id NOT LIKE 'addon-%'
+            AND (slug IS NULL OR slug NOT LIKE 'addon-%')
+            AND (category_id IS NULL OR category_id != 'cat-addons')
+        `,
+      ]);
+      dbRows = addonRes || [];
+      mainRows = mainRes || [];
     } catch (dbError) {
       console.error("Neon addons query error:", dbError);
+    }
+
+    const mainById = new Map<string, any>();
+    const mainBySlug = new Map<string, any>();
+    for (const m of mainRows) {
+      if (m.id) mainById.set(String(m.id).toLowerCase(), m);
+      if (m.slug) mainBySlug.set(String(m.slug).toLowerCase(), m);
     }
 
     // If database returned active items, use database as SINGLE SOURCE OF TRUTH
@@ -115,29 +149,35 @@ export async function GET() {
     let addonsList: AddonProduct[] = [];
 
     if (dbRows && dbRows.length > 0) {
-      addonsList = dbRows.map((row: any) => {
-        let image = "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647340/occasions/products/addons/addons-bournville.jpg";
-        if (row.images) {
-          try {
-            const parsed = typeof row.images === "string" ? JSON.parse(row.images) : row.images;
-            if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]) {
-              image = parsed[0];
-            }
-          } catch {
-            if (typeof row.images === "string" && row.images.trim()) {
-              image = row.images.trim();
-            }
-          }
+      const defaultFallbackImg = "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647340/occasions/products/addons/addons-bournville.jpg";
+      const mappedList: Array<AddonProduct | null> = dbRows.map((row: any) => {
+        const strippedId = String(row.id || "").replace(/^addon-/, "").toLowerCase();
+        const strippedSlug = String(row.slug || "").replace(/^addon-/, "").toLowerCase();
+        const pairedMain =
+          mainById.get(strippedId) ||
+          mainBySlug.get(strippedSlug) ||
+          mainBySlug.get(strippedId);
+
+        // If paired main product was archived/unpublished, exclude the addon mirror too
+        if (pairedMain && (pairedMain.active === 0 || pairedMain.status === "archived" || pairedMain.status === "draft")) {
+          return null;
         }
+
+        const effectiveName = pairedMain?.name || row.name;
+        const effectivePrice = pairedMain ? Number(pairedMain.price) || 0 : Number(row.price) || 0;
+        const image = extractFirstImage(
+          pairedMain?.images || row.images,
+          defaultFallbackImg
+        );
 
         // Determine category (fallback if empty)
         let category =
           row.addon_category && typeof row.addon_category === "string" && row.addon_category.trim()
             ? (row.addon_category.trim() as any)
-            : fallbackDetermineCategory(row);
+            : fallbackDetermineCategory({ ...row, name: effectiveName });
 
         // Strict enforcement: Cakes must NEVER be categorized as Chocolates
-        const rowName = (row.name || "").toLowerCase();
+        const rowName = (effectiveName || "").toLowerCase();
         const rowType = (row.type || "").toLowerCase();
         const rowId = (row.id || "").toLowerCase();
         if (rowType === "cake" || rowName.includes("cake") || rowName.includes("pastry") || rowId.includes("cake")) {
@@ -148,14 +188,15 @@ export async function GET() {
 
         return {
           id: row.id,
-          name: row.name,
-          price: Number(row.price) || 0,
+          name: effectiveName,
+          price: effectivePrice,
           image,
           category,
           href: `/special-occasions/${cleanSlug}`,
           sectionHref: "/special-occasions",
         };
       });
+      addonsList = mappedList.filter((item): item is AddonProduct => item !== null);
     } else {
       // Fallback only if database connection failed or table is completely empty
       addonsList = ADDON_PRODUCTS;

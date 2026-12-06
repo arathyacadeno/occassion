@@ -383,3 +383,48 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
 
   return dedupedProducts;
 }
+
+export async function getSimilarStorefrontProducts(product: Product): Promise<Product[]> {
+  if (!product) return [];
+
+  const isCake = product.category === "cakes" || product.id.startsWith("cake-");
+  const isWreath =
+    product.category === "wreaths" ||
+    product.id.startsWith("wreath-") ||
+    product.slug?.includes("wreath") ||
+    product.name.toLowerCase().includes("wreath");
+  const isTableDecor =
+    product.category === "table-decor" ||
+    product.id.startsWith("table-decor-") ||
+    product.id.startsWith("table-") ||
+    product.slug?.includes("table-decor") ||
+    product.name.toLowerCase().includes("table decor") ||
+    product.name.toLowerCase().includes("centerpiece");
+  const isBasket =
+    product.category === "flower" &&
+    (product.basketType !== undefined ||
+      product.id.startsWith("flower-basket-") ||
+      product.id === "flower-9" ||
+      product.id === "flower-10" ||
+      product.slug?.toLowerCase().includes("basket") ||
+      product.name?.toLowerCase().includes("basket") ||
+      product.slug?.toLowerCase().includes("container") ||
+      product.name?.toLowerCase().includes("container"));
+
+  const categoryType = isCake
+    ? "cakes"
+    : isWreath
+    ? "wreaths"
+    : isTableDecor
+    ? "table-decor"
+    : isBasket
+    ? "flower-baskets"
+    : product.category === "special-occasions"
+    ? "special-occasions"
+    : "flower-bouquets";
+
+  const list = await getStorefrontCategoryProducts(categoryType);
+  return list
+    .filter((p) => p.id !== product.id && p.slug !== product.slug)
+    .slice(0, 10);
+}

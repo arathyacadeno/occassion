@@ -23,9 +23,13 @@ import styles from "./ProductDetailView.module.css";
 
 interface ProductDetailViewProps {
   product: Product;
+  similarProducts?: Product[];
 }
 
-export default function ProductDetailView({ product }: ProductDetailViewProps) {
+export default function ProductDetailView({
+  product,
+  similarProducts: similarProductsProp,
+}: ProductDetailViewProps) {
   const similarScrollRef = useRef<HTMLDivElement>(null);
   const [selectedImageOverride, setSelectedImageOverride] = React.useState<string | null>(null);
   const [selectedAddons, setSelectedAddons] = React.useState<Record<string, number>>({});
@@ -88,7 +92,11 @@ export default function ProductDetailView({ product }: ProductDetailViewProps) {
 
   let similarProducts: Product[] = [];
 
-  if (isFlowerBouquet) {
+  if (Array.isArray(similarProductsProp) && similarProductsProp.length > 0) {
+    similarProducts = similarProductsProp
+      .filter((p) => p.id !== product.id && p.slug !== product.slug)
+      .slice(0, 10);
+  } else if (isFlowerBouquet) {
     // Strictly show ONLY flower bouquets
     similarProducts = getFlowerBouquets().filter((p) => p.id !== product.id);
   } else if (isFlowerBasket) {
