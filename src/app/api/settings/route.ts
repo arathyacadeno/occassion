@@ -19,7 +19,7 @@ export async function GET() {
       primary_color: "#be185d",
       secondary_color: "#831843",
       store_phone: "+91 8606464700",
-      store_whatsapp: "918606464700",
+      store_whatsapp: "919447446008",
       store_email: "occassions.flowers@gmail.com",
       store_address: "Mavoor Road, Kozhikode (Calicut), Kerala 673004",
       opening_hours: "Monday — Saturday: 09:00 AM — 6:30 PM\nSunday: 08:00 AM — 10:00 AM",

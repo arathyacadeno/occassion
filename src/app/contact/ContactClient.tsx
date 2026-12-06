@@ -14,7 +14,7 @@ export const CONTACT_CONFIG = {
   phone1: {
     display: "+91 8606646700",
     raw: "+918606646700",
-    whatsappUrl: "https://wa.me/918606464700?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.",
+    whatsappUrl: "https://wa.me/919447446008?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.",
   },
   phone2: {
     display: "+91 9447446008",
@@ -30,9 +30,8 @@ export const CONTACT_CONFIG = {
     { day: "Sunday", hours: "08:00 AM — 10:00 AM" },
   ],
   socials: {
-    facebook: "https://facebook.com/occasionsfloristcalicut",
-    instagram: "https://instagram.com/occasions_florist",
-    whatsapp: "https://wa.me/918606464700",
+    facebook: "https://www.facebook.com/profile.php?id=100064060482134",
+    whatsapp: "https://wa.me/919447446008",
   },
 };
 
@@ -313,35 +312,9 @@ export default function ContactClient() {
                     </svg>
                   </a>
 
-                  {/* Instagram */}
-                  <a
-                    href={CONTACT_CONFIG.socials.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.socialBtn}
-                    aria-label="Visit Occasions on Instagram"
-                    title="Instagram"
-                  >
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                    </svg>
-                  </a>
-
                   {/* WhatsApp */}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "918606464700"}`}
+                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.socialBtn}
@@ -404,7 +377,7 @@ export default function ContactClient() {
                 <div className={styles.connectList}>
                   {/* WhatsApp Line */}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "918606464700"}?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.`}
+                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.connectItem}

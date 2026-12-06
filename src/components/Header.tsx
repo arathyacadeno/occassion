@@ -1846,7 +1846,7 @@ export default function Header({
                 <div style={{ marginTop: 16, fontSize: "0.78rem", color: "#64748b" }}>
                   Or order directly via WhatsApp:{" "}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "918606464700"}`}
+                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{ color: "#105b63", fontWeight: 700 }}
@@ -2515,7 +2515,7 @@ export default function Header({
               <strong>Mobile &amp; WhatsApp:</strong>
               <br />
               <a
-                href={`https://wa.me/${settings.store_whatsapp || "918606464700"}`}
+                href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: "#105b63", fontWeight: 700 }}
@@ -2539,7 +2539,7 @@ export default function Header({
 
           <div className={styles.drawerSocials}>
             <a
-              href={`https://wa.me/${settings.store_whatsapp || "918606464700"}`}
+              href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
               target="_blank"
               rel="noopener noreferrer"
               className={styles.drawerSocialIcon}

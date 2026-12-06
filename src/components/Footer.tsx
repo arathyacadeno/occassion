@@ -213,7 +213,7 @@ export default function Footer() {
             <div className={styles.socialRow}>
               {/* Facebook */}
               <a
-                href="https://facebook.com"
+                href="https://www.facebook.com/profile.php?id=100064060482134"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -224,33 +224,9 @@ export default function Footer() {
                 </svg>
               </a>
 
-              {/* Instagram */}
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram"
-                className={styles.socialBtn}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                </svg>
-              </a>
-
               {/* WhatsApp */}
               <a
-                href={`https://wa.me/${settings.store_whatsapp || "918606464700"}`}
+                href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"

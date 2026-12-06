@@ -30,8 +30,8 @@ export function getOrganizationSchema() {
       availableLanguage: ["English", "Malayalam"],
     },
     sameAs: [
-      "https://www.instagram.com/occasions_flowers_calicut",
-      "https://wa.me/918606464700",
+      "https://www.facebook.com/profile.php?id=100064060482134",
+      "https://wa.me/919447446008",
       "https://ifaflorist.com",
     ],
   };
@@ -185,8 +185,8 @@ export function getLocalBusinessSchema() {
       },
     ],
     sameAs: [
-      "https://www.instagram.com/occasions_flowers_calicut",
-      "https://wa.me/918606464700",
+      "https://www.facebook.com/profile.php?id=100064060482134",
+      "https://wa.me/919447446008",
       "https://ifaflorist.com",
     ],
   };
