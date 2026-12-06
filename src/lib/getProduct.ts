@@ -216,9 +216,11 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
   try {
     const [publishedRows, metaRows] = await Promise.all([
       sql`
-        SELECT p.*, c.name as category_name, c.slug as category_slug
+        SELECT p.*, c.name as category_name, c.slug as category_slug,
+               ft.slug as flower_type_slug, ft.name as flower_type_name
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
         WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
         ORDER BY p.created_at DESC
       `,

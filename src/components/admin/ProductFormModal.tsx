@@ -535,20 +535,26 @@ export default function ProductFormModal({
     }
   };
 
-  const handleCreateFilterCategory = async () => {
+  const handleCreateFilterCategory = async (): Promise<string | null> => {
     const cleanLabel = newFilterCatName.trim();
     setCategoryActionError(null);
     if (!cleanLabel) {
       setCategoryActionError("Please enter a filter category name.");
-      return;
+      return null;
     }
 
-    const dup = availableFilterTabs.some(
+    const existingDup = availableFilterTabs.find(
       (t) => t.label.trim().toLowerCase() === cleanLabel.toLowerCase()
     );
-    if (dup) {
-      setCategoryActionError(`Category "${cleanLabel}" already exists.`);
-      return;
+    if (existingDup) {
+      setFilterCategories((prev) => {
+        const withoutAll = prev.filter((fc) => fc.toLowerCase() !== "all");
+        return withoutAll.includes(existingDup.tab_id)
+          ? withoutAll
+          : [...withoutAll, existingDup.tab_id];
+      });
+      setNewFilterCatName("");
+      return existingDup.tab_id;
     }
 
     const matchedCat = localCategories.find((c) => c.id === categoryId);
@@ -571,7 +577,7 @@ export default function ProductFormModal({
       const data = await res.json().catch(() => ({}));
       if (!data.success || !data.tab) {
         setCategoryActionError(data.error || "Failed to create filter category.");
-        return;
+        return null;
       }
 
       const createdTab = data.tab;
@@ -593,8 +599,10 @@ export default function ProductFormModal({
           localStorage.setItem("occasions_tabs_updated", Date.now().toString());
         } catch {}
       }
+      return createdTab.tab_id;
     } catch {
       setCategoryActionError("Network error creating filter category.");
+      return null;
     } finally {
       setCreatingFilterCat(false);
     }
@@ -793,7 +801,7 @@ export default function ProductFormModal({
             })),
           } as ProductCustomOptions;
         } else {
-          attributes.customOptions = undefined;
+          attributes.customOptions = null;
         }
       } else if (
         customCategoryKey === "flower-bouquet" ||
@@ -849,11 +857,24 @@ export default function ProductFormModal({
         createdCategoryName = newCatName.trim();
       }
 
+      let workingFilterCats = [...filterCategories];
+      if (newFilterCatName.trim()) {
+        const createdFilterId = await handleCreateFilterCategory();
+        if (!createdFilterId) {
+          setSaving(false);
+          return;
+        }
+        workingFilterCats = [
+          ...workingFilterCats.filter((fc) => fc.toLowerCase() !== "all"),
+          createdFilterId,
+        ];
+      }
+
       const finalAdditionalCats = Array.from(
         new Set(additionalCategoryIds.filter((cid) => cid && cid !== finalCategoryId))
       );
       const finalFilterCats = Array.from(
-        new Set(filterCategories.map((c) => c.trim()).filter(Boolean))
+        new Set(workingFilterCats.map((c) => c.trim()).filter(Boolean))
       );
 
       const payload = {
@@ -867,7 +888,7 @@ export default function ProductFormModal({
         instructions: finalInstructions.join("\n"),
         categoryId: finalCategoryId,
         newCategoryName: createdCategoryName,
-        flowerTypeId: isFlowerProduct && flowerTypeId ? flowerTypeId : undefined,
+        flowerTypeId: isFlowerProduct ? (flowerTypeId || "ft-mixed-flowers") : undefined,
         occasionId: occasionId || undefined,
         price: numPrice,
         originalPrice: originalPrice ? Number(originalPrice) : null,
