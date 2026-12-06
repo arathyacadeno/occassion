@@ -242,6 +242,19 @@ export default function CategoryPage({
         );
       }
 
+      const nonAllTabKeys = new Set<string>();
+      for (const t of tabs) {
+        const tid = (t.id || "").toLowerCase().trim();
+        const tlbl = (t.label || "").toLowerCase().trim();
+        if (tid && tid !== "all" && tlbl !== "all items") {
+          nonAllTabKeys.add(tid);
+        }
+        if (tlbl && tlbl !== "all items") {
+          nonAllTabKeys.add(tlbl);
+          nonAllTabKeys.add(tlbl.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+        }
+      }
+
       return products.filter((p) => {
         const text = `${p.name} ${p.shortDescription ?? ""} ${p.description ?? ""} ${p.slug ?? ""} ${p.badge ?? ""}`.toLowerCase();
 
@@ -254,12 +267,20 @@ export default function CategoryPage({
             targetKeys.add(lbl);
             targetKeys.add(lbl.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
           }
-          const assignedMatch = p.filterCategories.some((fc) => {
+          let assignedToKnownTab = false;
+          let assignedMatch = false;
+          for (const fc of p.filterCategories) {
             const normFc = String(fc || "").toLowerCase().trim();
             const slugFc = normFc.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-            return targetKeys.has(normFc) || targetKeys.has(slugFc);
-          });
+            if (nonAllTabKeys.has(normFc) || nonAllTabKeys.has(slugFc)) {
+              assignedToKnownTab = true;
+            }
+            if (targetKeys.has(normFc) || targetKeys.has(slugFc)) {
+              assignedMatch = true;
+            }
+          }
           if (assignedMatch) return true;
+          if (assignedToKnownTab) return false;
         }
 
         // 1. Dynamic Match Keywords: products matching any tab keyword display automatically

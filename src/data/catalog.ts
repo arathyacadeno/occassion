@@ -2249,7 +2249,7 @@ export const CATALOG_PRODUCTS: Product[] = [
     rating: 4.9,
     reviewsCount: 96,
     description:
-      "Ultra-modern matte obsidian buttercream cake adorned with sleek metallic spheres, gold dust splatters, and celebratory candles. An avant-garde luxury statement for landmark birthdays and milestones.",
+      "Ultra-modern matte obsidian buttercream cake adorned with sleek metallic spheres, gold dust splatters, and celebratory candles. An avant-garde luxury statement for landmark celebrations and milestones.",
     deliveryInfo: "Carefully arranged for your special occasion; express 3-hour chilled delivery across Calicut.",
     offers: [
       "Free celebration candle & wooden knife",
