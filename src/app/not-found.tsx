@@ -29,7 +29,7 @@ export default function NotFound() {
               <span>Back to Home</span>
             </Link>
 
-            <Link href="/flower-bouquets" className={styles.secondaryBtn} aria-label="Continue Shopping">
+            <Link href="/#shop-by-category" className={styles.secondaryBtn} aria-label="Continue Shopping">
               <ShoppingBag size={18} aria-hidden="true" />
               <span>Continue Shopping</span>
             </Link>
