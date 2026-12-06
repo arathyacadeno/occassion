@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useStoreSettings } from "@/context/StoreSettingsContext";
 import styles from "./ShopByOccasion.module.css";
 
 interface OccasionCardItem {
@@ -19,7 +20,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png",
     href: "/flower-bouquets?occasion=birthday",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to order fresh flowers for a Birthday celebration.",
+      "Hello Occasions Florist Calicut, I would like to enquire about fresh flowers for a Birthday celebration.",
   },
   {
     id: "anniversary",
@@ -27,7 +28,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-anniversary.jpg",
     href: "/flower-bouquets?occasion=anniversary",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to explore luxury flowers for an Anniversary.",
+      "Hello Occasions Florist Calicut, I would like to enquire about luxury flowers for an Anniversary.",
   },
   {
     id: "get-well-soon",
@@ -35,7 +36,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-get-well-soon.jpg",
     href: "/flower-bouquets?occasion=get-well-soon",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to order cheerful Get Well Soon flowers.",
+      "Hello Occasions Florist Calicut, I would like to enquire about Get Well Soon flowers.",
   },
   {
     id: "condolences",
@@ -43,7 +44,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-condolences.jpg",
     href: "/flower-bouquets?occasion=condolences",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to inquire about sympathy and Condolences flowers.",
+      "Hello Occasions Florist Calicut, I would like to enquire about sympathy and Condolences flowers.",
   },
   {
     id: "best-wishes",
@@ -51,7 +52,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-best-wishes.jpg",
     href: "/flower-bouquets?occasion=best-wishes",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to order cheerful Best Wishes flowers.",
+      "Hello Occasions Florist Calicut, I would like to enquire about Best Wishes flowers.",
   },
   {
     id: "thank-you",
@@ -59,7 +60,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-thank-you.jpg",
     href: "/flower-bouquets?occasion=thank-you",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to send a Thank You flower arrangement.",
+      "Hello Occasions Florist Calicut, I would like to enquire about a Thank You flower arrangement.",
   },
   {
     id: "wedding",
@@ -67,7 +68,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-wedding.jpg",
     href: "/flower-bouquets?occasion=wedding",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to inquire about Wedding floral decor and bridal bouquets.",
+      "Hello Occasions Florist Calicut, I would like to enquire about Wedding floral decor and bridal bouquets.",
   },
   {
     id: "congratulations",
@@ -75,7 +76,7 @@ const OCCASIONS_ITEMS: OccasionCardItem[] = [
     image: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647421/occasions/branding/occasion-congratulations.png",
     href: "/flower-bouquets?occasion=congratulations",
     whatsappMessage:
-      "Hello Occasions Florist Calicut, I would like to send Congratulations flower bouquets.",
+      "Hello Occasions Florist Calicut, I would like to enquire about Congratulations flower bouquets.",
   },
 ];
 
@@ -86,6 +87,8 @@ interface ShopByOccasionProps {
 }
 
 export default function ShopByOccasion({ targetOccasion }: ShopByOccasionProps = {}) {
+  const { settings } = useStoreSettings();
+  const whatsappNumber = (settings.store_whatsapp || "919447446008").replace(/\D/g, "") || "919447446008";
   const [occasions, setOccasions] = useState<OccasionCardItem[]>(OCCASIONS_ITEMS);
   const originalCount = occasions.length || 1;
   const startIndex = originalCount;
@@ -124,7 +127,7 @@ export default function ShopByOccasion({ targetOccasion }: ShopByOccasionProps =
                 whatsappMessage:
                   o.whatsapp_message ||
                   fallbackItem?.whatsappMessage ||
-                  `Hello Occasions Florist Calicut, I would like to order fresh flowers for ${o.name}.`,
+                  `Hello Occasions Florist Calicut, I would like to enquire about fresh flowers for ${o.name}.`,
               };
             });
           if (activeList.length > 0) {
@@ -447,7 +450,7 @@ export default function ShopByOccasion({ targetOccasion }: ShopByOccasionProps =
                       className={`${styles.cardWrapper} ${isCenter ? styles.staggerCenter : styles.staggerSide
                         }`}
                     >
-                      <OccasionCard item={item} isVisible={isVisible} />
+                      <OccasionCard item={item} isVisible={isVisible} whatsappNumber={whatsappNumber} />
                     </div>
                   );
                 })}
@@ -473,11 +476,13 @@ export default function ShopByOccasion({ targetOccasion }: ShopByOccasionProps =
 function OccasionCard({
   item,
   isVisible,
+  whatsappNumber,
 }: {
   item: OccasionCardItem;
   isVisible: boolean;
+  whatsappNumber: string;
 }) {
-  const whatsappUrl = `https://wa.me/918606464700?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     item.whatsappMessage
   )}`;
 
@@ -487,7 +492,7 @@ function OccasionCard({
       target="_blank"
       rel="noopener noreferrer"
       className={styles.cardLink}
-      aria-label={`Shop flowers for ${item.name}`}
+      aria-label={`Enquire about flowers for ${item.name}`}
     >
       <article
         className={`${styles.card} ${isVisible ? styles.cardVisible : ""}`}
