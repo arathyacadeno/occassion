@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
         p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
         p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
         p.type, p.status, p.tags, p.attributes, p.addon_category,
-        p.category_id, p.flower_type_id, p.occasion_id, p.basket_type,
+        p.category_id, p.flower_type_id, p.occasion_id,
         p.display_order,
         c.name as category_name, c.slug as category_slug,
         ft.name as flower_type_name, ft.slug as flower_type_slug,
