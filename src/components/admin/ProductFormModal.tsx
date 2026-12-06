@@ -457,9 +457,7 @@ export default function ProductFormModal({
       .then((data) => {
         if (!active) return;
         if (data?.success && Array.isArray(data.tabs)) {
-          setAvailableFilterTabs(
-            data.tabs.filter((t: any) => String(t.tab_id || "").toLowerCase() !== "all")
-          );
+          setAvailableFilterTabs(data.tabs);
         } else {
           setAvailableFilterTabs([]);
         }

@@ -242,16 +242,16 @@ export default function CategoryPage({
         );
       }
 
-      const nonAllTabKeys = new Set<string>();
+      const knownTabKeys = new Set<string>(["all", "all-items", "all items"]);
       for (const t of tabs) {
         const tid = (t.id || "").toLowerCase().trim();
         const tlbl = (t.label || "").toLowerCase().trim();
-        if (tid && tid !== "all" && tlbl !== "all items") {
-          nonAllTabKeys.add(tid);
+        if (tid) {
+          knownTabKeys.add(tid);
         }
-        if (tlbl && tlbl !== "all items") {
-          nonAllTabKeys.add(tlbl);
-          nonAllTabKeys.add(tlbl.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+        if (tlbl) {
+          knownTabKeys.add(tlbl);
+          knownTabKeys.add(tlbl.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
         }
       }
 
@@ -272,7 +272,7 @@ export default function CategoryPage({
           for (const fc of p.filterCategories) {
             const normFc = String(fc || "").toLowerCase().trim();
             const slugFc = normFc.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-            if (nonAllTabKeys.has(normFc) || nonAllTabKeys.has(slugFc)) {
+            if (knownTabKeys.has(normFc) || knownTabKeys.has(slugFc)) {
               assignedToKnownTab = true;
             }
             if (targetKeys.has(normFc) || targetKeys.has(slugFc)) {
