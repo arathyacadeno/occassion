@@ -53,6 +53,8 @@ export async function POST(
         couponCode: c.coupon_code,
         ctaText: c.cta_text,
         ctaUrl: c.cta_url,
+        emailTheme: c.email_theme || "clean-white",
+        bannerBg: c.banner_bg || "#FFFFFF",
       },
       testEmail
     );

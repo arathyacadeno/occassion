@@ -1,3 +1,55 @@
+export type FestiveEmailThemeKey =
+  | "clean-white"
+  | "plain-minimal"
+  | "occasions-pink"
+  | "floral-green"
+  | "festive-gold"
+  | "auto";
+
+export const EMAIL_THEME_OPTIONS: {
+  value: FestiveEmailThemeKey;
+  label: string;
+  description: string;
+  swatch: string;
+}[] = [
+  {
+    value: "clean-white",
+    label: "Clean White (No Dark Header)",
+    description: "Pure white header & banner background with soft Occasions rose accent",
+    swatch: "#FFFFFF",
+  },
+  {
+    value: "plain-minimal",
+    label: "Plain Minimal (Color-Free)",
+    description: "Clean black-on-white typography with neutral slate accents & zero heavy color",
+    swatch: "#F3F4F6",
+  },
+  {
+    value: "occasions-pink",
+    label: "Occasions Pink & White",
+    description: "Signature rose-pink header with crisp white banner & blush highlights",
+    swatch: "#BE185D",
+  },
+  {
+    value: "floral-green",
+    label: "Pink, White & Botanical Green",
+    description: "Crisp white header with green botanical border & floral accents",
+    swatch: "#16A34A",
+  },
+  {
+    value: "festive-gold",
+    label: "Warm Cream & Festive Gold",
+    description: "Champagne cream header with warm gold borders & white banner background",
+    swatch: "#FEF3C7",
+  },
+  {
+    value: "auto",
+    label: "Auto Festival Palette (Light)",
+    description: "Automatically matches the festival using bright, clean tones (no black)",
+    swatch: "#FCE7F3",
+  },
+];
+
 export interface FestiveEmailData {
   campaignName: string;
   festivalType: string;
@@ -9,36 +61,127 @@ export interface FestiveEmailData {
   couponCode?: string | null;
   ctaText?: string | null;
   ctaUrl?: string | null;
+  emailTheme?: string | null;
+  bannerBg?: string | null;
   subscriberEmail?: string;
   unsubscribeUrl?: string;
 }
 
+interface ResolvedEmailTheme {
+  primaryColor: string;
+  secondaryColor: string;
+  headerBg: string;
+  headerTextColor: string;
+  headerSubColor: string;
+  headerBorderBottom: string;
+  accentBg: string;
+  pillBorder: string;
+  themeName: string;
+}
+
 /**
- * Returns festival-specific accent colors and gradients for high-end email styling
+ * Resolves the email color palette cleanly with NO forced black backgrounds.
  */
-function getFestivalTheme(festivalType: string) {
+function resolveEmailTheme(festivalType: string, emailTheme?: string | null): ResolvedEmailTheme {
+  const mode = (emailTheme || "clean-white").toLowerCase().trim();
+
+  if (mode === "clean-white") {
+    return {
+      primaryColor: "#BE185D",
+      secondaryColor: "#831843",
+      headerBg: "#FFFFFF",
+      headerTextColor: "#831843",
+      headerSubColor: "#64748B",
+      headerBorderBottom: "1px solid #FBCFE8",
+      accentBg: "#FDF2F8",
+      pillBorder: "rgba(190, 24, 93, 0.2)",
+      themeName: "Clean White",
+    };
+  }
+
+  if (mode === "plain-minimal") {
+    return {
+      primaryColor: "#1E293B",
+      secondaryColor: "#334155",
+      headerBg: "#FFFFFF",
+      headerTextColor: "#0F172A",
+      headerSubColor: "#64748B",
+      headerBorderBottom: "1px solid #E2E8F0",
+      accentBg: "#F8FAFC",
+      pillBorder: "#CBD5E1",
+      themeName: "Plain Minimal",
+    };
+  }
+
+  if (mode === "floral-green") {
+    return {
+      primaryColor: "#BE185D",
+      secondaryColor: "#166534",
+      headerBg: "#FFFFFF",
+      headerTextColor: "#831843",
+      headerSubColor: "#166534",
+      headerBorderBottom: "3px solid #16A34A",
+      accentBg: "#F0FDF4",
+      pillBorder: "#BBF7D0",
+      themeName: "Botanical Green",
+    };
+  }
+
+  if (mode === "festive-gold") {
+    return {
+      primaryColor: "#B45309",
+      secondaryColor: "#78350F",
+      headerBg: "#FFFBEB",
+      headerTextColor: "#78350F",
+      headerSubColor: "#92400E",
+      headerBorderBottom: "1px solid #FDE68A",
+      accentBg: "#FEF3C7",
+      pillBorder: "#FCD34D",
+      themeName: "Festive Cream & Gold",
+    };
+  }
+
+  if (mode === "occasions-pink") {
+    return {
+      primaryColor: "#BE185D",
+      secondaryColor: "#831843",
+      headerBg: "#BE185D",
+      headerTextColor: "#FFFFFF",
+      headerSubColor: "rgba(255, 255, 255, 0.85)",
+      headerBorderBottom: "1px solid #9D174D",
+      accentBg: "#FDF2F8",
+      pillBorder: "rgba(190, 24, 93, 0.2)",
+      themeName: "Occasions Pink",
+    };
+  }
+
+  // Auto festival theme (always bright/light — never black)
   const norm = (festivalType || "").toLowerCase();
 
   if (norm.includes("valentine")) {
     return {
       primaryColor: "#E11D48",
       secondaryColor: "#BE185D",
-      headerBg: "#881337",
+      headerBg: "#FFF1F2",
+      headerTextColor: "#881337",
+      headerSubColor: "#BE185D",
+      headerBorderBottom: "1px solid #FECDD3",
       accentBg: "#FFF1F2",
-      badgeColor: "#F43F5E",
+      pillBorder: "#FECDD3",
       themeName: "Valentine's Special",
     };
   }
 
   if (norm.includes("black friday") || norm.includes("new year")) {
     return {
-      primaryColor: "#D97706",
-      secondaryColor: "#B45309",
-      headerBg: "#09090B",
-      accentBg: "#18181B",
-      textColor: "#F4F4F5",
-      isDarkHero: true,
-      badgeColor: "#F59E0B",
+      primaryColor: "#B45309",
+      secondaryColor: "#78350F",
+      headerBg: "#FFFBEB",
+      headerTextColor: "#78350F",
+      headerSubColor: "#92400E",
+      headerBorderBottom: "1px solid #FDE68A",
+      accentBg: "#FEF3C7",
+      pillBorder: "#FDE68A",
       themeName: "Exclusive Celebration",
     };
   }
@@ -47,9 +190,12 @@ function getFestivalTheme(festivalType: string) {
     return {
       primaryColor: "#DC2626",
       secondaryColor: "#15803D",
-      headerBg: "#7F1D1D",
-      accentBg: "#FEF2F2",
-      badgeColor: "#16A34A",
+      headerBg: "#FEF2F2",
+      headerTextColor: "#991B1B",
+      headerSubColor: "#166534",
+      headerBorderBottom: "2px solid #16A34A",
+      accentBg: "#F0FDF4",
+      pillBorder: "#BBF7D0",
       themeName: "Merry Christmas",
     };
   }
@@ -58,32 +204,42 @@ function getFestivalTheme(festivalType: string) {
     return {
       primaryColor: "#D97706",
       secondaryColor: "#047857",
-      headerBg: "#78350F",
+      headerBg: "#FFFBEB",
+      headerTextColor: "#78350F",
+      headerSubColor: "#047857",
+      headerBorderBottom: "2px solid #F59E0B",
       accentBg: "#FFFBEB",
-      badgeColor: "#059669",
+      pillBorder: "#FDE68A",
       themeName: "Festive Kerala Special",
     };
   }
 
-  // Default Luxury Occasions Palette
   return {
     primaryColor: "#BE185D",
     secondaryColor: "#831843",
-    headerBg: "#500724",
+    headerBg: "#FFFFFF",
+    headerTextColor: "#831843",
+    headerSubColor: "#64748B",
+    headerBorderBottom: "1px solid #FBCFE8",
     accentBg: "#FDF2F8",
-    badgeColor: "#DB2777",
+    pillBorder: "rgba(190, 24, 93, 0.2)",
     themeName: "Special Celebration",
   };
 }
 
 /**
- * Generates responsive, FlowerAura-inspired HTML promotional email markup
+ * Generates responsive HTML promotional email markup with customizable light/clean themes
  */
 export function generateFestiveEmailHtml(data: FestiveEmailData): string {
-  const theme = getFestivalTheme(data.festivalType);
+  const theme = resolveEmailTheme(data.festivalType, data.emailTheme);
   const siteUrl = "https://occasionswithflowers.com";
   const ctaText = data.ctaText?.trim() || "Shop Festive Collection";
   const ctaUrl = data.ctaUrl?.trim() || siteUrl;
+  const rawBannerBg = (data.bannerBg || "").trim();
+  const safeBannerBg =
+    !rawBannerBg || rawBannerBg.toLowerCase() === "#000000" || rawBannerBg.toLowerCase() === "#09090b"
+      ? "#FFFFFF"
+      : rawBannerBg;
   const logoUrl =
     "https://res.cloudinary.com/hm2hbrdd/image/upload/v1796575752/occasions/branding/stylized-pink-gradient-rose-icon-750188.png";
 
@@ -109,17 +265,17 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
       
       <!-- Top Brand Header -->
       <tr>
-        <td style="background-color: ${theme.headerBg}; padding: 20px 28px; text-align: center;">
+        <td style="background-color: ${theme.headerBg}; padding: 22px 28px; text-align: center; border-bottom: ${theme.headerBorderBottom};">
           <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
             <tr>
               <td align="center">
                 <a href="${siteUrl}" target="_blank" style="text-decoration: none; display: inline-block;">
-                  <img src="${logoUrl}" alt="Occasions" width="46" height="46" style="vertical-align: middle; border: 0; border-radius: 50%; background-color: #FFFFFF; padding: 4px;" />
+                  <img src="${logoUrl}" alt="Occasions" width="46" height="46" style="vertical-align: middle; border: 1px solid #F1F5F9; border-radius: 50%; background-color: #FFFFFF; padding: 4px;" />
                 </a>
-                <div style="color: #FFFFFF; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; margin-top: 8px; text-transform: uppercase;">
+                <div style="color: ${theme.headerTextColor}; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; margin-top: 8px; text-transform: uppercase;">
                   Occasions With Flowers
                 </div>
-                <div style="color: rgba(255, 255, 255, 0.75); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 2px;">
+                <div style="color: ${theme.headerSubColor}; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 2px;">
                   Calicut's Premier Florist &amp; Celebration Atelier
                 </div>
               </td>
@@ -133,9 +289,9 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
           ? `
       <!-- Promotional Banner Image -->
       <tr>
-        <td style="padding: 0; line-height: 0; background-color: #000000; text-align: center;">
+        <td style="padding: 12px 16px 0; line-height: 0; background-color: ${safeBannerBg}; text-align: center;">
           <a href="${ctaUrl}" target="_blank" style="text-decoration: none; display: block;">
-            <img src="${data.bannerImage}" alt="${data.emailHeading || data.campaignName}" width="620" style="width: 100%; max-width: 620px; height: auto; display: block; border: 0;" />
+            <img src="${data.bannerImage}" alt="${data.emailHeading || data.campaignName}" width="588" style="width: 100%; max-width: 588px; height: auto; display: block; border: 0; border-radius: 10px; margin: 0 auto;" />
           </a>
         </td>
       </tr>
@@ -145,9 +301,11 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
 
       <!-- Main Promotional Body Content -->
       <tr>
-        <td style="padding: 36px 32px 24px; text-align: center;">
+        <td style="padding: 36px 32px 24px; text-align: center; background-color: #FFFFFF;">
           <!-- Festive Category Pill -->
-          <div style="display: inline-block; background-color: ${theme.accentBg}; color: ${theme.secondaryColor}; padding: 6px 16px; border-radius: 50px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 18px; border: 1px solid rgba(190, 24, 93, 0.15);">
+          <div style="display: inline-block; background-color: ${theme.accentBg}; color: ${theme.secondaryColor}; padding: 6px 16px; border-radius: 50px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 18px; border: 1px solid ${theme.pillBorder};">
+            ✦ ${data.festivalType || "Festive Offer"} ✦
+          </div>
             ✦ ${data.festivalType || "Festive Offer"} ✦
           </div>
 

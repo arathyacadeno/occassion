@@ -159,6 +159,8 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
     couponCode: c.coupon_code,
     ctaText: c.cta_text,
     ctaUrl: c.cta_url,
+    emailTheme: c.email_theme || "clean-white",
+    bannerBg: c.banner_bg || "#FFFFFF",
   };
 
   // Batch sending (10 emails per chunk with 600ms pause)

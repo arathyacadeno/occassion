@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
       email_content: c.email_content || c.message || "",
       discount_percent: c.discount_percentage != null ? Number(c.discount_percentage) : (c.discount_percent != null ? Number(c.discount_percent) : null),
       discount_percentage: c.discount_percentage != null ? Number(c.discount_percentage) : (c.discount_percent != null ? Number(c.discount_percent) : null),
+      email_theme: c.email_theme || "clean-white",
+      banner_bg: c.banner_bg || "#FFFFFF",
     }));
 
     // 2. Fetch stats
@@ -95,6 +97,8 @@ export async function POST(req: NextRequest) {
     const coupon_code = (body.coupon_code || "").trim() || null;
     const cta_text = (body.cta_text || "Shop Festive Collection").trim();
     const cta_url = (body.cta_url || "https://occasionswithflowers.com").trim();
+    const email_theme = (body.email_theme || "clean-white").trim();
+    const banner_bg = (body.banner_bg || "#FFFFFF").trim();
     const scheduled_at = body.scheduled_at;
     const status = body.status;
 
@@ -149,6 +153,8 @@ export async function POST(req: NextRequest) {
         coupon_code,
         cta_text,
         cta_url,
+        email_theme,
+        banner_bg,
         scheduled_at,
         status,
         created_at,
@@ -164,6 +170,8 @@ export async function POST(req: NextRequest) {
         ${coupon_code ? coupon_code.trim().toUpperCase() : null},
         ${cta_text || 'Shop Festive Collection'},
         ${cta_url || 'https://occasionswithflowers.com'},
+        ${email_theme},
+        ${banner_bg},
         ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
         ${campaignStatus},
         NOW(),

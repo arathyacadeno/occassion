@@ -50,6 +50,8 @@ export async function GET(
       email_content: rawCampaign.email_content || rawCampaign.message || "",
       discount_percent: rawCampaign.discount_percentage != null ? Number(rawCampaign.discount_percentage) : (rawCampaign.discount_percent != null ? Number(rawCampaign.discount_percent) : null),
       discount_percentage: rawCampaign.discount_percentage != null ? Number(rawCampaign.discount_percentage) : (rawCampaign.discount_percent != null ? Number(rawCampaign.discount_percent) : null),
+      email_theme: rawCampaign.email_theme || "clean-white",
+      banner_bg: rawCampaign.banner_bg || "#FFFFFF",
     };
 
     return NextResponse.json({
@@ -91,12 +93,13 @@ export async function PUT(
       const cloned = await sql`
         INSERT INTO festive_campaigns (
           campaign_name, festival_type, email_subject, email_heading, email_content,
-          banner_image, discount_percentage, coupon_code, cta_text, cta_url, status,
-          created_at, updated_at
+          banner_image, discount_percentage, coupon_code, cta_text, cta_url,
+          email_theme, banner_bg, status, created_at, updated_at
         ) VALUES (
           ${c.campaign_name + " (Copy)"}, ${c.festival_type}, ${c.email_subject}, ${c.email_heading},
           ${c.email_content}, ${c.banner_image}, ${c.discount_percentage}, ${c.coupon_code},
-          ${c.cta_text}, ${c.cta_url}, 'Draft', NOW(), NOW()
+          ${c.cta_text}, ${c.cta_url}, ${c.email_theme || "clean-white"}, ${c.banner_bg || "#FFFFFF"},
+          'Draft', NOW(), NOW()
         )
         RETURNING *;
       `;
@@ -122,6 +125,8 @@ export async function PUT(
       : undefined;
     const cta_text = (body.cta_text || "").trim() || undefined;
     const cta_url = (body.cta_url || "").trim() || undefined;
+    const email_theme = (body.email_theme || "").trim() || undefined;
+    const banner_bg = (body.banner_bg || "").trim() || undefined;
     const scheduled_at = body.scheduled_at;
     const status = body.status;
 
@@ -137,6 +142,8 @@ export async function PUT(
           coupon_code = ${coupon_code !== undefined ? coupon_code : sql`coupon_code`},
           cta_text = COALESCE(${cta_text || null}, cta_text),
           cta_url = COALESCE(${cta_url || null}, cta_url),
+          email_theme = COALESCE(${email_theme || null}, email_theme),
+          banner_bg = COALESCE(${banner_bg || null}, banner_bg),
           scheduled_at = ${scheduled_at !== undefined ? (scheduled_at ? new Date(scheduled_at).toISOString() : null) : sql`scheduled_at`},
           status = COALESCE(${status || null}, status),
           updated_at = NOW()

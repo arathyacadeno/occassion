@@ -28,8 +28,9 @@ import {
   ExternalLink,
   RefreshCw,
   Gift,
+  Palette,
 } from "lucide-react";
-import { generateFestiveEmailHtml } from "@/lib/festiveEmailTemplate";
+import { generateFestiveEmailHtml, EMAIL_THEME_OPTIONS } from "@/lib/festiveEmailTemplate";
 
 interface Campaign {
   id: string;
@@ -49,6 +50,8 @@ interface Campaign {
   coupon_code?: string | null;
   cta_text?: string | null;
   cta_url?: string | null;
+  email_theme?: string | null;
+  banner_bg?: string | null;
   status: "draft" | "scheduled" | "sending" | "sent" | "failed";
   scheduled_at?: string | null;
   sent_at?: string | null;
@@ -137,6 +140,8 @@ export default function FestiveCampaignManager() {
     coupon_code: "",
     cta_text: "Shop Festive Collection",
     cta_url: "https://occasionswithflowers.com",
+    email_theme: "clean-white",
+    banner_bg: "#FFFFFF",
     sendTiming: "immediate" as "immediate" | "scheduled",
     scheduled_at: "",
   });
@@ -198,6 +203,8 @@ export default function FestiveCampaignManager() {
       coupon_code: "",
       cta_text: "Shop Festive Collection",
       cta_url: "https://occasionswithflowers.com",
+      email_theme: "clean-white",
+      banner_bg: "#FFFFFF",
       sendTiming: "immediate",
       scheduled_at: "",
     });
@@ -219,6 +226,8 @@ export default function FestiveCampaignManager() {
       coupon_code: c.coupon_code || "",
       cta_text: c.cta_text || "Shop Festive Collection",
       cta_url: c.cta_url || "https://occasionswithflowers.com",
+      email_theme: c.email_theme || "clean-white",
+      banner_bg: c.banner_bg || "#FFFFFF",
       sendTiming: c.scheduled_at ? "scheduled" : "immediate",
       scheduled_at: c.scheduled_at ? new Date(c.scheduled_at).toISOString().slice(0, 16) : "",
     });
@@ -320,6 +329,8 @@ export default function FestiveCampaignManager() {
       coupon_code: formData.coupon_code.trim() ? formData.coupon_code.trim().toUpperCase() : null,
       cta_text: formData.cta_text.trim() || "Shop Festive Collection",
       cta_url: formData.cta_url.trim() || "https://occasionswithflowers.com",
+      email_theme: formData.email_theme || "clean-white",
+      banner_bg: formData.banner_bg || "#FFFFFF",
       status: asDraft ? "draft" : formData.sendTiming === "scheduled" && formData.scheduled_at ? "scheduled" : "draft",
       scheduled_at: !asDraft && formData.sendTiming === "scheduled" && formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : null,
       asDraft,
@@ -523,6 +534,8 @@ export default function FestiveCampaignManager() {
         couponCode: previewCampaign.coupon_code,
         ctaText: previewCampaign.cta_text,
         ctaUrl: previewCampaign.cta_url,
+        emailTheme: previewCampaign.email_theme || "clean-white",
+        bannerBg: previewCampaign.banner_bg || "#FFFFFF",
         subscriberEmail: "customer@example.com",
         unsubscribeUrl: "https://occasionswithflowers.com/unsubscribe",
       });
@@ -1387,13 +1400,15 @@ export default function FestiveCampaignManager() {
                       borderRadius: 12,
                       overflow: "hidden",
                       border: "1px solid #E5E7EB",
-                      maxHeight: 180,
+                      backgroundColor: formData.banner_bg || "#FFFFFF",
+                      padding: 8,
+                      maxHeight: 196,
                     }}
                   >
                     <img
                       src={formData.banner_image}
                       alt="Banner Preview"
-                      style={{ width: "100%", height: 180, objectFit: "cover", display: "block" }}
+                      style={{ width: "100%", height: 180, objectFit: "contain", display: "block" }}
                     />
                     <button
                       onClick={() => setFormData({ ...formData, banner_image: "" })}
@@ -1417,6 +1432,113 @@ export default function FestiveCampaignManager() {
                     </button>
                   </div>
                 )}
+              </div>
+
+              {/* Email Design & Theme Format Customization */}
+              <div
+                style={{
+                  backgroundColor: "#F9FAFB",
+                  border: "1px solid #E5E7EB",
+                  borderRadius: 12,
+                  padding: 16,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                  <Palette size={16} color="#DB2777" />
+                  <span style={{ fontSize: 13, fontWeight: 700, color: "#374151" }}>
+                    Email Design &amp; Color Format (No Dark/Black Background)
+                  </span>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10, marginBottom: 14 }}>
+                  {EMAIL_THEME_OPTIONS.map((opt) => {
+                    const selected = formData.email_theme === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, email_theme: opt.value })}
+                        style={{
+                          textAlign: "left",
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          border: selected ? "2px solid #DB2777" : "1px solid #D1D5DB",
+                          backgroundColor: selected ? "#FDF2F8" : "#FFFFFF",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                          <span
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: "50%",
+                              backgroundColor: opt.swatch,
+                              border: "1px solid #CBD5E1",
+                              flexShrink: 0,
+                            }}
+                          />
+                          <span style={{ fontSize: 12.5, fontWeight: 700, color: "#111827" }}>
+                            {opt.label}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 11, color: "#6B7280", lineHeight: 1.35 }}>
+                          {opt.description}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "#374151" }}>
+                    Banner / Image Background:
+                  </span>
+                  {[
+                    { label: "Pure White", color: "#FFFFFF" },
+                    { label: "Soft Blush", color: "#FDF2F8" },
+                    { label: "Soft Mint", color: "#F0FDF4" },
+                    { label: "Warm Cream", color: "#FFFBEB" },
+                  ].map((bg) => (
+                    <button
+                      key={bg.color}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, banner_bg: bg.color })}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 10px",
+                        borderRadius: 8,
+                        border: formData.banner_bg === bg.color ? "1.5px solid #DB2777" : "1px solid #D1D5DB",
+                        backgroundColor: "#FFFFFF",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 3,
+                          backgroundColor: bg.color,
+                          border: "1px solid #CBD5E1",
+                        }}
+                      />
+                      {bg.label}
+                    </button>
+                  ))}
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#6B7280" }}>
+                    Custom:
+                    <input
+                      type="color"
+                      value={formData.banner_bg || "#FFFFFF"}
+                      onChange={(e) => setFormData({ ...formData, banner_bg: e.target.value })}
+                      style={{ width: 28, height: 24, border: "1px solid #D1D5DB", borderRadius: 4, padding: 0, cursor: "pointer" }}
+                    />
+                  </label>
+                </div>
               </div>
 
               {/* Offer Details: Discount & Coupon */}
@@ -1614,6 +1736,8 @@ export default function FestiveCampaignManager() {
                     coupon_code: formData.coupon_code,
                     cta_text: formData.cta_text,
                     cta_url: formData.cta_url,
+                    email_theme: formData.email_theme,
+                    banner_bg: formData.banner_bg,
                     status: "draft",
                   });
                 }}
