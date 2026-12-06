@@ -332,32 +332,6 @@ export default function ProductInfo({
         },
       ];
     }
-    if (!isBasket && !isWreath && isBouquet && isStemBased) {
-      const baseUnit = pricePerFlower > 0 ? pricePerFlower : Math.max(1, Math.round(product.price / 12));
-      const baseList: ProductVariant[] = [
-        {
-          id: "6-stems",
-          name: "6 Stems",
-          price: baseUnit * 6,
-          image: product.images?.[0] || product.image,
-        },
-        {
-          id: "12-stems",
-          name: "12 Stems",
-          price: baseUnit * 12,
-          image: product.images?.[0] || product.image,
-        },
-      ];
-      if (allowFlowerCustom) {
-        baseList.push({
-          id: "custom",
-          name: "Custom",
-          price: baseUnit * customFlowerQty,
-          image: product.images?.[0] || product.image,
-        });
-      }
-      return baseList;
-    }
     if (!isBasket && !isWreath && isBouquet) {
       if (!allowFlowerCustom) return null;
       return [
@@ -365,6 +339,7 @@ export default function ProductInfo({
           id: "classic",
           name: "Classic",
           price: product.price,
+          originalPrice: product.originalPrice,
           image: product.images?.[0] || product.image,
         },
         {
