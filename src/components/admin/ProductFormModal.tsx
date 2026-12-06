@@ -576,9 +576,12 @@ export default function ProductFormModal({
 
       const createdTab = data.tab;
       setAvailableFilterTabs((prev) => [...prev, createdTab]);
-      setFilterCategories((prev) =>
-        prev.includes(createdTab.tab_id) ? prev : [...prev, createdTab.tab_id]
-      );
+      setFilterCategories((prev) => {
+        const withoutAll = prev.filter((fc) => fc.toLowerCase() !== "all");
+        return withoutAll.includes(createdTab.tab_id)
+          ? withoutAll
+          : [...withoutAll, createdTab.tab_id];
+      });
       setNewFilterCatName("");
       if (typeof window !== "undefined") {
         try {
@@ -1809,6 +1812,7 @@ export default function ProductFormModal({
                   <span style={{ fontSize: "0.8rem", color: "#64748b" }}>No filter categories for this category yet.</span>
                 ) : (
                   availableFilterTabs.map((tab) => {
+                    const isAllTab = tab.tab_id.toLowerCase() === "all";
                     const checked = filterCategories.some(
                       (fc) =>
                         fc.toLowerCase() === tab.tab_id.toLowerCase() ||
@@ -1819,15 +1823,21 @@ export default function ProductFormModal({
                         key={tab.id}
                         type="button"
                         onClick={() => {
-                          setFilterCategories((prev) =>
-                            checked
-                              ? prev.filter(
+                          setFilterCategories((prev) => {
+                            if (isAllTab) {
+                              return checked ? [] : ["all"];
+                            }
+                            const withoutAll = prev.filter(
+                              (fc) => fc.toLowerCase() !== "all" && fc.toLowerCase() !== "all items"
+                            );
+                            return checked
+                              ? withoutAll.filter(
                                   (fc) =>
                                     fc.toLowerCase() !== tab.tab_id.toLowerCase() &&
                                     fc.toLowerCase() !== tab.label.toLowerCase()
                                 )
-                              : [...prev, tab.tab_id]
-                          );
+                              : [...withoutAll, tab.tab_id];
+                          });
                         }}
                         style={{
                           padding: "6px 12px",
@@ -1840,7 +1850,8 @@ export default function ProductFormModal({
                           cursor: "pointer",
                         }}
                       >
-                        {checked ? "✓ " : ""}{tab.label}
+                        {checked ? "✓ " : ""}
+                        {isAllTab ? "All Items Only" : tab.label}
                       </button>
                     );
                   })

@@ -256,7 +256,7 @@ export default function CategoryPage({
       }
 
       return products.filter((p) => {
-        const text = `${p.name} ${p.shortDescription ?? ""} ${p.description ?? ""} ${p.slug ?? ""} ${p.badge ?? ""}`.toLowerCase();
+        const text = `${p.name} ${p.shortDescription ?? ""} ${p.description ?? ""} ${p.badge ?? ""}`.toLowerCase();
 
         // 0. Explicit product-to-category/tab assignments from Admin Panel
         if (Array.isArray(p.filterCategories) && p.filterCategories.length > 0) {
