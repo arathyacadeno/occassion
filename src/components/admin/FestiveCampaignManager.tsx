@@ -107,6 +107,8 @@ export default function FestiveCampaignManager() {
   const [sendingTest, setSendingTest] = useState(false);
   const [isSubscribersOpen, setIsSubscribersOpen] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [sendConfirmCampaign, setSendConfirmCampaign] = useState<Campaign | null>(null);
+  const [sendingCampaign, setSendingCampaign] = useState(false);
 
   // Subscribers state
   const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
@@ -412,11 +414,7 @@ export default function FestiveCampaignManager() {
   };
 
   const handleSendNow = async (c: Campaign) => {
-    const confirmed = window.confirm(
-      `Send campaign "${c.name}" now to all ${stats.activeSubscribers} active newsletter subscribers?\n\nSubject: ${c.subject}`
-    );
-    if (!confirmed) return;
-
+    setSendingCampaign(true);
     showToast("Dispatching campaign emails in background...", "success");
     try {
       const res = await fetch(`/api/admin/campaigns/${c.id}/send`, {
@@ -425,12 +423,15 @@ export default function FestiveCampaignManager() {
       const data = await res.json();
       if (data.success) {
         showToast(`Campaign sent to ${data.sentCount || 0} subscribers!`);
+        setSendConfirmCampaign(null);
         fetchCampaigns();
       } else {
         showToast(data.error || "Failed to send campaign", "error");
       }
     } catch {
       showToast("Error sending campaign", "error");
+    } finally {
+      setSendingCampaign(false);
     }
   };
 
@@ -1001,7 +1002,7 @@ export default function FestiveCampaignManager() {
 
                           {!isSent && (
                             <button
-                              onClick={() => handleSendNow(c)}
+                              onClick={() => setSendConfirmCampaign(c)}
                               title="Send Campaign Now to All Subscribers"
                               style={{
                                 backgroundColor: "#FDF2F8",
@@ -1985,6 +1986,108 @@ export default function FestiveCampaignManager() {
                 }}
               >
                 Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= SEND CAMPAIGN CONFIRM MODAL ================= */}
+      {sendConfirmCampaign && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            backgroundColor: "rgba(0,0,0,0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: "#FFFFFF",
+              borderRadius: 16,
+              width: "100%",
+              maxWidth: 440,
+              padding: 26,
+              boxShadow: "0 20px 50px rgba(0,0,0,0.22)",
+              textAlign: "center",
+            }}
+          >
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: "50%",
+                backgroundColor: "#FDF2F8",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 14px",
+              }}
+            >
+              <Send size={22} color="#DB2777" />
+            </div>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: "#111827", margin: "0 0 8px" }}>
+              Send Campaign Now?
+            </h3>
+            <p style={{ fontSize: 13.5, color: "#4B5563", margin: "0 0 12px", lineHeight: 1.55 }}>
+              Send campaign <strong>&ldquo;{sendConfirmCampaign.name}&rdquo;</strong> now to all{" "}
+              <strong>{stats.activeSubscribers}</strong> active newsletter subscribers?
+            </p>
+            <div
+              style={{
+                backgroundColor: "#FDF2F8",
+                border: "1px solid #FCE7F3",
+                borderRadius: 10,
+                padding: "10px 14px",
+                fontSize: 12.5,
+                color: "#831843",
+                marginBottom: 20,
+                wordBreak: "break-word",
+              }}
+            >
+              <strong>Subject:</strong> {sendConfirmCampaign.subject}
+            </div>
+            <div style={{ display: "flex", justifyContent: "center", gap: 12 }}>
+              <button
+                onClick={() => setSendConfirmCampaign(null)}
+                disabled={sendingCampaign}
+                style={{
+                  backgroundColor: "#FFFFFF",
+                  border: "1px solid #D1D5DB",
+                  color: "#374151",
+                  padding: "9px 18px",
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: sendingCampaign ? "not-allowed" : "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleSendNow(sendConfirmCampaign)}
+                disabled={sendingCampaign}
+                style={{
+                  backgroundColor: "#DB2777",
+                  color: "#FFFFFF",
+                  border: "none",
+                  padding: "9px 22px",
+                  borderRadius: 8,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: sendingCampaign ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {sendingCampaign ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                <span>{sendingCampaign ? "Sending..." : "OK, Send Now"}</span>
               </button>
             </div>
           </div>
