@@ -8,11 +8,13 @@ import {
   adminNewOrderAlertHtml,
   adminPaymentNotificationHtml,
   contactNotificationHtml,
+  newsletterWelcomeHtml,
   getOrderStatusEmailMeta,
   normalizeOrderStatus,
   OrderEmailData,
   OrderEmailItem,
 } from "./emailTemplates";
+import { getStoreFaviconUrl } from "./storeSettingsServer";
 
 export type { OrderEmailData, OrderEmailItem };
 
@@ -776,4 +778,106 @@ export async function dispatchOrderStatusUpdateEmailFromDb(
     });
     return { sent: false, error: errMsg };
   }
+}
+
+/**
+ * Sends a customized floral welcome/thank-you email directly from the store Gmail (occassions.flowers@gmail.com)
+ * when a user registers via the Newsletter section.
+ */
+export async function sendNewsletterWelcomeEmail(
+  email: string,
+  unsubscribeUrl?: string
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!isRealDeliverableCustomerEmail(cleanEmail)) {
+    return { success: false, error: "Invalid deliverable email address" };
+  }
+
+  let logoUrl = "";
+  try {
+    logoUrl = await getStoreFaviconUrl();
+  } catch {
+    logoUrl = "";
+  }
+
+  const storeGmail = (
+    process.env.EMAIL_USER ||
+    process.env.GMAIL_USER ||
+    process.env.OWNER_EMAIL ||
+    "occassions.flowers@gmail.com"
+  ).trim();
+  const gmailFrom = `Occassions - Do it with flowers <${storeGmail}>`;
+
+  const html = newsletterWelcomeHtml({
+    email: cleanEmail,
+    unsubscribeUrl,
+    logoUrl: logoUrl || undefined,
+  });
+
+  const text = [
+    "Welcome to Occassions - Do it with flowers!",
+    "",
+    "Hello Flower Lover!",
+    "Thank you for subscribing to our newsletter. We're delighted to have you as part of our floral family!",
+    "",
+    "At Occassions, we believe every moment becomes more beautiful with flowers. From elegant bouquets to beautiful floral arrangements, we're here to make your special moments memorable.",
+    "",
+    "What to Expect:",
+    "- Fresh Roses, Flower Baskets, Sunflowers",
+    "- Latest flower collections",
+    "- Special occasion decorations",
+    "- Seasonal offers",
+    "- New arrivals and updates",
+    "",
+    "Explore Our Collections: https://occasionswithflowers.com/flowers",
+    "",
+    "Occassions - Do it with flowers.",
+    `Contact: ${storeGmail}`,
+    "Website: https://occasionswithflowers.com",
+    unsubscribeUrl ? `Unsubscribe: ${unsubscribeUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const subject = "Welcome to Occassions! \uD83C\uDF38 Let's Make Every Moment Special";
+  const headers = unsubscribeUrl
+    ? {
+        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+    : undefined;
+
+  // Prefer Gmail SMTP first so the email arrives directly from occassions.flowers@gmail.com
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    try {
+      const info = await transporter.sendMail({
+        from: gmailFrom,
+        to: cleanEmail,
+        replyTo: storeGmail,
+        subject,
+        html,
+        text,
+        ...(headers ? { headers } : {}),
+      });
+      console.log(
+        `[Newsletter Welcome Gmail] Sent from ${storeGmail} to ${cleanEmail} (ID: ${info.messageId})`
+      );
+      return { success: true, messageId: info.messageId };
+    } catch (smtpErr: any) {
+      console.error(
+        `[Newsletter Welcome Gmail] SMTP failed for ${cleanEmail}, falling back to Resend:`,
+        smtpErr?.message || smtpErr
+      );
+    }
+  }
+
+  return sendEmail({
+    to: cleanEmail,
+    replyTo: storeGmail,
+    subject,
+    html,
+    text,
+    ...(headers ? { headers } : {}),
+  });
 }

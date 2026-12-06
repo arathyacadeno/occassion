@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
+import { sendNewsletterWelcomeEmail } from "@/lib/email";
+import { generateUnsubscribeUrl } from "@/lib/campaignEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +45,14 @@ export async function POST(req: NextRequest) {
           {
             success: true,
             alreadySubscribed: true,
-            message: "You are already subscribed to Occasions festive newsletters!",
+            emailSent: false,
+            message: "Already registered! We will contact you through email whenever new updates arrive.",
           },
           { status: 200 }
         );
       }
 
-      // Reactivate previously unsubscribed user
+      // Reactivate previously unsubscribed user without sending a duplicate welcome email
       await sql`
         UPDATE newsletter_subscribers 
         SET is_active = TRUE, 
@@ -61,22 +64,52 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: "Welcome back! Your subscription to Occasions festive offers has been reactivated.",
+        alreadySubscribed: false,
+        emailSent: false,
+        message: "Thank you for choosing Occasions. If there are any new updates, we will contact you through email.",
       });
     }
 
-    // Insert new subscriber with explicit consent
-    await sql`
+    // Insert new subscriber atomically (ON CONFLICT prevents race-condition duplicate rows or emails)
+    const inserted = await sql`
       INSERT INTO newsletter_subscribers (
         email, is_active, subscribed_at, consent_at, source
       ) VALUES (
         ${email}, TRUE, NOW(), NOW(), ${source}
-      );
+      )
+      ON CONFLICT (email) DO NOTHING
+      RETURNING id;
     `;
+
+    if (inserted.length === 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          alreadySubscribed: true,
+          emailSent: false,
+          message: "Already registered! We will contact you through email whenever new updates arrive.",
+        },
+        { status: 200 }
+      );
+    }
+
+    let emailSent = false;
+    try {
+      const unsubscribeUrl = generateUnsubscribeUrl(email);
+      const mailRes = await sendNewsletterWelcomeEmail(email, unsubscribeUrl);
+      emailSent = Boolean(mailRes.success);
+      if (!mailRes.success) {
+        console.error("Newsletter welcome email failed:", mailRes.error);
+      }
+    } catch (mailErr) {
+      console.error("Newsletter welcome email exception:", mailErr);
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Thank you for subscribing! You will receive exclusive festive offers and floral collections.",
+      alreadySubscribed: false,
+      emailSent,
+      message: "Thank you for choosing Occasions. If there are any new updates, we will contact you through email.",
     });
   } catch (err: any) {
     console.error("POST /api/newsletter/subscribe error:", err);

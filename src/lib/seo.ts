@@ -13,7 +13,7 @@ export const STORE_ADDRESS = {
 /**
  * Generate Organization Schema for Google Knowledge Graph
  */
-export function getOrganizationSchema() {
+export function getOrganizationSchema(logoUrl?: string) {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -21,7 +21,7 @@ export function getOrganizationSchema() {
     name: BRAND_NAME,
     alternateName: ["Occasions Flowers", "Occasions Florist Calicut", "Occasions"],
     url: SITE_URL,
-    logo: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
+    logo: logoUrl || `${SITE_URL}/favicon.ico`,
     contactPoint: {
       "@type": "ContactPoint",
       telephone: STORE_PHONE,
@@ -100,7 +100,7 @@ export function getServiceSchema(service: {
 /**
  * Generate LocalBusiness / Florist Schema for Rich Snippets in Google
  */
-export function getLocalBusinessSchema() {
+export function getLocalBusinessSchema(logoUrl?: string) {
   return {
     "@context": "https://schema.org",
     "@type": ["Florist", "LocalBusiness", "Store"],
@@ -108,7 +108,7 @@ export function getLocalBusinessSchema() {
     name: "Occasions Calicut - Flower & Cake Shop",
     alternateName: ["Occasions Flowers", "Occasions Florist Calicut", "Occasions - Do it with flowers"],
     url: SITE_URL,
-    logo: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png",
+    logo: logoUrl || `${SITE_URL}/favicon.ico`,
     image: [
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png",
       "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647424/occasions/products/stage-decor/stage-decor-7.jpg",

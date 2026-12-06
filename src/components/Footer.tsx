@@ -13,7 +13,11 @@ export default function Footer() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
-  const [newsletterMsg, setNewsletterMsg] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [newsletterMsg, setNewsletterMsg] = useState<{
+    text: string;
+    isError?: boolean;
+    isAlreadyRegistered?: boolean;
+  } | null>(null);
 
   const handleScrollTo = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -46,13 +50,28 @@ export default function Footer() {
       const data = await res.json();
 
       if (data.success) {
-        setSubscribed(true);
-        setEmail("");
-        setNewsletterMsg({ text: data.message || "Subscribed successfully!" });
-        setTimeout(() => {
+        if (data.alreadySubscribed) {
           setSubscribed(false);
-          setNewsletterMsg(null);
-        }, 5000);
+          setNewsletterMsg({
+            text: data.message || "Already registered!",
+            isAlreadyRegistered: true,
+          });
+          setTimeout(() => {
+            setNewsletterMsg(null);
+          }, 6000);
+        } else {
+          setSubscribed(true);
+          setEmail("");
+          setNewsletterMsg({
+            text:
+              data.message ||
+              "Thank you for choosing Occasions. If there are any new updates, we will contact you through email.",
+          });
+          setTimeout(() => {
+            setSubscribed(false);
+            setNewsletterMsg(null);
+          }, 6000);
+        }
       } else {
         setNewsletterMsg({ text: data.error || "Subscription failed.", isError: true });
         setTimeout(() => setNewsletterMsg(null), 4000);
@@ -200,7 +219,12 @@ export default function Footer() {
                 style={{
                   fontSize: 12,
                   marginTop: 6,
-                  color: newsletterMsg.isError ? "#EF4444" : "#10B981",
+                  lineHeight: 1.45,
+                  color: newsletterMsg.isError
+                    ? "#EF4444"
+                    : newsletterMsg.isAlreadyRegistered
+                      ? "#D97706"
+                      : "#059669",
                   fontWeight: 600,
                   transition: "all 0.2s ease",
                 }}

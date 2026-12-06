@@ -87,11 +87,13 @@ import { CheckoutProvider } from "@/context/CheckoutContext";
 import { StoreSettingsProvider } from "@/context/StoreSettingsContext";
 import { AddonsProvider } from "@/context/AddonsContext";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const faviconUrl = await getStoreFaviconUrl();
+  const logoOrUndefined = faviconUrl || undefined;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -134,13 +136,13 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(getLocalBusinessSchema()),
+            __html: JSON.stringify(getLocalBusinessSchema(logoOrUndefined)),
           }}
         />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(getOrganizationSchema()),
+            __html: JSON.stringify(getOrganizationSchema(logoOrUndefined)),
           }}
         />
       </head>

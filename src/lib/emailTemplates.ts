@@ -5,10 +5,10 @@
  */
 
 const LOGO_URL =
-  "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png";
+  "https://res.cloudinary.com/hm2hbrdd/image/upload/v1796575752/occasions/branding/stylized-pink-gradient-rose-icon-750188.png";
 const STORE_NAME = "Occasions";
 const STORE_URL = "https://occasionswithflowers.com";
-const SUPPORT_EMAIL = "occasionswithflowers@gmail.com";
+const SUPPORT_EMAIL = "occassions.flowers@gmail.com";
 const STORE_PHONE = "+91 86064 64700";
 const STORE_ADDRESS = "Near CH Flyover, Kannur Road, Kozhikode (Calicut), Kerala 673001";
 
@@ -19,10 +19,12 @@ function emailLayout({
   title,
   preheader,
   content,
+  logoUrl,
 }: {
   title: string;
   preheader?: string;
   content: string;
+  logoUrl?: string;
 }): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -69,7 +71,7 @@ function emailLayout({
                 <tr>
                   <td align="center">
                     <a href="${STORE_URL}" target="_blank" style="text-decoration: none;">
-                      <img src="${LOGO_URL}" alt="${STORE_NAME}" width="54" height="54" style="width: 54px; height: 54px; border-radius: 50%; background: #ffffff; padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); margin: 0 auto 10px;" />
+                      <img src="${logoUrl || LOGO_URL}" alt="${STORE_NAME}" width="54" height="54" style="width: 54px; height: 54px; border-radius: 50%; background: #ffffff; padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); margin: 0 auto 10px;" />
                     </a>
                     <div style="font-family: Georgia, 'Times New Roman', serif; color: #ffffff; font-size: 26px; font-weight: 700; letter-spacing: 0.02em; margin: 0;">
                       ${STORE_NAME}
@@ -1071,4 +1073,205 @@ export function customerOrderStatusUpdateHtml(
     preheader: `Order #${cleanId} status updated to ${meta.label}.`,
     content,
   });
+}
+
+/**
+ * 6. Newsletter Welcome Email Template (pink, white & botanical green floral design)
+ */
+export function newsletterWelcomeHtml(data: {
+  email: string;
+  unsubscribeUrl?: string;
+  logoUrl?: string;
+}): string {
+  const heroBouquetUrl =
+    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647380/occasions/products/flower-bouquet/flower-bouquet-rose-garden-bliss.png";
+  const roseImgUrl =
+    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647423/occasions/products/general/rose.jpg";
+  const basketImgUrl =
+    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647422/occasions/products/general/pastel-rose-wicker-basket.png";
+  const sunflowerImgUrl =
+    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647425/occasions/products/general/sunflower.jpg";
+  const unsubUrl = data.unsubscribeUrl || `${STORE_URL}/unsubscribe`;
+  const shopUrl = `${STORE_URL}/flowers`;
+  const headerLogo = data.logoUrl || LOGO_URL;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome to Occassions! 🌸 Let's Make Every Moment Special</title>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, a { font-family: Arial, Helvetica, sans-serif !important; }
+  </style>
+  <![endif]-->
+  <style>
+    body { margin: 0; padding: 0; background-color: #fdf2f8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #1e293b; }
+    table { border-collapse: collapse; }
+    img { border: 0; outline: none; text-decoration: none; display: block; }
+    @media only screen and (max-width: 600px) {
+      .container { width: 100% !important; }
+      .outer-pad { padding: 12px !important; }
+      .content-cell { padding: 24px 18px !important; }
+      .gallery-col { display: block !important; width: 100% !important; padding: 0 0 14px 0 !important; box-sizing: border-box !important; }
+      .gallery-img { height: 180px !important; }
+      .hero-heading { font-size: 22px !important; }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #fdf2f8;">
+  <div style="display: none; max-height: 0px; overflow: hidden; font-size: 1px; line-height: 1px; color: #ffffff; opacity: 0;">
+    Hello Flower Lover! Thank you for subscribing to Occassions – Do it with flowers.
+  </div>
+
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #fdf2f8; padding: 28px 12px 40px;" class="outer-pad">
+    <tr>
+      <td align="center">
+        <!-- Main Card Container -->
+        <table class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 600px; max-width: 600px; background-color: #ffffff; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 30px rgba(190, 24, 93, 0.08); border: 1px solid #fbcfe8;">
+
+          <!-- Top Brand Header (Pink & White with Green Accent Line) -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #9d174d 0%, #db2777 100%); padding: 26px 24px 22px; text-align: center; border-bottom: 4px solid #16a34a;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center">
+                    <a href="${STORE_URL}" target="_blank" style="text-decoration: none; display: inline-block;">
+                      <img src="${headerLogo}" alt="Occassions Rose Logo" width="58" height="58" style="width: 58px; height: 58px; border-radius: 50%; background-color: #ffffff; padding: 5px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); margin: 0 auto 10px;" />
+                    </a>
+                    <div style="font-family: Georgia, 'Times New Roman', serif; color: #ffffff; font-size: 27px; font-weight: 700; letter-spacing: 0.02em; margin: 0;">
+                      Occassions
+                    </div>
+                    <div style="color: #fce7f3; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 4px; font-weight: 600;">
+                      Do it with flowers &bull; Calicut
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Content Body -->
+          <tr>
+            <td class="content-cell" style="padding: 30px 28px 28px; background-color: #ffffff;">
+
+              <!-- Hero Bouquet Banner -->
+              <div style="border-radius: 18px; overflow: hidden; margin-bottom: 26px; border: 1px solid #fce7f3; background-color: #fdf2f8; box-shadow: 0 4px 14px rgba(131, 24, 67, 0.06);">
+                <a href="${shopUrl}" target="_blank" style="display: block; text-decoration: none;">
+                  <img src="${heroBouquetUrl}" alt="Handcrafted Fresh Bouquet from Occassions" width="544" style="width: 100%; max-width: 544px; max-height: 290px; object-fit: cover; display: block; border: 0;" />
+                </a>
+              </div>
+
+              <!-- Welcome Heading & Copy -->
+              <div style="text-align: center; margin-bottom: 28px;">
+                <div style="display: inline-block; background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; font-size: 11.5px; font-weight: 700; padding: 5px 15px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px;">
+                  Newsletter Welcome
+                </div>
+                <h1 class="hero-heading" style="font-family: Georgia, 'Times New Roman', serif; color: #831843; font-size: 25px; line-height: 1.3; margin: 0 0 14px; font-weight: 700;">
+                  Welcome to Occassions &ndash; Do it with flowers!
+                </h1>
+                <p style="color: #be185d; font-size: 16px; font-weight: 700; margin: 0 0 10px;">
+                  Hello Flower Lover!
+                </p>
+                <p style="color: #334155; font-size: 14.5px; line-height: 1.7; margin: 0 auto 12px; max-width: 490px;">
+                  Thank you for subscribing to our newsletter. We&rsquo;re delighted to have you as part of our floral family!
+                </p>
+                <p style="color: #475569; font-size: 14.5px; line-height: 1.7; margin: 0 auto; max-width: 490px;">
+                  At Occassions, we believe every moment becomes more beautiful with flowers. From elegant bouquets to beautiful floral arrangements, we&rsquo;re here to make your special moments memorable.
+                </p>
+              </div>
+
+              <!-- 3 Floral Category Gallery Cards -->
+              <div style="background-color: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 18px; padding: 20px 14px 18px; margin-bottom: 24px;">
+                <div style="text-align: center; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #be185d; margin-bottom: 14px;">
+                  Our Signature Floral Categories
+                </div>
+                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td class="gallery-col" width="33.33%" align="center" style="padding: 0 6px; vertical-align: top;">
+                      <a href="${STORE_URL}/flower-bouquets" target="_blank" style="text-decoration: none; color: inherit; display: block; background-color: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid #fce7f3;">
+                        <img class="gallery-img" src="${roseImgUrl}" alt="Fresh Roses" width="152" height="114" style="width: 100%; height: 114px; object-fit: cover; border-radius: 10px; display: block;" />
+                        <div style="font-size: 13px; font-weight: 700; color: #831843; margin-top: 9px;">Fresh Roses</div>
+                        <div style="font-size: 11px; color: #166534; font-weight: 600; margin-top: 2px;">Elegant Bouquets</div>
+                      </a>
+                    </td>
+                    <td class="gallery-col" width="33.33%" align="center" style="padding: 0 6px; vertical-align: top;">
+                      <a href="${STORE_URL}/flower-baskets" target="_blank" style="text-decoration: none; color: inherit; display: block; background-color: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid #fce7f3;">
+                        <img class="gallery-img" src="${basketImgUrl}" alt="Flower Baskets" width="152" height="114" style="width: 100%; height: 114px; object-fit: cover; border-radius: 10px; display: block;" />
+                        <div style="font-size: 13px; font-weight: 700; color: #831843; margin-top: 9px;">Flower Baskets</div>
+                        <div style="font-size: 11px; color: #166534; font-weight: 600; margin-top: 2px;">Curated Hampers</div>
+                      </a>
+                    </td>
+                    <td class="gallery-col" width="33.33%" align="center" style="padding: 0 6px; vertical-align: top;">
+                      <a href="${shopUrl}" target="_blank" style="text-decoration: none; color: inherit; display: block; background-color: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid #fce7f3;">
+                        <img class="gallery-img" src="${sunflowerImgUrl}" alt="Sunflowers" width="152" height="114" style="width: 100%; height: 114px; object-fit: cover; border-radius: 10px; display: block;" />
+                        <div style="font-size: 13px; font-weight: 700; color: #831843; margin-top: 9px;">Sunflowers</div>
+                        <div style="font-size: 11px; color: #166534; font-weight: 600; margin-top: 2px;">Radiant Blooms</div>
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- What to Expect -->
+              <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 16px; padding: 20px 22px; margin-bottom: 26px;">
+                <h2 style="font-family: Georgia, 'Times New Roman', serif; color: #166534; font-size: 16px; margin: 0 0 12px; font-weight: 700;">
+                  What to Expect From Our Newsletter
+                </h2>
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size: 13.5px; color: #334155; line-height: 1.75;">
+                  <tr>
+                    <td style="width: 24px; vertical-align: top; color: #16a34a; font-weight: 700;">&#10003;</td>
+                    <td style="padding-bottom: 6px;"><strong>Latest flower collections</strong> &mdash; Fresh seasonal bouquets, roses, lilies, and luxury baskets.</td>
+                  </tr>
+                  <tr>
+                    <td style="width: 24px; vertical-align: top; color: #16a34a; font-weight: 700;">&#10003;</td>
+                    <td style="padding-bottom: 6px;"><strong>Special occasion decorations</strong> &mdash; Wedding, stage, church, and celebration floral styling.</td>
+                  </tr>
+                  <tr>
+                    <td style="width: 24px; vertical-align: top; color: #16a34a; font-weight: 700;">&#10003;</td>
+                    <td style="padding-bottom: 6px;"><strong>Seasonal offers</strong> &mdash; Exclusive festive deals and handpicked gift combos.</td>
+                  </tr>
+                  <tr>
+                    <td style="width: 24px; vertical-align: top; color: #16a34a; font-weight: 700;">&#10003;</td>
+                    <td><strong>New arrivals and updates</strong> &mdash; Be the first to discover our newest floral creations.</td>
+                  </tr>
+                </table>
+              </div>
+
+              <!-- Prominent Call-to-Action Button -->
+              <div style="text-align: center; margin: 26px 0 8px;">
+                <a href="${shopUrl}" target="_blank"
+                   style="display: inline-block; background: linear-gradient(135deg, #be185d 0%, #9d174d 100%); color: #ffffff; padding: 14px 36px; border-radius: 9999px; text-decoration: none; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; box-shadow: 0 6px 16px rgba(190, 24, 93, 0.25);">
+                  Explore Our Collections
+                </a>
+              </div>
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #fdf2f8; padding: 24px 26px; border-top: 1px solid #fbcfe8; text-align: center;">
+              <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 15px; font-weight: 700; color: #831843; margin-bottom: 8px;">
+                Occassions &ndash; Do it with flowers.
+              </div>
+              <div style="font-size: 12.5px; color: #475569; line-height: 1.7; margin-bottom: 10px;">
+                Contact: <a href="mailto:occassions.flowers@gmail.com" style="color: #be185d; text-decoration: none; font-weight: 600;">occassions.flowers@gmail.com</a>
+                &nbsp;&bull;&nbsp;
+                <a href="${STORE_URL}" target="_blank" style="color: #166534; text-decoration: none; font-weight: 600;">occasionswithflowers.com</a>
+              </div>
+              <div style="font-size: 11.5px; color: #64748b; border-top: 1px dashed #fbcfe8; padding-top: 12px; line-height: 1.6;">
+                Subscribed with ${escapeHtml(data.email)}. Prefer fewer emails?
+                <a href="${unsubUrl}" target="_blank" style="color: #be185d; text-decoration: underline; font-weight: 600;">Unsubscribe</a>
+              </div>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }

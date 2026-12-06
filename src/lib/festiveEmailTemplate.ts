@@ -85,7 +85,7 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
   const ctaText = data.ctaText?.trim() || "Shop Festive Collection";
   const ctaUrl = data.ctaUrl?.trim() || siteUrl;
   const logoUrl =
-    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647444/occasions/branding/uploads-pink-rose-bud-logo-icon.png";
+    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1796575752/occasions/branding/stylized-pink-gradient-rose-icon-750188.png";
 
   const defaultUnsubscribeUrl = data.unsubscribeUrl || `${siteUrl}/unsubscribe`;
 

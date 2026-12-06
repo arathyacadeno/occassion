@@ -32,7 +32,11 @@ export function verifyUnsubscribeToken(email: string, token: string): boolean {
     .digest("hex")
     .slice(0, 32);
 
-  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expectedToken));
+  const tokenBuf = Buffer.from(token);
+  const expectedBuf = Buffer.from(expectedToken);
+  if (tokenBuf.length !== expectedBuf.length) return false;
+
+  return crypto.timingSafeEqual(tokenBuf, expectedBuf);
 }
 
 /**
