@@ -531,6 +531,109 @@
   flex-shrink: 0;
 }
 
+.searchWrapper {
+  position: relative;
+}
+
+.searchDropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: 380px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #f5bfd2;
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  z-index: 1200;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.searchDropdownStatus {
+  padding: 12px 10px;
+  font-size: 0.84rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.searchDropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-decoration: none;
+  color: #0f172a;
+  transition: background-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.searchDropdownItem:hover {
+  background-color: #fdf2f8;
+}
+
+.searchDropdownThumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f8fafc;
+}
+
+.searchDropdownMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.searchDropdownName {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.searchDropdownSub {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.searchDropdownPrice {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #db2777;
+  flex-shrink: 0;
+}
+
+.searchDropdownFooter {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: none;
+  border-top: 1px solid #fce7f3;
+  background: transparent;
+  color: #be185d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 0 0 8px 8px;
+}
+
+.searchDropdownFooter:hover {
+  background-color: #fdf2f8;
+}
+
 .searchBar {
   display: flex;
   align-items: center;

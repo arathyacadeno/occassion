@@ -86,6 +86,21 @@ export default function Header({
   const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+  const [searchSuggestions, setSearchSuggestions] = useState<
+    Array<{
+      id: string;
+      slug: string;
+      name: string;
+      price: number;
+      image: string;
+      category: string;
+      categoryLabel?: string;
+    }>
+  >([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [animatedPlaceholder, setAnimatedPlaceholder] = useState("Search flowers, cakes...");
   const [navOccasions, setNavOccasions] = useState<NavOccasionItem[]>(DEFAULT_NAV_OCCASIONS);
   const [navHighlights, setNavHighlights] = useState<NavHighlightItem[]>(DEFAULT_NAV_HIGHLIGHTS);
@@ -254,6 +269,72 @@ export default function Header({
     window.addEventListener("popstate", syncSearchFromUrl);
     return () => window.removeEventListener("popstate", syncSearchFromUrl);
   }, [pathname]);
+
+  // Close search suggestions on navigation or outside click
+  useEffect(() => {
+    setShowSearchDropdown(false);
+    setSearchFocused(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!showSearchDropdown) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target as Node)) {
+        setShowSearchDropdown(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowSearchDropdown(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [showSearchDropdown]);
+
+  // Live partial DB search suggestions while typing
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!searchFocused || q.length < 2) {
+      if (q.length < 2) {
+        setSearchSuggestions([]);
+        setShowSearchDropdown(false);
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSearchLoading(true);
+      setShowSearchDropdown(true);
+      fetch(`/api/products/search?q=${encodeURIComponent(q)}&limit=8`, {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          if (data?.success && Array.isArray(data.products)) {
+            setSearchSuggestions(data.products);
+          } else {
+            setSearchSuggestions([]);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setSearchSuggestions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearchLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, searchFocused]);
 
   const [activeModal, setActiveModal] = useState<"cart" | "signin" | null>(null);
 
@@ -1026,6 +1107,8 @@ export default function Header({
     const rawTerm = term.trim();
     if (!rawTerm) return;
     setSearchQuery(rawTerm);
+    setShowSearchDropdown(false);
+    setSearchFocused(false);
 
     const matchedRoute = getSearchRoute(rawTerm);
     if (matchedRoute) {
@@ -1387,6 +1470,7 @@ export default function Header({
 
           {/* Right: search + action icons */}
           <div className={styles.rightSection}>
+            <div className={styles.searchWrapper} ref={searchWrapperRef}>
             <form
               className={styles.searchBar}
               onClick={() => searchInputRef.current?.focus()}
@@ -1421,7 +1505,16 @@ export default function Header({
                 className={styles.searchInput}
                 placeholder={animatedPlaceholder}
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => {
+                  setSearchFocused(true);
+                  if (searchQuery.trim().length >= 2 && searchSuggestions.length > 0) {
+                    setShowSearchDropdown(true);
+                  }
+                }}
+                onChange={(e) => {
+                  setSearchFocused(true);
+                  setSearchQuery(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -1443,6 +1536,8 @@ export default function Header({
                   onClick={(e) => {
                     e.stopPropagation();
                     setSearchQuery("");
+                    setSearchSuggestions([]);
+                    setShowSearchDropdown(false);
                     if (typeof window !== "undefined") {
                       const url = new URL(window.location.href);
                       if (url.searchParams.has("search") || url.searchParams.has("q") || url.searchParams.has("query")) {
@@ -1461,6 +1556,54 @@ export default function Header({
                 </button>
               )}
             </form>
+            {showSearchDropdown && searchQuery.trim().length >= 2 && (
+              <div className={styles.searchDropdown} role="listbox" aria-label="Search results">
+                {searchLoading ? (
+                  <div className={styles.searchDropdownStatus}>Searching...</div>
+                ) : searchSuggestions.length === 0 ? (
+                  <div className={styles.searchDropdownStatus}>
+                    No matching items found
+                  </div>
+                ) : (
+                  <>
+                    {searchSuggestions.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/${item.category}/${item.slug}`}
+                        className={styles.searchDropdownItem}
+                        onClick={() => {
+                          setShowSearchDropdown(false);
+                          setSearchFocused(false);
+                        }}
+                      >
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className={styles.searchDropdownThumb}
+                        />
+                        <div className={styles.searchDropdownMeta}>
+                          <span className={styles.searchDropdownName}>{item.name}</span>
+                          <span className={styles.searchDropdownSub}>
+                            {item.categoryLabel || "Occasions"}
+                          </span>
+                        </div>
+                        <span className={styles.searchDropdownPrice}>
+                          ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                        </span>
+                      </Link>
+                    ))}
+                    <button
+                      type="button"
+                      className={styles.searchDropdownFooter}
+                      onClick={() => handleSearchSubmit(searchQuery)}
+                    >
+                      View all results for &ldquo;{searchQuery.trim()}&rdquo;
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            </div>
             {/* IFA badge */}
             <div className={styles.ifaBadge} aria-label="India Florist Association member">
               <img
