@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
 import styles from "./JoyfulGiftsBanner.module.css";
 
 export interface BannerSlide {
@@ -155,12 +154,10 @@ export default function JoyfulGiftsBanner() {
               }}
             >
               {banners.map((slide, idx) => (
-                <Link
+                <div
                   key={`${slide.id}-${idx}`}
-                  href={slide.href}
                   className={styles.slideLink}
                   aria-label={`${slide.title} - ${slide.subtitle}`}
-                  tabIndex={idx === currentIndex ? 0 : -1}
                 >
                   <img
                     src={slide.image}
@@ -168,7 +165,7 @@ export default function JoyfulGiftsBanner() {
                     className={styles.bannerImg}
                     loading={idx === 0 ? "eager" : "lazy"}
                   />
-                </Link>
+                </div>
               ))}
             </div>
           </div>
