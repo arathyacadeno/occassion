@@ -4100,12 +4100,14 @@ export function getAllProducts(): Product[] {
 
 export function isFlowerBouquet(product: {
   category?: string;
+  categoryLabel?: string;
   name?: string;
   description?: string;
   id?: string;
 }): boolean {
   if (!product) return false;
   const cat = (product.category || "").toLowerCase();
+  const label = (product.categoryLabel || "").toLowerCase();
   const name = (product.name || "").toLowerCase();
   const desc = (product.description || "").toLowerCase();
   const id = (product.id || "").toLowerCase();
@@ -4120,6 +4122,7 @@ export function isFlowerBouquet(product: {
     return false;
   }
   if (
+    label.includes("basket") ||
     name.includes("basket") ||
     name.includes("box") ||
     desc.includes("basket") ||
@@ -4138,8 +4141,10 @@ export function isFlowerBouquet(product: {
   }
 
   return (
+    cat === "flower-bouquet" ||
     cat === "flower-bouquets" ||
     cat === "bouquets" ||
+    label.includes("bouquet") ||
     name.includes("bouquet") ||
     desc.includes("bouquet") ||
     desc.includes("hand-tied") ||

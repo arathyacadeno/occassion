@@ -359,23 +359,21 @@ export default function ProductInfo({
       return baseList;
     }
     if (!isBasket && !isWreath && isBouquet) {
-      const baseList: ProductVariant[] = [
+      if (!allowFlowerCustom) return null;
+      return [
         {
           id: "classic",
           name: "Classic",
           price: product.price,
           image: product.images?.[0] || product.image,
         },
-      ];
-      if (allowFlowerCustom) {
-        baseList.push({
+        {
           id: "custom",
           name: "Customize",
           price: pricePerFlower * customFlowerQty,
           image: product.images?.[0] || product.image,
-        });
-      }
-      return baseList;
+        },
+      ];
     }
     if (isBasket) {
       if (!allowFlowerCustom) return null;
