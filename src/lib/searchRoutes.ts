@@ -10,8 +10,6 @@ export const SEARCH_ROUTE_MAP: Record<string, string> = {
   // Flowers
   "rose": "/flowers/roses",
   "roses": "/flowers/roses",
-  "red rose": "/flowers/roses",
-  "red roses": "/flowers/roses",
 
   "lily": "/flowers/lilies",
   "lilies": "/flowers/lilies",
