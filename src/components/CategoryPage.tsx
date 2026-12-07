@@ -47,13 +47,6 @@ export default function CategoryPage({
       if (categorySlug === "flower-bouquets") {
         return rawTabs.filter((t) => t.id.toLowerCase() !== "birthday" && t.label.toLowerCase() !== "birthday");
       }
-      if (categorySlug === "table-decor") {
-        return [
-          { id: "all", label: "All Items" },
-          { id: "price-asc", label: "Price: Low to High" },
-          { id: "price-desc", label: "Price: High to Low" },
-        ];
-      }
       return rawTabs;
     },
     [categorySlug]
