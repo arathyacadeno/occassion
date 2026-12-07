@@ -52,13 +52,6 @@ export const metadata: Metadata = {
   },
 };
 
-const WREATH_TABS = [
-  { id: "all", label: "All Items" },
-  { id: "cross", label: "Cross Wreaths" },
-  { id: "circular", label: "Circular Rings" },
-  { id: "easel", label: "Standing Easels" },
-];
-
 export default async function WreathsPage() {
   const wreathProducts = await getStorefrontCategoryProducts("wreaths");
   const wreathTabs = await getCategoryFilterTabs("wreaths");

@@ -41,9 +41,7 @@ const DEFAULT_FALLBACK_TABS: Record<string, { id: string; label: string; keyword
   ],
   wreaths: [
     { id: "all", label: "All Items" },
-    { id: "sympathy", label: "Sympathy Tributes", keywords: "sympathy, condolence, funeral, rip" },
     { id: "round", label: "Round Wreaths", keywords: "round, circular, ring" },
-    { id: "blooms", label: "Fresh Blooms", keywords: "fresh, bloom, lily, white" },
   ],
 };
 
