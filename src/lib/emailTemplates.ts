@@ -831,9 +831,10 @@ export function getOrderStatusEmailMeta(orderId: string, status: string): OrderS
 
   switch (norm) {
     case "pending":
+    case "pending_payment":
       return {
-        normalizedStatus: "pending",
-        label: "Pending",
+        normalizedStatus: norm,
+        label: norm === "pending_payment" ? "Awaiting Payment" : "Pending",
         subject: `Order Pending Confirmation: #${cleanId} - Occasions`,
         headline: "Your Order Status is Pending",
         message:

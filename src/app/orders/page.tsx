@@ -160,6 +160,10 @@ export default function OrdersPage() {
                 ? "Blue Floral Birthday Cake"
                 : firstItem?.product_name || matchedProduct?.name || "Handcrafted Fresh Arrangement";
 
+            const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
+            const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
+            const isPayPending = rawPayStatus !== "paid" && rawOrdStatus !== "cancelled";
+
             return {
               orderId: o.id,
               productId: firstItem?.product_id || "flower-item",
@@ -175,8 +179,15 @@ export default function OrdersPage() {
               unitPrice: firstItem?.product_price || o.final_amount,
               mobileNumber: o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "",
               paymentMethod: o.paymentMethod?.type || "Online Payment",
-              paymentStatus: "success",
-              orderStatus: o.order_status === "delivered" ? "delivered" : "confirmed",
+              paymentStatus: rawPayStatus === "paid" ? "success" : rawPayStatus === "failed" ? "failed" : "pending",
+              orderStatus:
+                rawOrdStatus === "delivered"
+                  ? "delivered"
+                  : rawOrdStatus === "cancelled"
+                    ? "cancelled"
+                    : isPayPending
+                      ? "pending_payment"
+                      : "confirmed",
               createdAt: o.created_at,
               estimatedDelivery: "Delivered to Calicut",
             };
@@ -286,6 +297,7 @@ export default function OrdersPage() {
               );
 
               const isConfirmed = order.orderStatus === "confirmed";
+              const isPaymentPending = order.orderStatus === "pending_payment" || order.paymentStatus === "pending";
 
               return (
                 <article key={order.orderId} className={styles.orderCard}>
@@ -303,7 +315,24 @@ export default function OrdersPage() {
                     </div>
 
                     <div className={styles.headerRight}>
-                      {isConfirmed ? (
+                      {isPaymentPending ? (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "5px 12px",
+                            borderRadius: 9999,
+                            fontSize: "0.78rem",
+                            fontWeight: 700,
+                            backgroundColor: "#FEF3C7",
+                            color: "#92400E",
+                            border: "1px solid #FDE68A",
+                          }}
+                        >
+                          <Clock size={13} /> Awaiting Payment · Payment Pending
+                        </span>
+                      ) : isConfirmed ? (
                         <span className={styles.statusConfirmed}>
                           <Clock size={13} /> Active / Confirmed
                         </span>
@@ -343,7 +372,9 @@ export default function OrdersPage() {
                             </p>
                             <span className={styles.paymentTag}>
                               <CreditCard size={13} />
-                              Paid via {order.paymentMethod}
+                              {isPaymentPending
+                                ? `Payment Pending (${order.paymentMethod})`
+                                : `Paid via ${order.paymentMethod}`}
                             </span>
                           </div>
                         </div>
@@ -371,10 +402,10 @@ export default function OrdersPage() {
                             <Link
                               href={`/track-order?id=${encodeURIComponent(order.orderId)}`}
                               className={styles.trackOrderBtn}
-                              title={`Track delivery of #${order.orderId}`}
+                              title={isPaymentPending ? `Complete payment for #${order.orderId}` : `Track delivery of #${order.orderId}`}
                             >
                               <Truck size={14} />
-                              <span>Track Order</span>
+                              <span>{isPaymentPending ? "Complete Payment" : "Track Order"}</span>
                             </Link>
 
                             <Link 

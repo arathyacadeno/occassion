@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import Script from "next/script";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
+import { loadRazorpayScript } from "@/components/RazorpayPayButton";
 import styles from "./page.module.css";
 import {
   Search,
@@ -22,14 +24,33 @@ import {
   ShoppingBag,
   Lock,
   ShieldAlert,
+  CreditCard,
 } from "lucide-react";
 
-type OrderStatus = "placed" | "confirmed" | "preparing" | "out_for_delivery" | "delivered";
+type OrderStatus =
+  | "pending_payment"
+  | "placed"
+  | "confirmed"
+  | "preparing"
+  | "out_for_delivery"
+  | "delivered";
+
+interface OrderItemSummary {
+  id: string;
+  name: string;
+  quantity: number;
+  image: string;
+  price: number;
+}
 
 interface OrderData {
   id: string;
+  rawId: string;
   status: OrderStatus;
+  paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  isPaymentPending: boolean;
   product: string;
+  items: OrderItemSummary[];
   image: string;
   placedAt: string;
   deliveryDate: string;
@@ -37,6 +58,9 @@ interface OrderData {
   address: string;
   price: number;
   deliveryCharge: number;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
   rider?: string;
   riderPhone?: string;
 }
@@ -61,9 +85,103 @@ const STATUS_ORDER: OrderStatus[] = [
 ];
 
 function statusLabel(status: OrderStatus): string {
+  if (status === "pending_payment") return "Awaiting Payment";
   if (status === "out_for_delivery") return "Out for Delivery";
   if (status === "delivered") return "Delivered";
   return status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function mapApiOrderToOrderData(o: any, detailedDate = false): OrderData {
+  const rawItems = Array.isArray(o.items) ? o.items : [];
+  const mappedItems: OrderItemSummary[] = rawItems.map((it: any, idx: number) => ({
+    id: String(it.id || `item-${idx}`),
+    name:
+      it?.product_id === "cake-blue-floral" || it?.product_image?.includes("blue-floral")
+        ? "Blue Floral Birthday Cake"
+        : it?.product_name || "Handcrafted Fresh Arrangement",
+    quantity: Number(it?.quantity) || 1,
+    image:
+      it?.product_image ||
+      "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+    price: Number(it?.subtotal) || Number(it?.product_price) || 0,
+  }));
+  const firstItem = mappedItems[0];
+  const addr = o.deliveryAddress;
+  const addrParts = [
+    addr?.houseBuilding || addr?.house,
+    addr?.street,
+    addr?.landmark,
+    addr?.area,
+    addr?.city || "Calicut",
+    addr?.pinCode ? `- ${addr.pinCode}` : "",
+  ].filter(Boolean);
+  const addrStr = addrParts.length > 0 ? addrParts.join(", ") : "Calicut, Kerala";
+
+  const rawPay = String(o.payment_status || "pending").toLowerCase().trim();
+  const paymentStatus: "pending" | "paid" | "failed" | "refunded" =
+    rawPay === "paid"
+      ? "paid"
+      : rawPay === "refunded"
+        ? "refunded"
+        : rawPay === "failed"
+          ? "failed"
+          : "pending";
+  const rawOrd = String(o.order_status || "pending").toLowerCase().trim();
+  const isPaymentPending = paymentStatus !== "paid" && paymentStatus !== "refunded" && rawOrd !== "cancelled";
+
+  const mappedStatus: OrderStatus = isPaymentPending
+    ? "pending_payment"
+    : rawOrd === "confirmed"
+      ? "confirmed"
+      : rawOrd === "preparing" || rawOrd === "processing"
+        ? "preparing"
+        : rawOrd === "out_for_delivery" || rawOrd === "shipped"
+          ? "out_for_delivery"
+          : rawOrd === "delivered"
+            ? "delivered"
+            : "placed";
+
+  const productSummary =
+    mappedItems.length > 1
+      ? `${firstItem.name} + ${mappedItems.length - 1} more item${mappedItems.length - 1 > 1 ? "s" : ""}`
+      : firstItem?.name || "Handcrafted Fresh Arrangement";
+
+  const rawId = String(o.id || "").replace(/^#+/, "").trim();
+
+  return {
+    id: `#${rawId}`,
+    rawId,
+    status: mappedStatus,
+    paymentStatus,
+    isPaymentPending,
+    product: productSummary,
+    items: mappedItems,
+    image:
+      firstItem?.image ||
+      "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+    placedAt: new Date(o.created_at).toLocaleDateString(
+      "en-IN",
+      detailedDate
+        ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+        : { month: "short", day: "numeric", year: "numeric" }
+    ),
+    deliveryDate: addr?.deliveryDate
+      ? new Date(addr.deliveryDate).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : "Today",
+    timeSlot: addr?.deliveryTime || "Express Calicut Delivery",
+    address: addrStr,
+    price: Number(o.final_amount) || Number(o.subtotal) || 0,
+    deliveryCharge: Number(o.delivery_charge) || 0,
+    customerName: o.customer_name || addr?.senderName || addr?.receiverName || "",
+    customerEmail: o.customer_email || addr?.senderEmail || "",
+    customerPhone: o.customer_phone || addr?.senderMobile || addr?.receiverMobile || "",
+    rider: "Occasions Floral Dispatch",
+    riderPhone: "+91 8606 464 700",
+  };
 }
 
 export default function TrackOrderPage() {
@@ -78,85 +196,46 @@ export default function TrackOrderPage() {
   } | null>(null);
   const [customerOrders, setCustomerOrders] = useState<OrderData[]>([]);
   const [loadingCustomerOrders, setLoadingCustomerOrders] = useState(false);
+  const [retryingOrderId, setRetryingOrderId] = useState<string | null>(null);
+  const [paymentFeedback, setPaymentFeedback] = useState<{
+    orderId: string;
+    type: "success" | "error" | "info";
+    text: string;
+  } | null>(null);
+  const verificationInFlightRef = useRef(false);
 
   // Fetch only the authenticated customer's own orders
-  useEffect(() => {
-    setCustomerOrders([]);
+  const fetchCustomerOrders = useCallback(async () => {
     if (!isAuthenticated || !user?.id) {
+      setCustomerOrders([]);
       setLoadingCustomerOrders(false);
       return;
     }
 
     setLoadingCustomerOrders(true);
-    fetch("/api/orders", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.success && Array.isArray(data.orders)) {
-          const mapped: OrderData[] = data.orders.map((o: any) => {
-            const firstItem = o.items?.[0];
-            const addr = o.deliveryAddress;
-            const addrParts = [
-              addr?.houseBuilding || addr?.house,
-              addr?.street,
-              addr?.landmark,
-              addr?.area,
-              addr?.city || "Calicut",
-              addr?.pinCode ? `- ${addr.pinCode}` : "",
-            ].filter(Boolean);
-            const addrStr = addrParts.length > 0 ? addrParts.join(", ") : "Calicut, Kerala";
-
-            const mappedStatus: OrderStatus =
-              o.order_status === "confirmed"
-                ? "confirmed"
-                : o.order_status === "preparing"
-                ? "preparing"
-                : o.order_status === "out_for_delivery"
-                ? "out_for_delivery"
-                : o.order_status === "delivered"
-                ? "delivered"
-                : "placed";
-
-            return {
-              id: o.id.startsWith("#") ? o.id : `#${o.id}`,
-              status: mappedStatus,
-              product:
-                firstItem?.product_id === "cake-blue-floral" || firstItem?.product_image?.includes("blue-floral")
-                  ? "Blue Floral Birthday Cake"
-                  : firstItem?.product_name || "Handcrafted Fresh Arrangement",
-              image: firstItem?.product_image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
-              placedAt: new Date(o.created_at).toLocaleDateString("en-IN", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              }),
-              deliveryDate: addr?.deliveryDate
-                ? new Date(addr.deliveryDate).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })
-                : "Today",
-              timeSlot: addr?.deliveryTime || "Express Calicut Delivery",
-              address: addrStr,
-              price: Number(o.final_amount) || Number(o.subtotal) || 0,
-              deliveryCharge: Number(o.delivery_charge) || 0,
-              rider: "Occasions Floral Dispatch",
-              riderPhone: "+91 8606 464 700",
-            };
-          });
-          setCustomerOrders(mapped);
-        } else {
-          setCustomerOrders([]);
-        }
-      })
-      .catch((err) => {
-        console.warn("Failed to load customer orders for tracking:", err);
+    try {
+      const res = await fetch("/api/orders", { credentials: "include" });
+      const data = res.ok ? await res.json() : null;
+      if (data && data.success && Array.isArray(data.orders)) {
+        const mapped: OrderData[] = data.orders.map((o: any) => mapApiOrderToOrderData(o, false));
+        setCustomerOrders(mapped);
+      } else {
         setCustomerOrders([]);
-      })
-      .finally(() => setLoadingCustomerOrders(false));
+      }
+    } catch (err) {
+      console.warn("Failed to load customer orders for tracking:", err);
+      setCustomerOrders([]);
+    } finally {
+      setLoadingCustomerOrders(false);
+    }
   }, [isAuthenticated, user?.id]);
 
-  const executeLookup = async (searchId: string) => {
+  useEffect(() => {
+    setCustomerOrders([]);
+    fetchCustomerOrders();
+  }, [fetchCustomerOrders]);
+
+  const executeLookup = useCallback(async (searchId: string) => {
     const rawKey = searchId.trim();
     if (!rawKey) return;
     const cleanKey = rawKey.replace(/^#+/, "").trim();
@@ -196,58 +275,7 @@ export default function TrackOrderPage() {
         return;
       }
 
-      const o = data.order;
-      const firstItem = o.items?.[0];
-      const addr = o.deliveryAddress;
-      const addrParts = [
-        addr?.houseBuilding || addr?.house,
-        addr?.street,
-        addr?.landmark,
-        addr?.area,
-        addr?.city || "Calicut",
-        addr?.pinCode ? `- ${addr.pinCode}` : "",
-      ].filter(Boolean);
-      const addrStr = addrParts.length > 0 ? addrParts.join(", ") : "Calicut, Kerala";
-
-      const mappedStatus: OrderStatus =
-        o.order_status === "confirmed"
-          ? "confirmed"
-          : o.order_status === "preparing"
-          ? "preparing"
-          : o.order_status === "out_for_delivery"
-          ? "out_for_delivery"
-          : o.order_status === "delivered"
-          ? "delivered"
-          : "placed";
-
-      setOrder({
-        id: o.id.startsWith("#") ? o.id : `#${o.id}`,
-        status: mappedStatus,
-        product:
-          firstItem?.product_id === "cake-blue-floral" || firstItem?.product_image?.includes("blue-floral")
-            ? "Blue Floral Birthday Cake"
-            : firstItem?.product_name || "Handcrafted Fresh Arrangement",
-        image: firstItem?.product_image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
-        placedAt: new Date(o.created_at).toLocaleDateString("en-IN", {
-          month: "short",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        deliveryDate: addr?.deliveryDate
-          ? new Date(addr.deliveryDate).toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })
-          : "Today",
-        timeSlot: addr?.deliveryTime || "Express Calicut Delivery",
-        address: addrStr,
-        price: Number(o.final_amount) || Number(o.subtotal) || 0,
-        deliveryCharge: Number(o.delivery_charge) || 0,
-        rider: "Occasions Floral Dispatch",
-        riderPhone: "+91 8606 464 700",
-      });
+      setOrder(mapApiOrderToOrderData(data.order, true));
       setLookupError(null);
     } catch (err) {
       console.warn("Live order lookup error", err);
@@ -256,6 +284,166 @@ export default function TrackOrderPage() {
         type: "error",
         message: "An error occurred while looking up the order. Please try again.",
       });
+    }
+  }, []);
+
+  // Retry Razorpay checkout cleanly for an existing pending-payment order (no duplicate order created)
+  const handleRetryPayment = async (targetOrder: OrderData) => {
+    const cleanOrderId = targetOrder.rawId || targetOrder.id.replace(/^#+/, "").trim();
+    if (!cleanOrderId || retryingOrderId) return;
+
+    setRetryingOrderId(cleanOrderId);
+    setPaymentFeedback(null);
+
+    try {
+      const rzpOrderRes = await fetch("/api/payment/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          amount: Math.round(targetOrder.price * 100),
+          currency: "INR",
+          receipt: `rcpt_${cleanOrderId}`,
+          appOrderId: cleanOrderId,
+          notes: {
+            appOrderId: cleanOrderId,
+          },
+        }),
+      });
+
+      const rzpOrderData = await rzpOrderRes.json().catch(() => ({}));
+      if (!rzpOrderRes.ok || !rzpOrderData.order_id) {
+        if (rzpOrderData.alreadyPaid) {
+          await fetchCustomerOrders();
+          await executeLookup(cleanOrderId);
+          setPaymentFeedback({
+            orderId: cleanOrderId,
+            type: "success",
+            text: `Order #${cleanOrderId} is already paid and confirmed.`,
+          });
+          setRetryingOrderId(null);
+          return;
+        }
+        throw new Error(rzpOrderData.error || "Unable to reopen Razorpay payment for this order.");
+      }
+
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || typeof (window as any).Razorpay !== "function") {
+        throw new Error("Unable to load Razorpay payment gateway. Please check your internet connection.");
+      }
+
+      const keyId = rzpOrderData.key_id || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+      if (!keyId) {
+        throw new Error("Payment gateway Key ID is not configured.");
+      }
+
+      verificationInFlightRef.current = false;
+
+      const rzpOptions: Record<string, any> = {
+        key: keyId,
+        amount: rzpOrderData.amount,
+        currency: rzpOrderData.currency || "INR",
+        name: "Occasions Flowers & Gifts",
+        description: `Complete Payment for Order #${cleanOrderId}`,
+        order_id: rzpOrderData.order_id,
+        prefill: {
+          name: targetOrder.customerName || user?.name || "",
+          email: targetOrder.customerEmail || user?.email || "",
+          contact: (targetOrder.customerPhone || user?.phone || "").replace(/\D/g, "").slice(-10),
+        },
+        notes: {
+          appOrderId: cleanOrderId,
+        },
+        theme: {
+          color: "#e4004b",
+        },
+        modal: {
+          ondismiss: function () {
+            setRetryingOrderId(null);
+            setPaymentFeedback({
+              orderId: cleanOrderId,
+              type: "info",
+              text: `Payment was cancelled. Order #${cleanOrderId} remains Payment Pending so you can retry anytime.`,
+            });
+          },
+        },
+        handler: async function (paymentResponse: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) {
+          if (verificationInFlightRef.current) return;
+          verificationInFlightRef.current = true;
+
+          try {
+            const verifyRes = await fetch("/api/payment/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                razorpay_order_id: paymentResponse.razorpay_order_id,
+                razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                razorpay_signature: paymentResponse.razorpay_signature,
+                app_order_id: cleanOrderId,
+              }),
+            });
+
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok || !verifyData.success) {
+              throw new Error(
+                verifyData.error ||
+                  "Payment verification failed. Please retry or contact support if amount was debited."
+              );
+            }
+
+            setPaymentFeedback({
+              orderId: cleanOrderId,
+              type: "success",
+              text: `Payment successful! Order #${cleanOrderId} is now Confirmed.`,
+            });
+            await fetchCustomerOrders();
+            await executeLookup(cleanOrderId);
+            setInput(cleanOrderId);
+          } catch (verErr: any) {
+            setPaymentFeedback({
+              orderId: cleanOrderId,
+              type: "error",
+              text: verErr?.message || "Payment verification failed. You can retry payment safely.",
+            });
+          } finally {
+            verificationInFlightRef.current = false;
+            setRetryingOrderId(null);
+          }
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(rzpOptions);
+      rzp.on("payment.failed", function (response: any) {
+        const failureDesc = response?.error?.description || "Transaction declined";
+        fetch(`/api/orders/${cleanOrderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "fail",
+            notes: `Retry payment failed: ${failureDesc}`,
+          }),
+        }).catch(() => {});
+        setPaymentFeedback({
+          orderId: cleanOrderId,
+          type: "error",
+          text: `Payment failed (${failureDesc}). Order #${cleanOrderId} remains Payment Pending — click Retry Payment to try again.`,
+        });
+        setRetryingOrderId(null);
+      });
+
+      rzp.open();
+    } catch (err: any) {
+      setPaymentFeedback({
+        orderId: cleanOrderId,
+        type: "error",
+        text: err?.message || "Could not launch Razorpay checkout. Please try again.",
+      });
+      setRetryingOrderId(null);
     }
   };
 
@@ -288,9 +476,11 @@ export default function TrackOrderPage() {
   }, []);
 
   const currentStepIndex = order ? STATUS_ORDER.indexOf(order.status) : -1;
+  const paymentPendingOrders = customerOrders.filter((o) => o.isPaymentPending);
 
   return (
     <div className={styles.pageWrapper}>
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <Navbar />
       <main className={styles.main}>
         {/* ── Hero Banner ── */}
@@ -430,17 +620,39 @@ export default function TrackOrderPage() {
                     <span className={styles.orderIdLabel}>Order ID</span>
                     <strong className={styles.orderIdValue}>{order.id}</strong>
                   </div>
-                  <span
-                    className={`${styles.statusBadge} ${
-                      order.status === "delivered"
-                        ? styles.statusDelivered
-                        : order.status === "out_for_delivery"
-                        ? styles.statusOutForDelivery
-                        : styles.statusActive
-                    }`}
-                  >
-                    {statusLabel(order.status)}
-                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    {order.isPaymentPending && (
+                      <span
+                        style={{
+                          background: "#FEF3C7",
+                          color: "#92400E",
+                          border: "1px solid #FDE68A",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          padding: "4px 10px",
+                          borderRadius: "9999px",
+                        }}
+                      >
+                        Payment Pending
+                      </span>
+                    )}
+                    <span
+                      className={`${styles.statusBadge} ${
+                        order.status === "delivered"
+                          ? styles.statusDelivered
+                          : order.status === "out_for_delivery"
+                          ? styles.statusOutForDelivery
+                          : styles.statusActive
+                      }`}
+                      style={
+                        order.isPaymentPending
+                          ? { backgroundColor: "#FFF1F2", color: "#BE123C", borderColor: "#FECDD3" }
+                          : undefined
+                      }
+                    >
+                      {statusLabel(order.status)}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Product row */}
@@ -457,19 +669,106 @@ export default function TrackOrderPage() {
                       }}
                     />
                   </div>
-                  <div className={styles.productInfo}>
+                  <div className={styles.productInfo} style={{ flex: 1 }}>
                     <p className={styles.productName}>{order.product}</p>
+                    {order.items.length > 0 && (
+                      <p className={styles.productMeta} style={{ flexWrap: "wrap" }}>
+                        {order.items.map((it) => `${it.name} × ${it.quantity}`).join(" · ")}
+                      </p>
+                    )}
                     <p className={styles.productMeta}>Placed: {order.placedAt}</p>
                     <p className={styles.productMeta}>
-                      <strong>₹{(order.price + order.deliveryCharge).toLocaleString("en-IN")}</strong>
+                      <strong>₹{order.price.toLocaleString("en-IN")}</strong>
                       {order.deliveryCharge === 0 ? (
                         <span className={styles.freeDeliveryBadge}>Free Delivery</span>
                       ) : (
-                        <span className={styles.chargeBadge}>+₹{order.deliveryCharge} delivery</span>
+                        <span className={styles.chargeBadge}>Incl. ₹{order.deliveryCharge} delivery</span>
                       )}
                     </p>
                   </div>
                 </div>
+
+                {/* Payment Pending Action Banner */}
+                {order.isPaymentPending && (
+                  <div
+                    style={{
+                      margin: "14px 22px 0",
+                      padding: "14px 16px",
+                      borderRadius: 12,
+                      backgroundColor: "#FFFBEB",
+                      border: "1px solid #FDE68A",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, color: "#92400E" }}>
+                        Payment Pending · Order Status: Awaiting Payment
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "#78350F", marginTop: 2 }}>
+                        Complete your Razorpay payment of ₹{order.price.toLocaleString("en-IN")} to confirm order {order.id}.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRetryPayment(order)}
+                      disabled={retryingOrderId === order.rawId}
+                      style={{
+                        backgroundColor: "#E40345",
+                        color: "#FFFFFF",
+                        border: "none",
+                        borderRadius: 9999,
+                        padding: "9px 18px",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: retryingOrderId === order.rawId ? "not-allowed" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <CreditCard size={14} />
+                      <span>
+                        {retryingOrderId === order.rawId ? "Opening Razorpay..." : "Complete Payment"}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {paymentFeedback && paymentFeedback.orderId === order.rawId && (
+                  <div
+                    style={{
+                      margin: "12px 22px 0",
+                      padding: "10px 14px",
+                      borderRadius: 10,
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      backgroundColor:
+                        paymentFeedback.type === "success"
+                          ? "#ECFDF5"
+                          : paymentFeedback.type === "error"
+                            ? "#FEF2F2"
+                            : "#FFFBEB",
+                      color:
+                        paymentFeedback.type === "success"
+                          ? "#065F46"
+                          : paymentFeedback.type === "error"
+                            ? "#991B1B"
+                            : "#92400E",
+                      border:
+                        paymentFeedback.type === "success"
+                          ? "1px solid #A7F3D0"
+                          : paymentFeedback.type === "error"
+                            ? "1px solid #FECACA"
+                            : "1px solid #FDE68A",
+                    }}
+                  >
+                    {paymentFeedback.text}
+                  </div>
+                )}
 
                 {/* Delivery details */}
                 <div className={styles.deliveryDetails}>
@@ -562,91 +861,245 @@ export default function TrackOrderPage() {
               <p>Loading your orders...</p>
             </div>
           ) : customerOrders.length > 0 ? (
-            <section className={styles.availableSection}>
-              <div className={styles.availableSectionHeader}>
-                <div className={styles.availableTitleWrap}>
-                  <div className={styles.availableIconWrap}>
-                    <Package size={22} color="#E6004C" />
+            <>
+              {/* Dedicated Payment Pending Orders Section */}
+              {paymentPendingOrders.length > 0 && (
+                <section className={styles.availableSection} style={{ marginBottom: 24 }}>
+                  <div className={styles.availableSectionHeader}>
+                    <div className={styles.availableTitleWrap}>
+                      <div className={styles.availableIconWrap} style={{ backgroundColor: "#FEF3C7" }}>
+                        <Clock size={22} color="#B45309" />
+                      </div>
+                      <div>
+                        <h2 className={styles.availableTitle}>Payment Pending Orders</h2>
+                        <p className={styles.availableSubtitle}>
+                          Complete Razorpay payment to confirm these orders without placing a duplicate order
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={styles.availableBadge}
+                      style={{ backgroundColor: "#FEF3C7", color: "#92400E", borderColor: "#FDE68A" }}
+                    >
+                      {paymentPendingOrders.length} Pending
+                    </span>
                   </div>
-                  <div>
-                    <h2 className={styles.availableTitle}>Your Orders to Track</h2>
-                    <p className={styles.availableSubtitle}>
-                      Select any order below to view its live delivery updates and status
-                    </p>
-                  </div>
-                </div>
-                <span className={styles.availableBadge}>
-                  {customerOrders.length} {customerOrders.length === 1 ? "Order" : "Orders"}
-                </span>
-              </div>
 
-              <div className={styles.availableGrid}>
-                {customerOrders.map((o) => {
-                  const isSelected =
-                    order && order.id.replace(/^#+/, "").toUpperCase() === o.id.replace(/^#+/, "").toUpperCase();
-                  return (
-                    <article
-                      key={o.id}
-                      className={`${styles.availableCard} ${isSelected ? styles.availableCardSelected : ""}`}
-                      onClick={() => handleSelectOrder(o.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleSelectOrder(o.id);
-                        }
+                  {paymentFeedback && (
+                    <div
+                      style={{
+                        marginBottom: 14,
+                        padding: "10px 14px",
+                        borderRadius: 10,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        backgroundColor:
+                          paymentFeedback.type === "success"
+                            ? "#ECFDF5"
+                            : paymentFeedback.type === "error"
+                              ? "#FEF2F2"
+                              : "#FFFBEB",
+                        color:
+                          paymentFeedback.type === "success"
+                            ? "#065F46"
+                            : paymentFeedback.type === "error"
+                              ? "#991B1B"
+                              : "#92400E",
+                        border:
+                          paymentFeedback.type === "success"
+                            ? "1px solid #A7F3D0"
+                            : paymentFeedback.type === "error"
+                              ? "1px solid #FECACA"
+                              : "1px solid #FDE68A",
                       }}
                     >
-                      <div className={styles.availableCardTop}>
-                        <div className={styles.availableIdBadge}>
-                          <Package size={14} color="#E6004C" />
-                          <span>{o.id}</span>
-                        </div>
-                        <span
-                          className={`${styles.statusPill} ${
-                            o.status === "delivered"
-                              ? styles.pillDelivered
-                              : o.status === "out_for_delivery"
-                              ? styles.pillOutForDelivery
-                              : styles.pillConfirmed
-                          }`}
-                        >
-                          {statusLabel(o.status)}
-                        </span>
-                      </div>
+                      {paymentFeedback.text}
+                    </div>
+                  )}
 
-                      <div className={styles.availableCardBody}>
-                        <div className={styles.availableImgWrap}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={o.image}
-                            alt={o.product}
-                            className={styles.availableImg}
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src =
-                                "https://placehold.co/80x80/F9D7E0/E6004C?text=🌸";
-                            }}
-                          />
-                        </div>
-                        <div className={styles.availableInfo}>
-                          <h3 className={styles.availableProductName}>{o.product}</h3>
-                          <p className={styles.availableDate}>Placed: {o.placedAt}</p>
-                          <div className={styles.availablePriceRow}>
-                            <span className={styles.availablePrice}>
-                              ₹{o.price.toLocaleString("en-IN")}
-                            </span>
-                            <span className={styles.trackActionBtn}>
-                              Track Order <ChevronRight size={14} />
+                  <div className={styles.availableGrid}>
+                    {paymentPendingOrders.map((o) => {
+                      const isRetrying = retryingOrderId === o.rawId;
+                      return (
+                        <article
+                          key={`pending-${o.id}`}
+                          className={styles.availableCard}
+                          onClick={() => handleSelectOrder(o.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              handleSelectOrder(o.id);
+                            }
+                          }}
+                        >
+                          <div className={styles.availableCardTop}>
+                            <div className={styles.availableIdBadge}>
+                              <Package size={14} color="#E6004C" />
+                              <span>{o.id}</span>
+                            </div>
+                            <span
+                              className={styles.statusPill}
+                              style={{ backgroundColor: "#FEF3C7", color: "#92400E", border: "1px solid #FDE68A" }}
+                            >
+                              Awaiting Payment
                             </span>
                           </div>
+
+                          <div className={styles.availableCardBody}>
+                            <div className={styles.availableImgWrap}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={o.image}
+                                alt={o.product}
+                                className={styles.availableImg}
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).src =
+                                    "https://placehold.co/80x80/F9D7E0/E6004C?text=🌸";
+                                }}
+                              />
+                            </div>
+                            <div className={styles.availableInfo}>
+                              <h3 className={styles.availableProductName}>{o.product}</h3>
+                              {o.items.length > 0 && (
+                                <p className={styles.availableDate} style={{ marginBottom: 2 }}>
+                                  {o.items.map((it) => `${it.name} × ${it.quantity}`).join(", ")}
+                                </p>
+                              )}
+                              <p className={styles.availableDate}>Order Date: {o.placedAt}</p>
+                              <p className={styles.availableDate} style={{ color: "#B45309", fontWeight: 600 }}>
+                                Payment Status: Payment Pending
+                              </p>
+                              <div className={styles.availablePriceRow} style={{ marginTop: 8 }}>
+                                <span className={styles.availablePrice}>
+                                  ₹{o.price.toLocaleString("en-IN")}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRetryPayment(o);
+                                  }}
+                                  disabled={isRetrying}
+                                  style={{
+                                    backgroundColor: "#E40345",
+                                    color: "#FFFFFF",
+                                    border: "none",
+                                    borderRadius: 9999,
+                                    padding: "6px 13px",
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: isRetrying ? "not-allowed" : "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                  }}
+                                >
+                                  <CreditCard size={12} />
+                                  <span>{isRetrying ? "Opening..." : "Complete Payment"}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              <section className={styles.availableSection}>
+                <div className={styles.availableSectionHeader}>
+                  <div className={styles.availableTitleWrap}>
+                    <div className={styles.availableIconWrap}>
+                      <Package size={22} color="#E6004C" />
+                    </div>
+                    <div>
+                      <h2 className={styles.availableTitle}>Your Orders to Track</h2>
+                      <p className={styles.availableSubtitle}>
+                        Select any order below to view its live delivery updates and status
+                      </p>
+                    </div>
+                  </div>
+                  <span className={styles.availableBadge}>
+                    {customerOrders.length} {customerOrders.length === 1 ? "Order" : "Orders"}
+                  </span>
+                </div>
+
+                <div className={styles.availableGrid}>
+                  {customerOrders.map((o) => {
+                    const isSelected =
+                      order && order.id.replace(/^#+/, "").toUpperCase() === o.id.replace(/^#+/, "").toUpperCase();
+                    return (
+                      <article
+                        key={o.id}
+                        className={`${styles.availableCard} ${isSelected ? styles.availableCardSelected : ""}`}
+                        onClick={() => handleSelectOrder(o.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleSelectOrder(o.id);
+                          }
+                        }}
+                      >
+                        <div className={styles.availableCardTop}>
+                          <div className={styles.availableIdBadge}>
+                            <Package size={14} color="#E6004C" />
+                            <span>{o.id}</span>
+                          </div>
+                          <span
+                            className={`${styles.statusPill} ${
+                              o.status === "delivered"
+                                ? styles.pillDelivered
+                                : o.status === "out_for_delivery"
+                                ? styles.pillOutForDelivery
+                                : styles.pillConfirmed
+                            }`}
+                            style={
+                              o.isPaymentPending
+                                ? { backgroundColor: "#FEF3C7", color: "#92400E" }
+                                : undefined
+                            }
+                          >
+                            {statusLabel(o.status)}
+                          </span>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
+
+                        <div className={styles.availableCardBody}>
+                          <div className={styles.availableImgWrap}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={o.image}
+                              alt={o.product}
+                              className={styles.availableImg}
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).src =
+                                  "https://placehold.co/80x80/F9D7E0/E6004C?text=🌸";
+                              }}
+                            />
+                          </div>
+                          <div className={styles.availableInfo}>
+                            <h3 className={styles.availableProductName}>{o.product}</h3>
+                            <p className={styles.availableDate}>Placed: {o.placedAt}</p>
+                            <div className={styles.availablePriceRow}>
+                              <span className={styles.availablePrice}>
+                                ₹{o.price.toLocaleString("en-IN")}
+                              </span>
+                              <span className={styles.trackActionBtn}>
+                                Track Order <ChevronRight size={14} />
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
           ) : (
             /* New Customer Empty State (Requirement 5) */
             <section className={styles.emptyOrdersSection}>

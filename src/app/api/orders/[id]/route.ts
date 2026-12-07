@@ -131,7 +131,7 @@ export async function PATCH(
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 403 });
       }
 
-      if (order.order_status !== "pending" && order.order_status !== "confirmed") {
+      if (order.order_status !== "pending" && order.order_status !== "pending_payment" && order.order_status !== "confirmed") {
         return NextResponse.json(
           {
             success: false,
@@ -192,22 +192,28 @@ export async function PATCH(
         return NextResponse.json({ success: false, error: "Order is already paid" }, { status: 400 });
       }
 
-      const failNotes = body.notes || "Payment failed during transaction";
+      const failNotes = body.notes || "Payment failed or cancelled during transaction";
       await sql`
         UPDATE orders
-        SET payment_status = 'failed',
+        SET payment_status = 'pending',
+            order_status = CASE
+              WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
+              ELSE order_status
+            END,
             notes = CASE
               WHEN notes IS NULL OR notes = '' THEN ${failNotes}
               ELSE notes || E'\n' || ${failNotes}
             END,
             updated_at = ${now}
         WHERE id = ${id}
+          AND COALESCE(payment_status, '') != 'paid'
       `;
 
       return NextResponse.json({
         success: true,
-        message: "Order payment status marked as failed",
-        paymentStatus: "failed",
+        message: "Order kept as Payment Pending for retry",
+        paymentStatus: "pending",
+        orderStatus: "pending_payment",
       });
     }
 
@@ -218,7 +224,7 @@ export async function PATCH(
 
     // Protection: If order payment is not verified in Razorpay (pending/failed), fulfillment cannot be confirmed or prepared
     const paymentNorm = (order.payment_status || "pending").toLowerCase().trim();
-    if ((paymentNorm === "pending" || paymentNorm === "failed") && status !== "cancelled" && status !== "pending") {
+    if ((paymentNorm === "pending" || paymentNorm === "failed") && status !== "cancelled" && status !== "pending" && status !== "pending_payment") {
       return NextResponse.json(
         {
           success: false,

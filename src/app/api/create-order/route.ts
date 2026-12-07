@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getRazorpayClient } from "@/lib/payment/razorpay";
 import { sql } from "@/lib/db/neon";
 import { cleanOrderIdValue } from "@/lib/payment/verifyOrderPayment";
+import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function POST(request: Request) {
   try {
@@ -50,6 +51,22 @@ export async function POST(request: Request) {
       `;
       dbOrder = existingRows[0] || null;
       if (dbOrder) {
+        if (dbOrder.user_id) {
+          const auth = getAuthenticatedUser(request);
+          if (!auth) {
+            return NextResponse.json(
+              { success: false, error: "Please sign in to complete payment for this order." },
+              { status: 401 }
+            );
+          }
+          if (auth.role !== "admin" && String(auth.userId) !== String(dbOrder.user_id)) {
+            return NextResponse.json(
+              { success: false, error: "Access denied. This order belongs to another account." },
+              { status: 403 }
+            );
+          }
+        }
+
         if (dbOrder.payment_status === "paid") {
           return NextResponse.json(
             {

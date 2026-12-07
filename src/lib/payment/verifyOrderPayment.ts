@@ -144,14 +144,47 @@ export async function markOrderPaymentPaid(
     };
   }
 
+  let updatedTimelineJson: string | null = null;
+  try {
+    const rawTimeline = existingOrder.tracking_timeline;
+    const timeline: any[] =
+      typeof rawTimeline === "string"
+        ? JSON.parse(rawTimeline || "[]")
+        : Array.isArray(rawTimeline)
+          ? rawTimeline
+          : [];
+    if (timeline.length > 0) {
+      const hasConfirmedStep = timeline.some((t) => t.status === "confirmed");
+      const timeLabel = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      const mappedTimeline = timeline.map((step) => {
+        if (step.status === "pending" || step.status === "pending_payment") {
+          return {
+            ...step,
+            status: "confirmed",
+            title: "Payment Verified & Order Confirmed",
+            desc: "Online payment confirmed via Razorpay. Our floral studio is preparing your order.",
+            time: timeLabel,
+            completed: true,
+            current: !hasConfirmedStep,
+          };
+        }
+        return step;
+      });
+      updatedTimelineJson = JSON.stringify(mappedTimeline);
+    }
+  } catch {
+    updatedTimelineJson = null;
+  }
+
   const transitionedRows = await sql`
     UPDATE orders
     SET payment_status = 'paid',
         order_status = CASE
-          WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'confirmed'
+          WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'confirmed'
           ELSE order_status
         END,
         payment_method = ${updatedPaymentMethodJson},
+        tracking_timeline = COALESCE(${updatedTimelineJson}, tracking_timeline),
         notes = CASE
           WHEN notes IS NULL OR notes = '' THEN ${noteTag}
           WHEN notes LIKE ${"%" + (input.razorpayPaymentId || "Razorpay") + "%"} THEN notes
@@ -257,7 +290,7 @@ export async function markOrderPaymentPaid(
 }
 
 /**
- * Marks an unpaid order's payment_status as 'failed' without overwriting 'paid' orders.
+ * Keeps an unpaid order in Payment Pending state with failure details logged so the customer can retry.
  */
 export async function markOrderPaymentFailed(params: {
   orderId: string;
@@ -278,7 +311,11 @@ export async function markOrderPaymentFailed(params: {
 
   await sql`
     UPDATE orders
-    SET payment_status = 'failed',
+    SET payment_status = 'pending',
+        order_status = CASE
+          WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
+          ELSE order_status
+        END,
         notes = CASE
           WHEN notes IS NULL OR notes = '' THEN ${params.reason}
           WHEN notes LIKE ${"%" + params.reason + "%"} THEN notes

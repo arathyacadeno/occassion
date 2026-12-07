@@ -571,6 +571,10 @@ export async function POST(request: Request) {
               })},
                   payment_method = ${JSON.stringify(mergedPaymentMethod)},
                   payment_status = 'pending',
+                  order_status = CASE
+                    WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'pending_payment'
+                    ELSE order_status
+                  END,
                   updated_at = ${now}
               WHERE id = ${reusable.id}
                 AND COALESCE(payment_status, '') != 'paid'
@@ -581,7 +585,7 @@ export async function POST(request: Request) {
               orderId: reusable.id,
               reused: true,
               message: "Order ready for payment",
-              status: reusable.order_status || "pending",
+              status: reusable.order_status || "pending_payment",
               subtotal: verifiedSubtotal,
               deliveryCharge: verifiedDeliveryCharge,
               discount: verifiedDiscount,
@@ -628,7 +632,7 @@ export async function POST(request: Request) {
         orderId: existingRecentOrder.id,
         reused: true,
         message: "Order placed successfully",
-        status: "pending",
+        status: "pending_payment",
         subtotal: verifiedSubtotal,
         deliveryCharge: verifiedDeliveryCharge,
         discount: verifiedDiscount,
@@ -639,19 +643,19 @@ export async function POST(request: Request) {
 
     const isCOD = paymentMethod?.type === "COD" || paymentMethod?.type === "cod";
     const initialPaymentStatus = "pending";
-    const initialOrderStatus = isCOD ? "confirmed" : "pending";
+    const initialOrderStatus = isCOD ? "confirmed" : "pending_payment";
 
     const trackingTimeline = [
       {
-        status: isCOD ? "confirmed" : "pending",
-        title: isCOD ? "Order Confirmed (Cash on Delivery)" : "Order Placed (Payment Pending)",
+        status: isCOD ? "confirmed" : "pending_payment",
+        title: isCOD ? "Order Confirmed (Cash on Delivery)" : "Awaiting Payment",
         time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
         date: "Today",
-        completed: true,
+        completed: isCOD,
         current: true,
         desc: isCOD
           ? "Order placed with Cash on Delivery. Our floral designers are preparing your fresh arrangement."
-          : "Order placed. Awaiting online payment confirmation.",
+          : "Order placed. Awaiting Razorpay payment completion.",
       },
       {
         status: "preparing",
