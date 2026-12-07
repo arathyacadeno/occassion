@@ -308,7 +308,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.error(e);
     }
-    router.push("/thank-you");
+    router.push(`/thank-you?orderId=${encodeURIComponent(order.orderId)}&source=orders`);
   };
 
   const resetCheckout = () => {

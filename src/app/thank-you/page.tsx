@@ -20,6 +20,8 @@ import {
   ArrowRight,
   Heart,
   MessageCircle,
+  Clock,
+  XCircle,
 } from "lucide-react";
 import styles from "./thank-you.module.css";
 

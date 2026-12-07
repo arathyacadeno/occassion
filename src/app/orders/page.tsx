@@ -160,9 +160,15 @@ export default function OrdersPage() {
                 ? "Blue Floral Birthday Cake"
                 : firstItem?.product_name || matchedProduct?.name || "Handcrafted Fresh Arrangement";
 
+            const payMethodType = String(o.paymentMethod?.type || "Online Payment");
+            const isCOD = payMethodType.trim().toUpperCase() === "COD";
             const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
             const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
-            const isPayPending = rawPayStatus !== "paid" && rawOrdStatus !== "cancelled";
+            const isPayPending =
+              !isCOD &&
+              rawPayStatus !== "paid" &&
+              rawOrdStatus !== "cancelled" &&
+              rawOrdStatus !== "delivered";
 
             return {
               orderId: o.id,

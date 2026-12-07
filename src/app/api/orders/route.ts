@@ -843,8 +843,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       orderId,
-      message: "Order placed successfully",
-      status: "confirmed",
+      message: isCOD ? "Order placed successfully" : "Order created — awaiting payment",
+      status: initialOrderStatus,
+      paymentStatus: initialPaymentStatus,
       subtotal: verifiedSubtotal,
       deliveryCharge: verifiedDeliveryCharge,
       discount: verifiedDiscount,
