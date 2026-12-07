@@ -283,6 +283,18 @@ export default function CategoryPage({
           if (assignedToKnownTab) return false;
         }
 
+        if (f === "anniversary") {
+          if (
+            p.id === "cake-chocolate-amma" ||
+            p.id === "cake-lavender-amma" ||
+            p.id.includes("amma") ||
+            p.name.toLowerCase().includes("birthday") ||
+            (p.category === "cakes" && text.includes("birthday"))
+          ) {
+            return false;
+          }
+        }
+
         // 1. Dynamic Match Keywords: products matching any tab keyword display automatically
         if (kwList.length > 0) {
           // If the product has an explicit basketType, respect basket categorization
@@ -291,7 +303,13 @@ export default function CategoryPage({
             if ((f.includes("bamboo") || kwList.includes("bamboo")) && p.basketType !== "bamboo") return false;
             if ((f.includes("container") || kwList.includes("container")) && p.basketType !== "container") return false;
           }
-          const matchesKeyword = kwList.some((kw) => text.includes(kw));
+          const cleanedTextForHeart = text.replace(/\bheartwarming\b|\bheartfelt\b/g, "");
+          const matchesKeyword = kwList.some((kw) => {
+            if (kw === "heart") {
+              return /\bhearts?\b/i.test(cleanedTextForHeart) || cleanedTextForHeart.includes("heart-shaped");
+            }
+            return text.includes(kw);
+          });
           if (matchesKeyword) return true;
         }
 
@@ -303,21 +321,12 @@ export default function CategoryPage({
               (p.badge && p.badge.toLowerCase().includes("birthday")))
           );
         if (f === "anniversary") {
-          if (
-            p.id === "cake-chocolate-amma" ||
-            p.id === "cake-lavender-amma" ||
-            p.id.includes("amma") ||
-            p.name.toLowerCase().includes("birthday") ||
-            (p.category === "cakes" && text.includes("birthday"))
-          ) {
-            return false;
-          }
           return (
             text.includes("anniversary") ||
             text.includes("wedding") ||
             text.includes("engaged") ||
             text.includes("romance") ||
-            (text.includes("heart") && !text.includes("heartwarming") && !text.includes("heartfelt"))
+            /\bhearts?\b/i.test(text.replace(/\bheartwarming\b|\bheartfelt\b/g, ""))
           );
         }
         if (f === "congratulations" || f === "congratulation" || f === "celebrate-success") {
