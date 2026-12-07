@@ -4,6 +4,12 @@ import React, { useState } from "react";
 import { ShoppingBag, Check, Minus, Plus } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { Product } from "@/data/catalog";
+import {
+  CustomOptionMeta,
+  calculateTableDecorHeightPrice,
+  formatHeightFeet,
+  resolveTableDecorHeightConfig,
+} from "@/lib/customOptions";
 import styles from "./Buttons.module.css";
 
 interface AddToCartButtonProps {
@@ -22,22 +28,52 @@ export function AddToCartButton({
   const { addItem, items, updateQty } = useCart();
   const [added, setAdded] = useState(false);
 
-  const cartItemIndex = items.findIndex((i) => i.bouquet.id === product.id);
+  const isTableDecorProduct =
+    product.category === "table-decor" || product.id.startsWith("table-");
+  const tdHeightCfg = isTableDecorProduct
+    ? resolveTableDecorHeightConfig(product)
+    : null;
+  const hasHeightPricing = Boolean(tdHeightCfg?.enabled);
+  const targetCartId = hasHeightPricing
+    ? `${product.id}-h-${tdHeightCfg!.defaultHeight}`
+    : product.id;
+
+  const cartItemIndex = items.findIndex((i) => i.bouquet.id === targetCartId);
   const cartItem = cartItemIndex > -1 ? items[cartItemIndex] : null;
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
+    const heightLabel = hasHeightPricing ? formatHeightFeet(tdHeightCfg!.defaultHeight) : "";
+    const resolvedPrice = hasHeightPricing
+      ? calculateTableDecorHeightPrice(tdHeightCfg!.defaultHeight, tdHeightCfg!.pricePerFoot)
+      : product.price;
+    const customMeta: CustomOptionMeta | undefined = hasHeightPricing
+      ? {
+          categoryKey: "table-decor",
+          productId: product.id,
+          optionType: "table-decor-height",
+          selectedHeight: tdHeightCfg!.defaultHeight,
+          defaultHeight: tdHeightCfg!.defaultHeight,
+          pricePerFoot: tdHeightCfg!.pricePerFoot,
+          minHeight: tdHeightCfg!.minHeight,
+          maxHeight: tdHeightCfg!.maxHeight,
+          unitPrice: resolvedPrice,
+        }
+      : undefined;
+
     // Map Product into Bouquet format expected by CartContext
     addItem(
       {
-        id: product.id,
+        id: targetCartId,
         slug: product.slug,
         category: product.category,
-        name: product.name,
-        subtitle: product.categoryLabel,
-        price: product.price,
+        name: hasHeightPricing ? `${product.name} (${heightLabel})` : product.name,
+        subtitle: hasHeightPricing
+          ? `Height: ${heightLabel} (₹${tdHeightCfg!.pricePerFoot.toLocaleString("en-IN")}/ft)`
+          : product.categoryLabel,
+        price: resolvedPrice,
         originalPrice: product.originalPrice,
         image: product.image,
         occasion: "celebration",
@@ -45,10 +81,11 @@ export function AddToCartButton({
         reviewsCount: product.reviewsCount,
         stems: product.includes || [],
         description: product.description,
-        flowerCount: `${product.includes?.length || 12} items`,
+        flowerCount: hasHeightPricing ? heightLabel : `${product.includes?.length || 12} items`,
         scent: "Fresh & Green",
         badge: product.badge,
-        dimensions: "45cm H × 35cm W",
+        dimensions: hasHeightPricing ? heightLabel : "45cm H × 35cm W",
+        customMeta,
       },
       "Signature",
       false

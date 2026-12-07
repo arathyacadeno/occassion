@@ -15,9 +15,13 @@ import { getAllCustomOptions } from "@/lib/customOptionsServer";
 import {
   CustomOptionMeta,
   MIN_CUSTOMIZE_FLOWERS,
+  calculateTableDecorHeightPrice,
+  formatHeightFeet,
+  normalizeHeightValue,
   resolveEffectiveCakeWeights,
   resolveEffectiveFlowerOptions,
   resolveEffectiveTableDecorConfig,
+  resolveTableDecorHeightConfig,
 } from "@/lib/customOptions";
 
 export async function GET(request: Request) {
@@ -416,10 +420,49 @@ export async function POST(request: Request) {
           }
           itemPrice = tdCfg.customPricePerUnit;
           displayProductName = `${product.name} (Custom Table Décor)`;
+        } else if (meta.optionType === "table-decor-height") {
+          const tdHeightCfg = resolveTableDecorHeightConfig(productForOpts);
+          if (!tdHeightCfg.enabled) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Height-based pricing is not configured for ${product.name}.`,
+              },
+              { status: 400 }
+            );
+          }
+          const reqHeight = normalizeHeightValue(meta.selectedHeight);
+          if (
+            !reqHeight ||
+            reqHeight < tdHeightCfg.minHeight ||
+            reqHeight > tdHeightCfg.maxHeight
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: `Selected height for ${product.name} must be between ${formatHeightFeet(tdHeightCfg.minHeight)} and ${formatHeightFeet(tdHeightCfg.maxHeight)}.`,
+              },
+              { status: 400 }
+            );
+          }
+          itemPrice = calculateTableDecorHeightPrice(reqHeight, tdHeightCfg.pricePerFoot);
+          displayProductName = `${product.name} (${formatHeightFeet(reqHeight)})`;
         }
-      } else if (it.customization?.finalPrice !== undefined) {
-        // Legacy /customize FlowerCustomizer payload fallback
-        itemPrice = Math.max(0, Number(it.customization.finalPrice) || itemPrice);
+      } else {
+        // Fallback protection if a Table Decor height-priced item is submitted without customMeta
+        const tdHeightCfg = resolveTableDecorHeightConfig({
+          customOptions: parsedAttrs?.customOptions,
+        });
+        if (tdHeightCfg.enabled) {
+          itemPrice = calculateTableDecorHeightPrice(
+            tdHeightCfg.defaultHeight,
+            tdHeightCfg.pricePerFoot
+          );
+          displayProductName = `${product.name} (${formatHeightFeet(tdHeightCfg.defaultHeight)})`;
+        } else if (it.customization?.finalPrice !== undefined) {
+          // Legacy /customize FlowerCustomizer payload fallback
+          itemPrice = Math.max(0, Number(it.customization.finalPrice) || itemPrice);
+        }
       }
 
       const itemSubtotal = itemPrice * requestedQty;

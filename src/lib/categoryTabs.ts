@@ -35,9 +35,8 @@ const DEFAULT_FALLBACK_TABS: Record<string, { id: string; label: string; keyword
   ],
   "table-decor": [
     { id: "all", label: "All Items" },
-    { id: "centerpieces", label: "Dining Centerpieces", keywords: "centerpiece, dining, table" },
-    { id: "banquet", label: "Stage & Banquet", keywords: "banquet, stage, runner" },
-    { id: "fresh", label: "Fresh Blooms", keywords: "fresh, bloom, rose, orchid" },
+    { id: "price-asc", label: "Price: Low to High" },
+    { id: "price-desc", label: "Price: High to Low" },
   ],
   wreaths: [
     { id: "all", label: "All Items" },

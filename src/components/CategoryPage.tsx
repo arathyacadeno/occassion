@@ -47,6 +47,13 @@ export default function CategoryPage({
       if (categorySlug === "flower-bouquets") {
         return rawTabs.filter((t) => t.id.toLowerCase() !== "birthday" && t.label.toLowerCase() !== "birthday");
       }
+      if (categorySlug === "table-decor") {
+        return [
+          { id: "all", label: "All Items" },
+          { id: "price-asc", label: "Price: Low to High" },
+          { id: "price-desc", label: "Price: High to Low" },
+        ];
+      }
       return rawTabs;
     },
     [categorySlug]
@@ -233,6 +240,12 @@ export default function CategoryPage({
         return list;
       }
       const f = activeFilterId.toLowerCase();
+      if (f === "price-asc" || f === "price-low-to-high" || f === "price: low to high") {
+        return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+      }
+      if (f === "price-desc" || f === "price-high-to-low" || f === "price: high to low") {
+        return [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      }
       if (f === "customize") {
         return list.filter((p) => p.customizable !== false);
       }

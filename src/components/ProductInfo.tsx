@@ -19,10 +19,14 @@ import {
   AllCustomOptionsConfig,
   CustomOptionMeta,
   MIN_CUSTOMIZE_FLOWERS,
+  calculateTableDecorHeightPrice,
+  formatHeightFeet,
   matchDefaultFlowerOption,
+  normalizeHeightValue,
   resolveEffectiveCakeWeights,
   resolveEffectiveFlowerOptions,
   resolveEffectiveTableDecorConfig,
+  resolveTableDecorHeightConfig,
 } from "@/lib/customOptions";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -279,6 +283,35 @@ export default function ProductInfo({
   const allowFlowerCustom =
     product.customOptions?.allowCustom !== false && effectiveFlowers.length > 0;
 
+  const tableDecorHeightCfg = useMemo(
+    () =>
+      isTableDecor
+        ? resolveTableDecorHeightConfig(product)
+        : {
+            enabled: false,
+            defaultHeight: 0,
+            pricePerFoot: 0,
+            minHeight: 1,
+            maxHeight: 50,
+            hasExplicitMinHeight: false,
+            hasExplicitMaxHeight: false,
+          },
+    [isTableDecor, product]
+  );
+
+  const isTableDecorHeight = Boolean(isTableDecor && tableDecorHeightCfg.enabled);
+  const [selectedHeight, setSelectedHeight] = useState<number>(() =>
+    tableDecorHeightCfg.enabled ? tableDecorHeightCfg.defaultHeight : 2
+  );
+  const [heightDraft, setHeightDraft] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isTableDecorHeight) {
+      setSelectedHeight(tableDecorHeightCfg.defaultHeight);
+      setHeightDraft(null);
+    }
+  }, [isTableDecorHeight, product.id, tableDecorHeightCfg.defaultHeight]);
+
   const tableDecorCfg = useMemo(
     () =>
       resolveEffectiveTableDecorConfig(
@@ -369,6 +402,9 @@ export default function ProductInfo({
       ];
     }
     if (isTableDecor) {
+      if (tableDecorHeightCfg.enabled) {
+        return null;
+      }
       const list: ProductVariant[] = [
         {
           id: "standard",
@@ -443,6 +479,7 @@ export default function ProductInfo({
 
   const isCustomTableDecor = Boolean(
     isTableDecor &&
+      !isTableDecorHeight &&
       tableDecorCfg.active &&
       (selectedVariant?.id === "custom" ||
         selectedVariant?.name?.toLowerCase() === "custom" ||
@@ -477,10 +514,15 @@ export default function ProductInfo({
   const tableDecorUnitPrice = tableDecorCfg.customPricePerUnit;
   const customBouquetPrice = pricePerFlower * customFlowerQty;
   const customTableDecorTotal = tableDecorUnitPrice * quantity;
+  const heightCalculatedPrice = isTableDecorHeight
+    ? calculateTableDecorHeightPrice(selectedHeight, tableDecorHeightCfg.pricePerFoot)
+    : 0;
   const isCustomPanelVisible =
-    isCustomTableDecor || (isCustomMode && !isWreath && !isCake && allowFlowerCustom);
+    isTableDecorHeight || isCustomTableDecor || (isCustomMode && !isWreath && !isCake && allowFlowerCustom);
 
-  const activePrice = isCustomTableDecor
+  const activePrice = isTableDecorHeight
+    ? heightCalculatedPrice
+    : isCustomTableDecor
     ? customTableDecorTotal
     : isCustomMode && (isBouquet || isBasket)
     ? customBouquetPrice
@@ -488,7 +530,9 @@ export default function ProductInfo({
     ? selectedVariant.price
     : product.price;
 
-  const activeOriginalPrice = isCustomTableDecor
+  const activeOriginalPrice = isTableDecorHeight
+    ? undefined
+    : isCustomTableDecor
     ? product.originalPrice
       ? product.originalPrice * quantity
       : undefined
@@ -895,6 +939,18 @@ export default function ProductInfo({
     const errors: { location?: string; quantity?: string } = {};
     let isValid = true;
 
+    if (isTableDecorHeight) {
+      const h = normalizeHeightValue(selectedHeight);
+      if (
+        !h ||
+        h < tableDecorHeightCfg.minHeight ||
+        h > tableDecorHeightCfg.maxHeight
+      ) {
+        errors.quantity = `Please select a height between ${formatHeightFeet(tableDecorHeightCfg.minHeight)} and ${formatHeightFeet(tableDecorHeightCfg.maxHeight)}.`;
+        isValid = false;
+      }
+    }
+
     if (isCustomTableDecor && (quantity < tableDecorCfg.minQty || quantity > tableDecorCfg.maxQty)) {
       errors.quantity =
         quantity < tableDecorCfg.minQty
@@ -977,6 +1033,49 @@ export default function ProductInfo({
         "Signature",
         false,
         cardMessage ? `Message on Card: ${cardMessage}` : undefined,
+        quantity,
+        undefined,
+        pinCode,
+        deliveryStatus.area || undefined
+      );
+    } else if (isTableDecorHeight) {
+      const cleanH = normalizeHeightValue(selectedHeight) || tableDecorHeightCfg.defaultHeight;
+      const heightLabel = formatHeightFeet(cleanH);
+      const calcUnitPrice = calculateTableDecorHeightPrice(cleanH, tableDecorHeightCfg.pricePerFoot);
+      const heightMeta: CustomOptionMeta = {
+        categoryKey: "table-decor",
+        productId: product.id,
+        optionType: "table-decor-height",
+        selectedHeight: cleanH,
+        defaultHeight: tableDecorHeightCfg.defaultHeight,
+        pricePerFoot: tableDecorHeightCfg.pricePerFoot,
+        minHeight: tableDecorHeightCfg.minHeight,
+        maxHeight: tableDecorHeightCfg.maxHeight,
+        unitPrice: calcUnitPrice,
+      };
+      addItem(
+        {
+          id: `${product.id}-h-${cleanH}`,
+          slug: product.slug,
+          category: product.category,
+          name: `${product.name} (${heightLabel})`,
+          subtitle: `Height: ${heightLabel} (₹${tableDecorHeightCfg.pricePerFoot.toLocaleString("en-IN")}/ft • Default: ${formatHeightFeet(tableDecorHeightCfg.defaultHeight)})`,
+          price: calcUnitPrice,
+          image: product.image,
+          occasion: "celebration",
+          rating: product.rating,
+          reviewsCount: product.reviewsCount,
+          stems: product.includes || [],
+          description: product.description,
+          flowerCount: heightLabel,
+          scent: "Fresh & Green",
+          badge: product.badge,
+          dimensions: heightLabel,
+          customMeta: heightMeta,
+        },
+        "Signature",
+        false,
+        undefined,
         quantity,
         undefined,
         pinCode,
@@ -1130,6 +1229,14 @@ export default function ProductInfo({
 
     const activeAddonsMap = customAddons !== undefined ? customAddons : (selectedAddons || {});
 
+    const heightClean = isTableDecorHeight
+      ? normalizeHeightValue(selectedHeight) || tableDecorHeightCfg.defaultHeight
+      : 0;
+    const heightLabel = isTableDecorHeight ? formatHeightFeet(heightClean) : "";
+    const heightCheckoutPrice = isTableDecorHeight
+      ? calculateTableDecorHeightPrice(heightClean, tableDecorHeightCfg.pricePerFoot)
+      : 0;
+
     const checkoutCustomMeta: CustomOptionMeta | undefined =
       isCustomMode && (isBouquet || isBasket) && activeFlowerOption
         ? {
@@ -1142,6 +1249,18 @@ export default function ProductInfo({
             flowerQty: customFlowerQty,
             minQuantity: flowerMinQty,
             maxQuantity: flowerMaxQty,
+          }
+        : isTableDecorHeight
+        ? {
+            categoryKey: "table-decor",
+            productId: product.id,
+            optionType: "table-decor-height",
+            selectedHeight: heightClean,
+            defaultHeight: tableDecorHeightCfg.defaultHeight,
+            pricePerFoot: tableDecorHeightCfg.pricePerFoot,
+            minHeight: tableDecorHeightCfg.minHeight,
+            maxHeight: tableDecorHeightCfg.maxHeight,
+            unitPrice: heightCheckoutPrice,
           }
         : isCustomTableDecor
         ? {
@@ -1176,6 +1295,8 @@ export default function ProductInfo({
     const mainItem: CheckoutItem = {
       id: isCustomMode && (isBouquet || isBasket) && activeFlowerOption
         ? `${product.id}-${isBasket ? "basket-" : ""}custom-${activeFlowerOption.slug}-${customFlowerQty}`
+        : isTableDecorHeight
+        ? `${product.id}-h-${heightClean}`
         : isCustomTableDecor
         ? `${product.id}-custom-table-decor`
         : isCake && selectedVariant
@@ -1184,11 +1305,17 @@ export default function ProductInfo({
       slug: product.slug,
       name: isCustomMode && (isBouquet || isBasket) && activeFlowerOption
         ? `${product.name} (${customFlowerQty}× ${activeFlowerOption.name})`
+        : isTableDecorHeight
+        ? `${product.name} (${heightLabel})`
         : isCake && selectedVariant
         ? `${product.name} (${selectedVariant.name})`
         : product.name,
       category: product.category,
-      price: isCustomTableDecor ? tableDecorUnitPrice : activePrice,
+      price: isTableDecorHeight
+        ? heightCheckoutPrice
+        : isCustomTableDecor
+        ? tableDecorUnitPrice
+        : activePrice,
       image: selectedVariant ? selectedVariant.image : product.image,
       quantity: quantity,
       minQuantity: isCustomTableDecor ? tableDecorCfg.minQty : undefined,
@@ -1200,6 +1327,8 @@ export default function ProductInfo({
         ? `${customFlowerQty}× ${activeFlowerOption.name} @ ₹${pricePerFlower}`
         : isFlower && cardMessage
         ? `Message on Card: ${cardMessage}`
+        : isTableDecorHeight
+        ? `Height: ${heightLabel} (₹${tableDecorHeightCfg.pricePerFoot.toLocaleString("en-IN")}/ft • Default: ${formatHeightFeet(tableDecorHeightCfg.defaultHeight)})`
         : isCustomTableDecor
         ? `Custom Table Décor (₹${tableDecorUnitPrice}/unit • Min. ${tableDecorCfg.minQty} units)`
         : undefined,
@@ -1387,109 +1516,224 @@ export default function ProductInfo({
         </div>
       )}
 
-      {/* Dynamic customization panel reused for Flower Bouquets, Flower Baskets, and Custom Table Décor */}
+      {/* Dynamic customization panel reused for Flower Bouquets, Flower Baskets, Table Décor Height, and Custom Table Décor */}
       {isCustomPanelVisible && (
         <div className={styles.customBouquetSection}>
           <div className={styles.customPanel}>
-            <div className={styles.customInfoRow}>
-              <span className={styles.pricePerFlowerLabel}>
-                {isCustomTableDecor
-                  ? "Price per Unit:"
-                  : isStemBased
-                  ? "Price per Stem:"
-                  : "Flower Unit Price:"}
-              </span>
-              <span className={styles.pricePerFlowerValue}>
-                ₹ {(isCustomTableDecor ? tableDecorUnitPrice : pricePerFlower).toLocaleString("en-IN")}{" "}
-                <span className={styles.perUnitText}>
-                  {isCustomTableDecor ? "/ unit" : isStemBased ? "/ stem" : "/ flower"}
-                </span>
-              </span>
-            </div>
+            {isTableDecorHeight ? (
+              <>
+                <div className={styles.customInfoRow}>
+                  <span className={styles.pricePerFlowerLabel}>
+                    Default Height: <strong>{formatHeightFeet(tableDecorHeightCfg.defaultHeight)}</strong>
+                  </span>
+                  <span className={styles.pricePerFlowerValue}>
+                    ₹{tableDecorHeightCfg.pricePerFoot.toLocaleString("en-IN")}{" "}
+                    <span className={styles.perUnitText}>/ foot</span>
+                  </span>
+                </div>
 
-            <div className={styles.stemStepperRow}>
-              <span className={styles.stepperLabel}>
-                {isCustomTableDecor
-                  ? "Select Number of Units:"
-                  : isStemBased
-                  ? "Select Number of Stems:"
-                  : "Select Number of Flowers:"}
-              </span>
-              <div className={styles.stepperControls}>
-                {(() => {
-                  const minCustom = isCustomTableDecor ? tableDecorCfg.minQty : flowerMinQty;
-                  const maxCustom = isCustomTableDecor ? tableDecorCfg.maxQty : flowerMaxQty;
-                  const currentVal = isCustomTableDecor ? quantity : customFlowerQty;
-                  const applyCustomQty = (nextVal: number) => {
-                    setCustomQtyDraft(null);
-                    if (isCustomTableDecor) {
-                      setQuantity(Math.max(minCustom, Math.min(maxCustom, nextVal)));
-                    } else {
-                      setCustomFlowerQty(Math.max(minCustom, Math.min(maxCustom, nextVal)));
-                    }
-                  };
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => applyCustomQty(Math.max(minCustom, currentVal - 1))}
-                        disabled={currentVal <= minCustom}
-                        aria-label={isCustomTableDecor ? "Decrease unit quantity" : "Decrease flower quantity"}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <input
-                        type="number"
-                        min={minCustom}
-                        max={maxCustom}
-                        value={customQtyDraft ?? currentVal}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCustomQtyDraft(raw);
-                          const val = parseInt(raw, 10);
-                          if (!isNaN(val) && val >= minCustom) {
-                            if (isCustomTableDecor) {
-                              setQuantity(Math.min(maxCustom, val));
-                            } else {
-                              setCustomFlowerQty(Math.min(maxCustom, val));
-                            }
-                          }
-                        }}
-                        onBlur={() => {
-                          const parsed = parseInt(customQtyDraft ?? "", 10);
-                          setCustomQtyDraft(null);
-                          if (isCustomTableDecor) {
-                            setQuantity(
-                              !isNaN(parsed)
-                                ? Math.max(minCustom, Math.min(maxCustom, parsed))
-                                : Math.max(minCustom, Math.min(maxCustom, quantity))
-                            );
-                          } else {
-                            setCustomFlowerQty(
-                              !isNaN(parsed)
-                                ? Math.max(minCustom, Math.min(maxCustom, parsed))
-                                : Math.max(minCustom, Math.min(maxCustom, customFlowerQty))
-                            );
-                          }
-                        }}
-                        className={styles.stepperInput}
-                        aria-label={isCustomTableDecor ? "Number of units" : "Flower quantity"}
-                      />
-                      <button
-                        type="button"
-                        className={styles.stepperBtn}
-                        onClick={() => applyCustomQty(Math.min(maxCustom, currentVal + 1))}
-                        disabled={currentVal >= maxCustom}
-                        aria-label={isCustomTableDecor ? "Increase unit quantity" : "Increase flower quantity"}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
+                <div className={styles.stemStepperRow}>
+                  <span className={styles.stepperLabel}>Select Height (Feet):</span>
+                  <div className={styles.stepperControls}>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        setHeightDraft(null);
+                        setSelectedHeight((prev) =>
+                          Math.max(
+                            tableDecorHeightCfg.minHeight,
+                            normalizeHeightValue(prev - 1) || tableDecorHeightCfg.minHeight
+                          )
+                        );
+                      }}
+                      disabled={selectedHeight <= tableDecorHeightCfg.minHeight}
+                      aria-label="Decrease height"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={tableDecorHeightCfg.minHeight}
+                      max={tableDecorHeightCfg.maxHeight}
+                      value={heightDraft ?? selectedHeight}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setHeightDraft(raw);
+                        const val = normalizeHeightValue(raw);
+                        if (
+                          val > 0 &&
+                          val >= tableDecorHeightCfg.minHeight &&
+                          val <= tableDecorHeightCfg.maxHeight
+                        ) {
+                          setSelectedHeight(val);
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = normalizeHeightValue(heightDraft ?? selectedHeight);
+                        setHeightDraft(null);
+                        const clamped = parsed
+                          ? Math.max(
+                              tableDecorHeightCfg.minHeight,
+                              Math.min(tableDecorHeightCfg.maxHeight, parsed)
+                            )
+                          : tableDecorHeightCfg.defaultHeight;
+                        setSelectedHeight(clamped);
+                      }}
+                      className={styles.stepperInput}
+                      aria-label="Selected height in feet"
+                    />
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        setHeightDraft(null);
+                        setSelectedHeight((prev) =>
+                          Math.min(
+                            tableDecorHeightCfg.maxHeight,
+                            normalizeHeightValue(prev + 1) || tableDecorHeightCfg.maxHeight
+                          )
+                        );
+                      }}
+                      disabled={selectedHeight >= tableDecorHeightCfg.maxHeight}
+                      aria-label="Increase height"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    paddingTop: 10,
+                    marginTop: 4,
+                    borderTop: "1px dashed #fbcfe8",
+                    fontSize: "0.84rem",
+                    color: "#831843",
+                  }}
+                >
+                  <span>
+                    Selected: <strong>{formatHeightFeet(selectedHeight)}</strong>
+                    {(tableDecorHeightCfg.hasExplicitMinHeight || tableDecorHeightCfg.hasExplicitMaxHeight) && (
+                      <span style={{ color: "#64748b", fontWeight: 400, marginLeft: 8, fontSize: "0.78rem" }}>
+                        ({tableDecorHeightCfg.minHeight}–{tableDecorHeightCfg.maxHeight} ft)
+                      </span>
+                    )}
+                  </span>
+                  <span style={{ fontWeight: 700, color: "#be185d" }}>
+                    Final Price: ₹{heightCalculatedPrice.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.customInfoRow}>
+                  <span className={styles.pricePerFlowerLabel}>
+                    {isCustomTableDecor
+                      ? "Price per Unit:"
+                      : isStemBased
+                      ? "Price per Stem:"
+                      : "Flower Unit Price:"}
+                  </span>
+                  <span className={styles.pricePerFlowerValue}>
+                    ₹ {(isCustomTableDecor ? tableDecorUnitPrice : pricePerFlower).toLocaleString("en-IN")}{" "}
+                    <span className={styles.perUnitText}>
+                      {isCustomTableDecor ? "/ unit" : isStemBased ? "/ stem" : "/ flower"}
+                    </span>
+                  </span>
+                </div>
+
+                <div className={styles.stemStepperRow}>
+                  <span className={styles.stepperLabel}>
+                    {isCustomTableDecor
+                      ? "Select Number of Units:"
+                      : isStemBased
+                      ? "Select Number of Stems:"
+                      : "Select Number of Flowers:"}
+                  </span>
+                  <div className={styles.stepperControls}>
+                    {(() => {
+                      const minCustom = isCustomTableDecor ? tableDecorCfg.minQty : flowerMinQty;
+                      const maxCustom = isCustomTableDecor ? tableDecorCfg.maxQty : flowerMaxQty;
+                      const currentVal = isCustomTableDecor ? quantity : customFlowerQty;
+                      const applyCustomQty = (nextVal: number) => {
+                        setCustomQtyDraft(null);
+                        if (isCustomTableDecor) {
+                          setQuantity(Math.max(minCustom, Math.min(maxCustom, nextVal)));
+                        } else {
+                          setCustomFlowerQty(Math.max(minCustom, Math.min(maxCustom, nextVal)));
+                        }
+                      };
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.stepperBtn}
+                            onClick={() => applyCustomQty(Math.max(minCustom, currentVal - 1))}
+                            disabled={currentVal <= minCustom}
+                            aria-label={isCustomTableDecor ? "Decrease unit quantity" : "Decrease flower quantity"}
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <input
+                            type="number"
+                            min={minCustom}
+                            max={maxCustom}
+                            value={customQtyDraft ?? currentVal}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setCustomQtyDraft(raw);
+                              const val = parseInt(raw, 10);
+                              if (!isNaN(val) && val >= minCustom) {
+                                if (isCustomTableDecor) {
+                                  setQuantity(Math.min(maxCustom, val));
+                                } else {
+                                  setCustomFlowerQty(Math.min(maxCustom, val));
+                                }
+                              }
+                            }}
+                            onBlur={() => {
+                              const parsed = parseInt(customQtyDraft ?? "", 10);
+                              setCustomQtyDraft(null);
+                              if (isCustomTableDecor) {
+                                setQuantity(
+                                  !isNaN(parsed)
+                                    ? Math.max(minCustom, Math.min(maxCustom, parsed))
+                                    : Math.max(minCustom, Math.min(maxCustom, quantity))
+                                );
+                              } else {
+                                setCustomFlowerQty(
+                                  !isNaN(parsed)
+                                    ? Math.max(minCustom, Math.min(maxCustom, parsed))
+                                    : Math.max(minCustom, Math.min(maxCustom, customFlowerQty))
+                                );
+                              }
+                            }}
+                            className={styles.stepperInput}
+                            aria-label={isCustomTableDecor ? "Number of units" : "Flower quantity"}
+                          />
+                          <button
+                            type="button"
+                            className={styles.stepperBtn}
+                            onClick={() => applyCustomQty(Math.min(maxCustom, currentVal + 1))}
+                            disabled={currentVal >= maxCustom}
+                            aria-label={isCustomTableDecor ? "Increase unit quantity" : "Increase flower quantity"}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

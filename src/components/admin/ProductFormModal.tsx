@@ -118,6 +118,10 @@ export default function ProductFormModal({
   const [tableCustomUnitPrice, setTableCustomUnitPrice] = useState<string>("");
   const [tableMinQty, setTableMinQty] = useState<number | string>(6);
   const [tableMaxQty, setTableMaxQty] = useState<number | string>(500);
+  const [tableDefaultHeight, setTableDefaultHeight] = useState<string>("");
+  const [tablePricePerFoot, setTablePricePerFoot] = useState<string>("");
+  const [tableMinHeight, setTableMinHeight] = useState<string>("");
+  const [tableMaxHeight, setTableMaxHeight] = useState<string>("");
   const [useCustomCakeWeights, setUseCustomCakeWeights] = useState<boolean>(false);
   const [cakeWeights, setCakeWeights] = useState<CakeWeightOption[]>([]);
   const [newCakeWeightLabel, setNewCakeWeightLabel] = useState("");
@@ -354,6 +358,18 @@ export default function ProductFormModal({
       );
       setTableMinQty(savedCustom?.minQty ?? 6);
       setTableMaxQty(savedCustom?.maxQty ?? 500);
+      setTableDefaultHeight(
+        savedCustom?.defaultHeight != null ? String(savedCustom.defaultHeight) : ""
+      );
+      setTablePricePerFoot(
+        savedCustom?.pricePerFoot != null ? String(savedCustom.pricePerFoot) : ""
+      );
+      setTableMinHeight(
+        savedCustom?.minHeight != null ? String(savedCustom.minHeight) : ""
+      );
+      setTableMaxHeight(
+        savedCustom?.maxHeight != null ? String(savedCustom.maxHeight) : ""
+      );
       if (Array.isArray(savedCustom?.weights) && savedCustom.weights.length > 0) {
         setUseCustomCakeWeights(true);
         setCakeWeights(savedCustom.weights);
@@ -407,6 +423,10 @@ export default function ProductFormModal({
       setTableCustomUnitPrice("");
       setTableMinQty(6);
       setTableMaxQty(500);
+      setTableDefaultHeight("");
+      setTablePricePerFoot("");
+      setTableMinHeight("");
+      setTableMaxHeight("");
       setUseCustomCakeWeights(false);
       setCakeWeights([]);
       setNewCakeWeightLabel("");
@@ -831,11 +851,62 @@ export default function ProductFormModal({
           tableCustomUnitPrice.trim() !== ""
             ? Math.max(0, Math.round(Number(tableCustomUnitPrice) || 0))
             : null;
+
+        const hasDefHeight = tableDefaultHeight.trim() !== "";
+        const hasRate = tablePricePerFoot.trim() !== "";
+        let parsedDefHeight: number | null = null;
+        let parsedRate: number | null = null;
+        let parsedMinHeight: number | null = null;
+        let parsedMaxHeight: number | null = null;
+
+        if (hasDefHeight || hasRate) {
+          const defVal = Math.round(Number(tableDefaultHeight) * 100) / 100;
+          const rateVal = Math.round(Number(tablePricePerFoot) * 100) / 100;
+          if (!Number.isFinite(defVal) || defVal <= 0) {
+            throw new Error("Please enter a valid positive Default Height (in Feet) for Table Décor.");
+          }
+          if (!Number.isFinite(rateVal) || rateVal <= 0) {
+            throw new Error("Please enter a valid positive Price per Foot (₹) for Table Décor.");
+          }
+          parsedDefHeight = defVal;
+          parsedRate = rateVal;
+
+          if (tableMinHeight.trim() !== "") {
+            const minH = Math.round(Number(tableMinHeight) * 100) / 100;
+            if (!Number.isFinite(minH) || minH <= 0) {
+              throw new Error("Minimum Height must be a positive number.");
+            }
+            if (minH > parsedDefHeight) {
+              throw new Error("Minimum Height cannot exceed Default Height.");
+            }
+            parsedMinHeight = minH;
+          }
+
+          if (tableMaxHeight.trim() !== "") {
+            const maxH = Math.round(Number(tableMaxHeight) * 100) / 100;
+            if (!Number.isFinite(maxH) || maxH <= 0) {
+              throw new Error("Maximum Height must be a positive number.");
+            }
+            if (maxH < parsedDefHeight) {
+              throw new Error("Maximum Height cannot be less than Default Height.");
+            }
+            if (parsedMinHeight !== null && maxH < parsedMinHeight) {
+              throw new Error("Maximum Height cannot be less than Minimum Height.");
+            }
+            parsedMaxHeight = maxH;
+          }
+        }
+
         attributes.customOptions = {
           allowCustom: allowCustomOption,
           customPricePerUnit: parsedUnit,
           minQty: parsedMin,
           maxQty: parsedMax,
+          heightPricingEnabled: parsedDefHeight !== null && parsedRate !== null,
+          defaultHeight: parsedDefHeight,
+          pricePerFoot: parsedRate,
+          minHeight: parsedMinHeight,
+          maxHeight: parsedMaxHeight,
         } as ProductCustomOptions;
       }
 
@@ -2666,56 +2737,135 @@ export default function ProductFormModal({
 
             if (activeCustomCat === "table-decor") {
               const catTd = categoryCustomConfig?.["table-decor"];
+              const defHNum = Number(tableDefaultHeight);
+              const rateNum = Number(tablePricePerFoot);
+              const hasHeightPreview =
+                tableDefaultHeight.trim() !== "" &&
+                tablePricePerFoot.trim() !== "" &&
+                Number.isFinite(defHNum) &&
+                defHNum > 0 &&
+                Number.isFinite(rateNum) &&
+                rateNum > 0;
               return (
                 <div style={{ marginBottom: 28, background: "#fdf2f8", padding: 18, borderRadius: 14, border: "1px solid #fbcfe8" }}>
-                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#9d174d", margin: "0 0 10px" }}>
-                    🕯️ Table Décor Custom Option Rules
+                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "#9d174d", margin: "0 0 6px" }}>
+                    📏 Table Décor Height &amp; Pricing Configuration
                   </h3>
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem", fontWeight: 700, color: "#831843", marginBottom: 12, cursor: "pointer" }}>
-                    <input
-                      type="checkbox"
-                      checked={allowCustomOption}
-                      onChange={(e) => setAllowCustomOption(e.target.checked)}
-                    />
-                    <span>Enable CUSTOM Option on Storefront</span>
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 14 }}>
+                  <p style={{ margin: "0 0 14px", fontSize: "0.78rem", color: "#64748b" }}>
+                    Configure height-based pricing (Total Price = Selected Height × Price Per Foot). Leave blank to use standard fixed base price.
+                  </p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginBottom: 14 }}>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                        Custom Price / Unit (₹)
+                        Default Height (Feet)
                       </label>
                       <input
                         type="number"
-                        min={0}
-                        placeholder={catTd?.customPricePerUnit ? `Default: ₹${catTd.customPricePerUnit}` : "Uses product price"}
-                        value={tableCustomUnitPrice}
-                        onChange={(e) => setTableCustomUnitPrice(e.target.value)}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        step="0.5"
+                        min={0.5}
+                        placeholder="e.g. 2"
+                        value={tableDefaultHeight}
+                        onChange={(e) => setTableDefaultHeight(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #f472b6", background: "#fff", boxSizing: "border-box" }}
                       />
                     </div>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                        Minimum Units (Default: 6)
+                        Price per Foot (₹)
                       </label>
                       <input
                         type="number"
                         min={1}
-                        value={tableMinQty}
-                        onChange={(e) => setTableMinQty(e.target.value)}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        placeholder="e.g. 500"
+                        value={tablePricePerFoot}
+                        onChange={(e) => setTablePricePerFoot(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #f472b6", background: "#fff", boxSizing: "border-box" }}
                       />
                     </div>
                     <div>
                       <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
-                        Maximum Units
+                        Minimum Height (Optional)
                       </label>
                       <input
                         type="number"
-                        min={1}
-                        value={tableMaxQty}
-                        onChange={(e) => setTableMaxQty(e.target.value)}
-                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff" }}
+                        step="0.5"
+                        min={0.5}
+                        placeholder="Optional (e.g. 1)"
+                        value={tableMinHeight}
+                        onChange={(e) => setTableMinHeight(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", boxSizing: "border-box" }}
                       />
+                    </div>
+                    <div>
+                      <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                        Maximum Height (Optional)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0.5}
+                        placeholder="Optional (e.g. 10)"
+                        value={tableMaxHeight}
+                        onChange={(e) => setTableMaxHeight(e.target.value)}
+                        style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", boxSizing: "border-box" }}
+                      />
+                    </div>
+                  </div>
+
+                  {hasHeightPreview && (
+                    <div style={{ marginBottom: 14, padding: "8px 12px", borderRadius: 8, background: "#ffffff", border: "1px solid #fbcfe8", fontSize: "0.82rem", fontWeight: 600, color: "#9d174d" }}>
+                      Default Height Price Preview: {defHNum} {defHNum === 1 ? "Foot" : "Feet"} × ₹{rateNum.toLocaleString("en-IN")}/ft = ₹{Math.round(defHNum * rateNum).toLocaleString("en-IN")}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: "1px dashed #fbcfe8", paddingTop: 12 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.82rem", fontWeight: 700, color: "#831843", marginBottom: 10, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={allowCustomOption}
+                        onChange={(e) => setAllowCustomOption(e.target.checked)}
+                      />
+                      <span>Enable Bulk Unit Custom Option (Legacy per-unit stepper when height pricing is not set)</span>
+                    </label>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 14 }}>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Custom Price / Unit (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder={catTd?.customPricePerUnit ? `Default: ₹${catTd.customPricePerUnit}` : "Uses product price"}
+                          value={tableCustomUnitPrice}
+                          onChange={(e) => setTableCustomUnitPrice(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", boxSizing: "border-box" }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Minimum Units (Default: 6)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={tableMinQty}
+                          onChange={(e) => setTableMinQty(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", boxSizing: "border-box" }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#475569", marginBottom: 6 }}>
+                          Maximum Units
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={tableMaxQty}
+                          onChange={(e) => setTableMaxQty(e.target.value)}
+                          style={{ width: "100%", padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", boxSizing: "border-box" }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

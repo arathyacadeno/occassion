@@ -51,14 +51,6 @@ export const metadata: Metadata = {
   },
 };
 
-const TABLE_DECOR_TABS = [
-  { id: "all", label: "All Items" },
-  { id: "centerpiece", label: "Centerpieces" },
-  { id: "runner", label: "Runners & Banquets" },
-  { id: "heart", label: "Heart Arrangements" },
-  { id: "wedding", label: "Wedding & Ceremonies" },
-];
-
 export default async function TableDecorCategoryPage() {
   const tableProducts = await getStorefrontCategoryProducts("table-decor");
   const tableTabs = await getCategoryFilterTabs("table-decor");

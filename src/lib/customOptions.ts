@@ -65,10 +65,15 @@ export interface ProductCustomOptions {
   minFlowers?: number | null;
   maxFlowers?: number | null;
   flowerOverrides?: Record<string, ProductFlowerOverride>;
-  // Table Decor product overrides
+  // Table Decor product overrides & Height-based pricing
   customPricePerUnit?: number | null;
   minQty?: number | null;
   maxQty?: number | null;
+  heightPricingEnabled?: boolean;
+  defaultHeight?: number | null;
+  pricePerFoot?: number | null;
+  minHeight?: number | null;
+  maxHeight?: number | null;
   // Cake product weight options (each with exact price and active status)
   weights?: CakeWeightOption[];
 }
@@ -80,11 +85,17 @@ export interface CustomOptionMeta {
     | "custom-flower"
     | "custom-basket"
     | "custom-table-decor"
+    | "table-decor-height"
     | "cake-weight";
   flowerId?: string;
   flowerName?: string;
   unitPrice?: number;
   flowerQty?: number;
+  selectedHeight?: number;
+  defaultHeight?: number;
+  pricePerFoot?: number;
+  minHeight?: number;
+  maxHeight?: number;
   weightId?: string;
   weightLabel?: string;
   minQuantity?: number;
@@ -372,6 +383,96 @@ export function resolveEffectiveTableDecorConfig(
     minQty: Math.max(1, minQty),
     maxQty: Math.max(minQty, rawMax),
     active,
+  };
+}
+
+export interface TableDecorHeightConfig {
+  enabled: boolean;
+  defaultHeight: number;
+  pricePerFoot: number;
+  minHeight: number;
+  maxHeight: number;
+  hasExplicitMinHeight: boolean;
+  hasExplicitMaxHeight: boolean;
+}
+
+/**
+ * Normalizes a numeric height (e.g. Feet) to up to 2 decimal places without floating noise.
+ */
+export function normalizeHeightValue(val: unknown): number {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Formats a height value in Feet concisely (e.g. "2 Feet", "2.5 Feet", "1 Foot").
+ */
+export function formatHeightFeet(height: number): string {
+  const clean = normalizeHeightValue(height) || 1;
+  return `${clean} ${clean === 1 ? "Foot" : "Feet"}`;
+}
+
+/**
+ * Calculates Table Decor total price strictly from height × price per foot.
+ */
+export function calculateTableDecorHeightPrice(
+  selectedHeight: number,
+  pricePerFoot: number
+): number {
+  const h = normalizeHeightValue(selectedHeight);
+  const rate = Number(pricePerFoot);
+  if (!Number.isFinite(rate) || rate <= 0 || h <= 0) return 0;
+  return Math.max(0, Math.round(h * rate));
+}
+
+/**
+ * Resolves dynamic Table Decor height-based pricing configuration from product customOptions.
+ */
+export function resolveTableDecorHeightConfig(product: {
+  customOptions?: ProductCustomOptions;
+}): TableDecorHeightConfig {
+  const pCustom = product?.customOptions;
+  const rawDefault = normalizeHeightValue(pCustom?.defaultHeight);
+  const rawRate = Number(pCustom?.pricePerFoot);
+  const pricePerFoot = Number.isFinite(rawRate) && rawRate > 0 ? Math.round(rawRate * 100) / 100 : 0;
+
+  const hasExplicitMin = pCustom?.minHeight != null && normalizeHeightValue(pCustom.minHeight) > 0;
+  const hasExplicitMax = pCustom?.maxHeight != null && normalizeHeightValue(pCustom.maxHeight) > 0;
+
+  const explicitMin = hasExplicitMin ? normalizeHeightValue(pCustom?.minHeight) : 0;
+  const explicitMax = hasExplicitMax ? normalizeHeightValue(pCustom?.maxHeight) : 0;
+
+  const baseDefault = rawDefault > 0 ? rawDefault : 0;
+  const minHeight = hasExplicitMin
+    ? explicitMin
+    : baseDefault > 0 && baseDefault < 1
+      ? baseDefault
+      : 1;
+  const fallbackMax = Math.max(50, baseDefault || 1, minHeight);
+  const maxHeight = hasExplicitMax
+    ? Math.max(minHeight, explicitMax)
+    : fallbackMax;
+
+  const clampedDefault =
+    baseDefault > 0
+      ? Math.min(maxHeight, Math.max(minHeight, baseDefault))
+      : 0;
+
+  const enabled = Boolean(
+    pCustom?.heightPricingEnabled !== false &&
+      clampedDefault > 0 &&
+      pricePerFoot > 0
+  );
+
+  return {
+    enabled,
+    defaultHeight: clampedDefault,
+    pricePerFoot,
+    minHeight,
+    maxHeight,
+    hasExplicitMinHeight: hasExplicitMin,
+    hasExplicitMaxHeight: hasExplicitMax,
   };
 }
 

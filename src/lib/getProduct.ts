@@ -7,6 +7,10 @@ import {
   Product,
 } from "@/data/catalog";
 import { sql } from "@/lib/db/neon";
+import {
+  calculateTableDecorHeightPrice,
+  resolveTableDecorHeightConfig,
+} from "@/lib/customOptions";
 
 export function mapDbToProduct(dbProduct: any): Product {
   let images: string[] = [];
@@ -72,11 +76,21 @@ export function mapDbToProduct(dbProduct: any): Product {
   const mainImage = images[0] || "";
   const galleryImages = images.length === 5 ? images.slice(1) : images;
 
+  const basePrice = Number(dbProduct.price) || 999;
+  const tdHeightCfg =
+    category === "table-decor"
+      ? resolveTableDecorHeightConfig({ customOptions: attrs?.customOptions })
+      : null;
+  const effectivePrice =
+    tdHeightCfg && tdHeightCfg.enabled
+      ? calculateTableDecorHeightPrice(tdHeightCfg.defaultHeight, tdHeightCfg.pricePerFoot)
+      : basePrice;
+
   return {
     id: dbProduct.id,
     slug: dbProduct.slug || dbProduct.id,
     name: dbProduct.name,
-    price: Number(dbProduct.price) || 999,
+    price: effectivePrice,
     originalPrice: dbProduct.discount_price ? Number(dbProduct.discount_price) : undefined,
     category,
     categoryLabel: dbProduct.category_name || "Flower Bouquet",
