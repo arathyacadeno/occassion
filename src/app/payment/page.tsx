@@ -23,6 +23,7 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import Script from "next/script";
 import { loadRazorpayScript } from "@/components/RazorpayPayButton";
+import { generateUpiQrDataUrl, buildUpiPaymentUri } from "@/lib/payment/qr";
 import {
   Smartphone,
   CreditCard,
@@ -40,6 +41,8 @@ import {
   Plus,
   ExternalLink,
   X,
+  QrCode,
+  Copy,
 } from "lucide-react";
 import styles from "./payment.module.css";
 
@@ -198,6 +201,8 @@ export default function SinglePageCheckoutPayment() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
   const [couponDiscount, setCouponDiscount] = useState(0);
+  const [showUpiQr, setShowUpiQr] = useState(true);
+  const [copiedUpiId, setCopiedUpiId] = useState(false);
 
   // Load cart / product items or fallback to mockup reference
   const primaryItem =
@@ -1088,9 +1093,7 @@ export default function SinglePageCheckoutPayment() {
   };
 
   // Master Form Submission (Delivery + Payment via Razorpay Standard Checkout)
-  const handleSubmitOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const triggerRazorpayPaymentFlow = async () => {
     if (!validateCheckoutBeforePayment()) return;
 
     setPaymentStatusMessage(null);
@@ -1107,6 +1110,39 @@ export default function SinglePageCheckoutPayment() {
       setIsSubmitting(false);
     }
   };
+
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await triggerRazorpayPaymentFlow();
+  };
+
+  const merchantUpiId = process.env.NEXT_PUBLIC_MERCHANT_UPI_ID || "8606464700@okbizaxis";
+  const rzpKeyPreview = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+  const isRazorpayTestMode = rzpKeyPreview.startsWith("rzp_test_");
+
+  const upiQrDataUrl = useMemo(() => {
+    if (finalTotal <= 0) return "";
+    try {
+      return generateUpiQrDataUrl({
+        upiId: merchantUpiId,
+        payeeName: "Occasions Flowers & Gifts",
+        amount: finalTotal,
+        transactionNote: "Occasions Order Payment",
+      });
+    } catch {
+      return "";
+    }
+  }, [merchantUpiId, finalTotal]);
+
+  const upiIntentUri = useMemo(() => {
+    if (finalTotal <= 0) return "";
+    return buildUpiPaymentUri({
+      upiId: merchantUpiId,
+      payeeName: "Occasions Flowers & Gifts",
+      amount: finalTotal,
+      transactionNote: "Occasions Order Payment",
+    });
+  }, [merchantUpiId, finalTotal]);
 
   if (!mounted) {
     return null;
@@ -1916,17 +1952,221 @@ export default function SinglePageCheckoutPayment() {
 
                 {activeTab === "upi" && (
                   <div>
-                    <h3 className={styles.upiBoxHeader}>Pay by any UPI App</h3>
-                    <div className={styles.upiInterfaceWrapper}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+                      <h3 className={styles.upiBoxHeader} style={{ margin: 0 }}>
+                        Pay by any UPI App or Scan QR
+                      </h3>
+                      {isRazorpayTestMode && (
+                        <span
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            color: "#9d174d",
+                            backgroundColor: "#fdf2f8",
+                            border: "1px solid #fbcfe8",
+                            padding: "3px 10px",
+                            borderRadius: 9999,
+                          }}
+                        >
+                          Razorpay Test Mode Active
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={styles.upiInterfaceWrapper} style={{ flexWrap: "wrap" }}>
+                      {/* Live Scannable UPI QR Box */}
+                      <div
+                        className={`${styles.qrBox} ${showUpiQr ? styles.qrBoxActive : ""}`}
+                        style={{
+                          position: "relative",
+                          backgroundColor: "#ffffff",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {showUpiQr && upiQrDataUrl ? (
+                          <>
+                            <img
+                              src={upiQrDataUrl}
+                              alt={`UPI QR Code for ₹${finalTotal.toFixed(2)}`}
+                              className={styles.qrImageRendered}
+                            />
+                            <span
+                              style={{
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                                color: "#334155",
+                                marginTop: 6,
+                                textAlign: "center",
+                              }}
+                            >
+                              Scan to pay ₹{finalTotal.toFixed(2)}
+                            </span>
+                          </>
+                        ) : (
+                          <div className={styles.qrImagePlaceholder}>
+                            <div className={styles.showQrOverlay} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              <button
+                                type="button"
+                                onClick={() => setShowUpiQr(true)}
+                                className={styles.showQrBtn}
+                                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+                              >
+                                <QrCode size={14} />
+                                Show QR
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* UPI Actions & Razorpay Checkout Launcher */}
                       <div className={styles.upiAppsSection}>
-                        <p className={styles.upiAppsText}>
-                          Pay ₹{finalTotal.toFixed(2)} securely using any UPI app (Google Pay, PhonePe, Paytm, or UPI QR) via Razorpay Checkout.
+                        <p className={styles.upiAppsText} style={{ marginBottom: 10 }}>
+                          Scan the QR code with any UPI app, or click below to pay{" "}
+                          <strong>₹{finalTotal.toFixed(2)}</strong> via{" "}
+                          <strong>Razorpay Checkout</strong> (UPI / QR / GPay / PhonePe / Paytm).
                         </p>
-                        <div className={styles.upiAppsGrid}>
-                          <div className={styles.upiAppIcon}><img src="/images/phonepe.png" alt="PhonePe" /></div>
-                          <div className={styles.upiAppIcon}><img src="/images/gpay.png" alt="GPay" /></div>
-                          <div className={styles.upiAppIcon}><img src="/images/paytm.png" alt="Paytm" /></div>
+
+                        {/* Merchant UPI ID Copy Pill */}
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 8,
+                            backgroundColor: "#f8fafc",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: 8,
+                            padding: "6px 10px",
+                            marginBottom: 14,
+                            alignSelf: "flex-start",
+                            fontSize: "0.8rem",
+                            color: "#334155",
+                          }}
+                        >
+                          <span>
+                            UPI ID: <strong>{merchantUpiId}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(merchantUpiId);
+                              setCopiedUpiId(true);
+                              setTimeout(() => setCopiedUpiId(false), 2000);
+                            }}
+                            style={{
+                              border: "1px solid #cbd5e1",
+                              backgroundColor: "#ffffff",
+                              borderRadius: 5,
+                              padding: "2px 7px",
+                              fontSize: "0.72rem",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              color: copiedUpiId ? "#16a34a" : "#334155",
+                            }}
+                          >
+                            <Copy size={11} />
+                            {copiedUpiId ? "Copied" : "Copy"}
+                          </button>
                         </div>
+
+                        {/* Clickable UPI App Buttons (launch Razorpay Checkout) */}
+                        <div className={styles.upiAppsGrid} style={{ marginBottom: 14 }}>
+                          {[
+                            { name: "PhonePe", img: "/images/phonepe.png" },
+                            { name: "GPay", img: "/images/gpay.png" },
+                            { name: "Paytm", img: "/images/paytm.png" },
+                          ].map((app) => (
+                            <button
+                              key={app.name}
+                              type="button"
+                              onClick={triggerRazorpayPaymentFlow}
+                              disabled={isSubmitting}
+                              title={`Pay with ${app.name} via Razorpay`}
+                              className={styles.upiAppIcon}
+                              style={{
+                                backgroundColor: "#ffffff",
+                                cursor: isSubmitting ? "not-allowed" : "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                padding: 0,
+                              }}
+                            >
+                              <img src={app.img} alt={app.name} />
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className={styles.qrActionsRow}>
+                          <button
+                            type="button"
+                            onClick={triggerRazorpayPaymentFlow}
+                            disabled={isSubmitting}
+                            className={styles.showQrBtn}
+                            style={{
+                              padding: "9px 16px",
+                              borderRadius: 8,
+                              fontWeight: 700,
+                              fontSize: "0.85rem",
+                              cursor: isSubmitting ? "not-allowed" : "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 7,
+                            }}
+                          >
+                            <QrCode size={15} />
+                            {isSubmitting ? "Opening Razorpay..." : `Pay ₹${finalTotal.toFixed(2)} via Razorpay (UPI / QR)`}
+                          </button>
+
+                          {upiIntentUri && (
+                            <a
+                              href={upiIntentUri}
+                              className={styles.qrSecondaryBtn}
+                              style={{
+                                padding: "8px 12px",
+                                borderRadius: 8,
+                                fontSize: "0.8rem",
+                                fontWeight: 600,
+                                textDecoration: "none",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                              }}
+                            >
+                              <ExternalLink size={13} />
+                              Open UPI App
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setShowUpiQr((prev) => !prev)}
+                            className={styles.qrSecondaryBtn}
+                            style={{
+                              padding: "8px 12px",
+                              borderRadius: 8,
+                              fontSize: "0.8rem",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {showUpiQr ? "Hide QR" : "Show QR"}
+                          </button>
+                        </div>
+
+                        {isRazorpayTestMode && (
+                          <p className={styles.upiHintText} style={{ marginTop: 10 }}>
+                            Test Mode Tip: In Razorpay Checkout you can pay using test UPI ID{" "}
+                            <strong>success@razorpay</strong> or scan Razorpay&rsquo;s test QR.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
