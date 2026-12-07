@@ -254,6 +254,33 @@ export default function SinglePageCheckoutPayment() {
     message: null,
   });
 
+  // Restore coupon carried over from /cart page automatically
+  useEffect(() => {
+    if (subtotal <= 0 || couponApplied) return;
+    try {
+      const savedCode = localStorage.getItem("occassions_applied_coupon_code");
+      if (!savedCode || !savedCode.trim()) return;
+      const clean = savedCode.trim().toUpperCase();
+      fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean, subtotal }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.valid) {
+            setCouponCode(clean);
+            setCouponApplied(true);
+            setAppliedCouponCode(clean);
+            setCouponDiscount(Number(data.discount) || 0);
+            setCouponError(null);
+            setCouponSuccess(data.message || `Coupon '${clean}' applied successfully!`);
+          }
+        })
+        .catch(() => {});
+    } catch {}
+  }, [subtotal, couponApplied]);
+
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const addressRef = useRef({
@@ -660,6 +687,9 @@ export default function SinglePageCheckoutPayment() {
         setCouponDiscount(Number(data.discount) || 0);
         setCouponError(null);
         setCouponSuccess(data.message || `Coupon '${clean}' applied successfully!`);
+        try {
+          localStorage.setItem("occassions_applied_coupon_code", clean);
+        } catch {}
       } else {
         setCouponApplied(false);
         setCouponDiscount(0);
@@ -864,6 +894,9 @@ export default function SinglePageCheckoutPayment() {
     }
 
     setPendingOrderId(data.orderId);
+    try {
+      localStorage.removeItem("occassions_applied_coupon_code");
+    } catch {}
 
     // Sync address updates to user profile only when modifying a selected saved address
     // (new / Same-as-Sender addresses are deduplicated and saved server-side by POST /api/orders)

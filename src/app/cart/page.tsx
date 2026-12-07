@@ -22,6 +22,9 @@ import {
   Calendar,
   Clock,
   AlertCircle,
+  Tag,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 import DateModal from "@/components/DateModal";
 import {
@@ -156,6 +159,10 @@ export default function CartPage() {
   const { user, isAuthenticated } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [couponApplying, setCouponApplying] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
 
   // Authenticated user address state (no dummy placeholder for guests)
   const [savedAddress, setSavedAddress] = useState<any | null>(null);
@@ -446,8 +453,93 @@ export default function CartPage() {
     return null;
   }, [pinCode, deliveryStatus]);
 
+  const couponDiscount = appliedCoupon?.discount || 0;
+
   const finalTotal =
-    totalCurrentPrice + (deliveryCharge !== null && deliveryCharge > 0 ? deliveryCharge : 0);
+    Math.max(0, totalCurrentPrice - couponDiscount) +
+    (deliveryCharge !== null && deliveryCharge > 0 ? deliveryCharge : 0);
+
+  const validateAndApplyCoupon = useCallback(
+    async (rawCode: string, currentSubtotal: number, silent = false) => {
+      const clean = rawCode.trim().toUpperCase();
+      if (!clean) {
+        if (!silent) {
+          setCouponError("Please enter a coupon code.");
+          setCouponSuccess(null);
+        }
+        return;
+      }
+      if (currentSubtotal <= 0) return;
+
+      if (!silent) setCouponApplying(true);
+      try {
+        const res = await fetch("/api/coupons/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: clean, subtotal: currentSubtotal }),
+        });
+        const data = await res.json();
+        if (data.success && data.valid) {
+          const disc = Number(data.discount) || 0;
+          setAppliedCoupon({ code: data.code || clean, discount: disc });
+          setCouponCode(data.code || clean);
+          setCouponError(null);
+          setCouponSuccess(data.message || `Coupon '${clean}' applied! You saved ₹${disc}`);
+          try {
+            localStorage.setItem("occassions_applied_coupon_code", data.code || clean);
+          } catch {}
+        } else {
+          setAppliedCoupon(null);
+          setCouponSuccess(null);
+          if (!silent) {
+            setCouponError(data.error || "Invalid coupon code.");
+          } else {
+            setCouponError(null);
+          }
+          try {
+            localStorage.removeItem("occassions_applied_coupon_code");
+          } catch {}
+        }
+      } catch {
+        if (!silent) {
+          setCouponError("Network error validating coupon code.");
+          setCouponSuccess(null);
+        }
+      } finally {
+        if (!silent) setCouponApplying(false);
+      }
+    },
+    []
+  );
+
+  // Restore saved coupon on mount and recalculate whenever cart subtotal changes
+  useEffect(() => {
+    if (!mounted || totalCurrentPrice <= 0) return;
+    if (appliedCoupon?.code) {
+      validateAndApplyCoupon(appliedCoupon.code, totalCurrentPrice, true);
+      return;
+    }
+    try {
+      const savedCode = localStorage.getItem("occassions_applied_coupon_code");
+      if (savedCode && savedCode.trim()) {
+        validateAndApplyCoupon(savedCode, totalCurrentPrice, true);
+      }
+    } catch {}
+  }, [mounted, totalCurrentPrice]);
+
+  const handleApplyCoupon = () => {
+    validateAndApplyCoupon(couponCode, totalCurrentPrice, false);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode("");
+    setCouponError(null);
+    setCouponSuccess(null);
+    try {
+      localStorage.removeItem("occassions_applied_coupon_code");
+    } catch {}
+  };
 
   const [pendingCheckoutAfterLogin, setPendingCheckoutAfterLogin] = useState(false);
 
@@ -502,6 +594,16 @@ export default function CartPage() {
       deliveryPin: item.deliveryPin || effectiveDeliveryPin || undefined,
       deliveryArea: item.deliveryArea || (deliveryStatus?.area ? deliveryStatus.area : undefined),
     }));
+
+    if (typeof window !== "undefined") {
+      try {
+        if (appliedCoupon?.code) {
+          localStorage.setItem("occassions_applied_coupon_code", appliedCoupon.code);
+        } else {
+          localStorage.removeItem("occassions_applied_coupon_code");
+        }
+      } catch {}
+    }
 
     startCartCheckout(checkoutPayload);
     router.push("/payment");
@@ -1055,6 +1157,119 @@ export default function CartPage() {
                       </span>
                     )}
                   </div>
+
+                  {appliedCoupon && couponDiscount > 0 && (
+                    <div className={styles.summaryRow}>
+                      <span className={styles.greenValue}>
+                        Coupon Discount ({appliedCoupon.code})
+                      </span>
+                      <span className={styles.greenValue}>
+                        -₹{couponDiscount.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Coupon Code Box */}
+                <div style={{ marginTop: 16 }}>
+                  <div
+                    className={styles.couponBox}
+                    style={{ padding: "6px 6px 6px 12px", gap: 8 }}
+                  >
+                    <Tag size={15} color="#94a3b8" style={{ flexShrink: 0 }} />
+                    <input
+                      type="text"
+                      placeholder="Enter coupon code..."
+                      value={couponCode}
+                      onChange={(e) => {
+                        setCouponCode(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleApplyCoupon();
+                        }
+                      }}
+                      disabled={couponApplying}
+                      className={styles.couponInput}
+                      style={{ textTransform: "uppercase" }}
+                      aria-label="Coupon code"
+                    />
+                    {appliedCoupon ? (
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        title="Remove coupon"
+                        style={{
+                          border: "1px solid #fecdd3",
+                          backgroundColor: "#fff1f2",
+                          color: "#be123c",
+                          borderRadius: 6,
+                          padding: "6px 10px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <X size={13} />
+                        Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleApplyCoupon}
+                        disabled={couponApplying || !couponCode.trim()}
+                        style={{
+                          border: "none",
+                          backgroundColor: "#E40345",
+                          color: "#ffffff",
+                          borderRadius: 6,
+                          padding: "7px 14px",
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                          cursor: couponApplying || !couponCode.trim() ? "not-allowed" : "pointer",
+                          opacity: couponApplying || !couponCode.trim() ? 0.65 : 1,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {couponApplying ? "Applying..." : "Apply"}
+                      </button>
+                    )}
+                  </div>
+
+                  {couponError && (
+                    <p
+                      style={{
+                        margin: "6px 0 0",
+                        fontSize: "0.78rem",
+                        color: "#dc2626",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {couponError}
+                    </p>
+                  )}
+                  {couponSuccess && appliedCoupon && (
+                    <p
+                      style={{
+                        margin: "6px 0 0",
+                        fontSize: "0.78rem",
+                        color: "#16a34a",
+                        fontWeight: 600,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <CheckCircle2 size={13} />
+                      <span>{couponSuccess}</span>
+                    </p>
+                  )}
                 </div>
 
                 
