@@ -449,7 +449,7 @@ export async function POST(request: Request) {
 
     if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
       const cleanCoupon = couponCode.trim().toUpperCase();
-      const coupons = await sql`SELECT * FROM coupons WHERE code = ${cleanCoupon} LIMIT 1`;
+      const coupons = await sql`SELECT * FROM coupons WHERE UPPER(code) = ${cleanCoupon} LIMIT 1`;
       const coupon = coupons[0];
 
       if (coupon && coupon.active) {

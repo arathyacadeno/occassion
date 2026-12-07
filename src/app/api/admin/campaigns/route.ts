@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { syncCampaignCoupon } from "@/lib/campaignEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -185,6 +186,7 @@ export async function POST(req: NextRequest) {
     `;
 
     const saved = inserted[0];
+    await syncCampaignCoupon(saved.coupon_code, saved.discount_percentage);
     const mappedSaved = {
       ...saved,
       id: String(saved.id),

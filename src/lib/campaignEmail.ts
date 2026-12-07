@@ -62,6 +62,35 @@ export async function sendTestCampaignEmail(
   });
 }
 
+export async function syncCampaignCoupon(
+  couponCode?: string | null,
+  discountPercentage?: number | string | null
+) {
+  const cleanCode = (couponCode || "").trim().toUpperCase();
+  const pct = Number(discountPercentage) || 0;
+  if (!cleanCode || pct <= 0) return;
+
+  const id = "cpn-" + cleanCode.toLowerCase();
+  try {
+    await sql`
+      INSERT INTO coupons (
+        id, code, discount_type, discount_value, min_order_value, max_discount, expiry_date, usage_limit, active
+      ) VALUES (
+        ${id}, ${cleanCode}, 'percentage', ${pct}, 0, NULL, NULL, 10000, 1
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        code = EXCLUDED.code,
+        discount_type = 'percentage',
+        discount_value = EXCLUDED.discount_value,
+        min_order_value = 0,
+        max_discount = NULL,
+        active = 1;
+    `;
+  } catch (err) {
+    console.error(`[Campaign Coupon Sync] Failed syncing coupon ${cleanCode}:`, err);
+  }
+}
+
 /**
  * Dispatches a campaign to all eligible active newsletter subscribers in rate-limited batches
  */
@@ -150,6 +179,7 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
   let failedCount = 0;
 
   const branding = await getStoreBrandingSettings();
+  await syncCampaignCoupon(c.coupon_code, c.discount_percentage);
   const campaignData: FestiveEmailData = {
     campaignName: c.campaign_name,
     festivalType: c.festival_type,
