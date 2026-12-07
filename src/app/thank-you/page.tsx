@@ -91,53 +91,123 @@ export default function ThankYouPage() {
     hasRunRef.current = true;
 
     setMounted(true);
-    clearCart();
+
     const params = new URLSearchParams(window.location.search);
     const qOrderId = params.get("orderId");
+    const isFromOrders = params.get("source") === "orders";
 
-    if (qOrderId) {
-      fetch(`/api/orders?id=${encodeURIComponent(qOrderId)}`)
+    let initialStoredOrder: CompletedOrder | null = null;
+    try {
+      const stored = localStorage.getItem("occassions_latest_order");
+      if (stored) {
+        initialStoredOrder = JSON.parse(stored);
+      }
+      if (!completedOrder && !qOrderId && initialStoredOrder) {
+        setOrder(initialStoredOrder);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    const effectiveLookupId =
+      qOrderId ||
+      (completedOrder && completedOrder.orderId !== fallbackOrder.orderId
+        ? completedOrder.orderId
+        : initialStoredOrder && initialStoredOrder.orderId !== fallbackOrder.orderId
+          ? initialStoredOrder.orderId
+          : "");
+
+    if (!isFromOrders && (completedOrder?.paymentStatus || initialStoredOrder?.paymentStatus) === "success") {
+      clearCart();
+      try {
+        localStorage.removeItem("occassions_cart");
+      } catch {}
+    }
+
+    if (effectiveLookupId) {
+      fetch(`/api/orders?id=${encodeURIComponent(effectiveLookupId)}`, {
+        credentials: "include",
+      })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && data.success && data.order) {
             const o = data.order;
             const firstItem = o.items?.[0];
-            setOrder({
+            const itemCount = Array.isArray(o.items) ? o.items.length : 1;
+            const totalQty = Array.isArray(o.items)
+              ? o.items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0)
+              : 1;
+            const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
+            const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
+            const payType = o.paymentMethod?.type || "Online Payment";
+            const isCOD = String(payType).trim().toUpperCase() === "COD";
+
+            const resolvedPayStatus: CompletedOrder["paymentStatus"] =
+              rawPayStatus === "paid" ? "success" : rawPayStatus === "failed" ? "failed" : "pending";
+            const resolvedOrderStatus: CompletedOrder["orderStatus"] =
+              rawOrdStatus === "delivered"
+                ? "delivered"
+                : rawOrdStatus === "cancelled"
+                  ? "cancelled"
+                  : !isCOD && resolvedPayStatus !== "success"
+                    ? "pending_payment"
+                    : "confirmed";
+
+            const mappedOrder: CompletedOrder = {
               orderId: o.id,
               productId: firstItem?.product_id || "flower-item",
-              productName: firstItem?.product_name || "Celebration Flower Arrangement",
+              productName:
+                itemCount > 1
+                  ? `${firstItem?.product_name || "Celebration Arrangement"} + ${itemCount - 1} more items`
+                  : firstItem?.product_name || "Celebration Flower Arrangement",
               productImage: firstItem?.product_image || fallbackOrder.productImage,
               productCategory: "Fresh Flowers",
-              quantity: firstItem?.quantity || 1,
+              quantity: totalQty,
               price: o.final_amount,
               unitPrice: firstItem?.product_price || o.final_amount,
-              mobileNumber: o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "",
-              paymentMethod: o.paymentMethod?.type || "Online Payment",
-              paymentStatus: o.payment_status === "paid" ? "success" : (o.payment_status || "pending"),
-              orderStatus: o.order_status || "pending",
+              mobileNumber:
+                o.customer_phone ||
+                o.deliveryAddress?.senderMobile ||
+                o.deliveryAddress?.receiverMobile ||
+                "",
+              paymentMethod: payType,
+              paymentStatus: resolvedPayStatus,
+              orderStatus: resolvedOrderStatus,
               createdAt: o.created_at,
               estimatedDelivery: "Today in 2–4 hours (Same-Day Express Delivery)",
-            });
+            };
+
+            setOrder(mappedOrder);
+
+            if (!isFromOrders && resolvedPayStatus === "success") {
+              clearCart();
+              try {
+                localStorage.removeItem("occassions_cart");
+              } catch {}
+            }
           }
         })
-        .catch((e) => console.warn("Could not fetch order by query param", e));
-    }
-
-    try {
-      localStorage.removeItem("occassions_cart");
-      if (!completedOrder && !qOrderId) {
-        const stored = localStorage.getItem("occassions_latest_order");
-        if (stored) {
-          setOrder(JSON.parse(stored));
-        }
-      }
-    } catch (e) {
-      console.error(e);
+        .catch((e) => console.warn("Could not fetch live order details", e));
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeOrder = order.orderId !== fallbackOrder.orderId ? order : (completedOrder || order || fallbackOrder);
   const displayImage = getCategoryMainPhoto(activeOrder);
+
+  const methodLabel = activeOrder.paymentMethod ? activeOrder.paymentMethod.toUpperCase() : "UPI";
+  const isCOD = methodLabel.trim() === "COD";
+  const rawPaymentStatus = String(activeOrder.paymentStatus || "pending").toLowerCase().trim();
+  const rawOrderStatus = String(activeOrder.orderStatus || "pending").toLowerCase().trim();
+  const isCancelled = rawOrderStatus === "cancelled";
+  const isDelivered = rawOrderStatus === "delivered";
+  const isPaymentPending =
+    !isCancelled &&
+    !isDelivered &&
+    !isCOD &&
+    (rawPaymentStatus === "pending" ||
+      rawPaymentStatus === "failed" ||
+      rawOrderStatus === "pending_payment" ||
+      rawPaymentStatus !== "success");
 
   // Format creation date
   const orderDate = new Date(activeOrder.createdAt).toLocaleDateString("en-IN", {
@@ -166,17 +236,41 @@ export default function ThankYouPage() {
             </div>
           </div>
 
-          {/* Right Column: Thank You Content & Order Details */}
+          {/* Right Column: Content & Order Details */}
           <div className={styles.detailsColumn}>
-            {/* Floral Greeting Header */}
+            {/* Floral Greeting / Payment Status Header */}
             <div className={styles.headerSection}>
-              <h1 className={styles.pageTitle}>Thank You for Your Order!</h1>
-              <p className={styles.pageSubtitle}>
-                Your order has been placed successfully.
-              </p>
-              <p className={styles.prepMessage}>
-                We&apos;re preparing something beautiful just for you.
-              </p>
+              {isPaymentPending ? (
+                <>
+                  <h1 className={styles.pageTitle}>Payment Pending</h1>
+                  <p className={styles.pageSubtitle} style={{ color: "#b45309" }}>
+                    Payment for Order #{activeOrder.orderId} is awaiting completion.
+                  </p>
+                  <p className={styles.prepMessage}>
+                    Complete your payment so our floral designers can confirm and prepare your order.
+                  </p>
+                </>
+              ) : isCancelled ? (
+                <>
+                  <h1 className={styles.pageTitle}>Order Cancelled</h1>
+                  <p className={styles.pageSubtitle} style={{ color: "#b91c1c" }}>
+                    Order #{activeOrder.orderId} has been cancelled.
+                  </p>
+                  <p className={styles.prepMessage}>
+                    Need help with a refund or new order? Message us on WhatsApp anytime.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className={styles.pageTitle}>Thank You for Your Order!</h1>
+                  <p className={styles.pageSubtitle}>
+                    Your order has been placed successfully.
+                  </p>
+                  <p className={styles.prepMessage}>
+                    We&apos;re preparing something beautiful just for you.
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Order Confirmation Details Box */}
@@ -205,10 +299,47 @@ export default function ThankYouPage() {
 
                 <div className={styles.infoRowItem}>
                   <span className={styles.infoRowLabel}>Payment</span>
-                  <span className={styles.infoRowValue}>
-                    {activeOrder.paymentMethod ? activeOrder.paymentMethod.toUpperCase() : "UPI"}
+                  <span
+                    className={styles.infoRowValue}
+                    style={
+                      isPaymentPending
+                        ? { color: "#b45309", fontWeight: 700 }
+                        : isCancelled
+                          ? { color: "#b91c1c", fontWeight: 600 }
+                          : undefined
+                    }
+                  >
+                    {isPaymentPending
+                      ? `${methodLabel} · Payment Pending`
+                      : isCancelled
+                        ? `${methodLabel} · Cancelled`
+                        : isCOD
+                          ? "Cash on Delivery (COD)"
+                          : `${methodLabel} · Paid`}
                   </span>
                 </div>
+
+                {isPaymentPending && (
+                  <div className={styles.infoRowItem}>
+                    <span className={styles.infoRowLabel}>Order Status</span>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "3px 10px",
+                        borderRadius: 9999,
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        backgroundColor: "#FEF3C7",
+                        color: "#92400E",
+                        border: "1px solid #FDE68A",
+                      }}
+                    >
+                      <Clock size={12} /> Awaiting Payment
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className={styles.divider} />
@@ -222,7 +353,7 @@ export default function ThankYouPage() {
                   <div>
                     <span className={styles.metaLabel}>Contact Mobile</span>
                     <span className={styles.metaValue}>
-                      {activeOrder.mobileNumber}
+                      {activeOrder.mobileNumber || "Registered Mobile"}
                     </span>
                   </div>
                 </div>
@@ -240,34 +371,118 @@ export default function ThankYouPage() {
 
               {/* Delivery notice */}
               <div className={styles.registeredNotice}>
-                <p>
-                  We&apos;ll keep you updated on your registered mobile number{" "}
-                  <strong>{activeOrder.mobileNumber}</strong> with live delivery
-                  tracking.
-                </p>
+                {isPaymentPending ? (
+                  <p>
+                    Once payment is completed, we&apos;ll send order confirmation and live delivery tracking updates on{" "}
+                    <strong>{activeOrder.mobileNumber || "your registered mobile number"}</strong>.
+                  </p>
+                ) : isCancelled ? (
+                  <p>
+                    This order will not be dispatched. You can place a new order anytime from our floral collection.
+                  </p>
+                ) : (
+                  <p>
+                    We&apos;ll keep you updated on your registered mobile number{" "}
+                    <strong>{activeOrder.mobileNumber}</strong> with live delivery
+                    tracking.
+                  </p>
+                )}
               </div>
 
-              {/* WhatsApp Notification confirmation to Owner */}
-              <div className={styles.whatsappNotice}>
-                <div className={styles.whatsappIconCircle}>
-                  <MessageCircle size={18} color="#15803d" />
-                </div>
-                <div>
-                  <div className={styles.whatsappNoticeTitle}>
-                    Order Dispatched to WhatsApp
+              {/* Status Banner: Payment Pending / Cancelled / WhatsApp Dispatched */}
+              {isPaymentPending ? (
+                <div
+                  className={styles.whatsappNotice}
+                  style={{
+                    backgroundColor: "#fffbeb",
+                    borderColor: "#fde68a",
+                  }}
+                >
+                  <div
+                    className={styles.whatsappIconCircle}
+                    style={{ backgroundColor: "#fef3c7" }}
+                  >
+                    <Clock size={18} color="#b45309" />
                   </div>
-                  <p className={styles.whatsappNoticeText}>
-                    Complete order details, recipient location &amp; contact info have been sent to Occasions business WhatsApp at <strong>+91 9447446008</strong>.
-                  </p>
+                  <div>
+                    <div
+                      className={styles.whatsappNoticeTitle}
+                      style={{ color: "#92400e" }}
+                    >
+                      Order Awaiting Payment Confirmation
+                    </div>
+                    <p
+                      className={styles.whatsappNoticeText}
+                      style={{ color: "#92400e" }}
+                    >
+                      Your order is saved under Payment Pending. Dispatch and WhatsApp confirmation to our florist team will happen automatically once payment is completed.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : isCancelled ? (
+                <div
+                  className={styles.whatsappNotice}
+                  style={{
+                    backgroundColor: "#fef2f2",
+                    borderColor: "#fecaca",
+                  }}
+                >
+                  <div
+                    className={styles.whatsappIconCircle}
+                    style={{ backgroundColor: "#fee2e2" }}
+                  >
+                    <XCircle size={18} color="#b91c1c" />
+                  </div>
+                  <div>
+                    <div
+                      className={styles.whatsappNoticeTitle}
+                      style={{ color: "#991b1b" }}
+                    >
+                      Order Cancelled
+                    </div>
+                    <p
+                      className={styles.whatsappNoticeText}
+                      style={{ color: "#991b1b" }}
+                    >
+                      Order #{activeOrder.orderId} is marked cancelled. Please contact support on +91 9447446008 if you need assistance.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.whatsappNotice}>
+                  <div className={styles.whatsappIconCircle}>
+                    <MessageCircle size={18} color="#15803d" />
+                  </div>
+                  <div>
+                    <div className={styles.whatsappNoticeTitle}>
+                      Order Dispatched to WhatsApp
+                    </div>
+                    <p className={styles.whatsappNoticeText}>
+                      Complete order details, recipient location &amp; contact info have been sent to Occasions business WhatsApp at <strong>+91 9447446008</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Action Buttons: WhatsApp chat & Continue Shopping */}
+            {/* Action Buttons */}
             <div className={styles.buttonActionGroup}>
+              {isPaymentPending && (
+                <Link
+                  href={`/track-order?id=${encodeURIComponent(activeOrder.orderId)}`}
+                  className={styles.continueShoppingBtn}
+                >
+                  <CreditCard size={18} />
+                  <span>Complete Payment</span>
+                  <ArrowRight size={16} />
+                </Link>
+              )}
+
               <a
                 href={`https://api.whatsapp.com/send?phone=919447446008&text=${encodeURIComponent(
-                  `Hi Occasions! I placed Order #${activeOrder.orderId} for ₹${activeOrder.price}. Could you please confirm the delivery details?`
+                  isPaymentPending
+                    ? `Hi Occasions! I have a pending payment for Order #${activeOrder.orderId} (₹${activeOrder.price}). Could you assist me?`
+                    : `Hi Occasions! I placed Order #${activeOrder.orderId} for ₹${activeOrder.price}. Could you please confirm the delivery details?`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -277,15 +492,32 @@ export default function ThankYouPage() {
                 <span>Message Owner on WhatsApp</span>
               </a>
 
-              <button
-                type="button"
-                onClick={() => router.push("/#categories")}
-                className={styles.continueShoppingBtn}
-              >
-                <ShoppingBag size={18} />
-                <span>Continue Shopping</span>
-                <ArrowRight size={16} />
-              </button>
+              {!isPaymentPending ? (
+                <button
+                  type="button"
+                  onClick={() => router.push("/#categories")}
+                  className={styles.continueShoppingBtn}
+                >
+                  <ShoppingBag size={18} />
+                  <span>Continue Shopping</span>
+                  <ArrowRight size={16} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => router.push("/orders")}
+                  className={styles.continueShoppingBtn}
+                  style={{
+                    backgroundColor: "#ffffff",
+                    color: "#c21460",
+                    border: "1.5px solid #f3c6d8",
+                    boxShadow: "none",
+                  }}
+                >
+                  <ShoppingBag size={18} />
+                  <span>Back to My Orders</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
