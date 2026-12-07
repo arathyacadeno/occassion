@@ -2017,35 +2017,37 @@ export default function ProductInfo({
           </div>
         )}
 
-        {/* Row 1: Quantity on Left + Add to Cart on Right */}
+        {/* Row 1: Quantity on Left (hidden for Custom Table Décor since top unit stepper already controls quantity) + Add to Cart on Right */}
         <div className={styles.qtyAndCartRow}>
-          <div className={styles.quantityStepper}>
-            <button
-              type="button"
-              onClick={() => {
-                setCustomQtyDraft(null);
-                setQuantity((q) => Math.max(minQuantity, q - 1));
-              }}
-              className={styles.qtyStepperBtn}
-              disabled={quantity <= minQuantity}
-              aria-label="Decrease quantity"
-            >
-              <Minus size={13} strokeWidth={2.2} />
-            </button>
-            <span className={styles.qtyValue}>{quantity}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setCustomQtyDraft(null);
-                setQuantity((q) => Math.min(maxQuantity, q + 1));
-              }}
-              disabled={quantity >= maxQuantity}
-              className={styles.qtyStepperBtn}
-              aria-label="Increase quantity"
-            >
-              <Plus size={13} strokeWidth={2.2} />
-            </button>
-          </div>
+          {!isCustomTableDecor && (
+            <div className={styles.quantityStepper}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomQtyDraft(null);
+                  setQuantity((q) => Math.max(minQuantity, q - 1));
+                }}
+                className={styles.qtyStepperBtn}
+                disabled={quantity <= minQuantity}
+                aria-label="Decrease quantity"
+              >
+                <Minus size={13} strokeWidth={2.2} />
+              </button>
+              <span className={styles.qtyValue}>{quantity}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomQtyDraft(null);
+                  setQuantity((q) => Math.min(maxQuantity, q + 1));
+                }}
+                disabled={quantity >= maxQuantity}
+                className={styles.qtyStepperBtn}
+                aria-label="Increase quantity"
+              >
+                <Plus size={13} strokeWidth={2.2} />
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
