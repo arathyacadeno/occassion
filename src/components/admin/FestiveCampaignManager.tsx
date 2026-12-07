@@ -31,7 +31,7 @@ import {
   Palette,
   MapPin,
 } from "lucide-react";
-import { generateFestiveEmailHtml, EMAIL_THEME_OPTIONS } from "@/lib/festiveEmailTemplate";
+import { generateFestiveEmailHtml, EMAIL_THEME_OPTIONS, formatOfferDateRange } from "@/lib/festiveEmailTemplate";
 import { useStoreSettings } from "@/context/StoreSettingsContext";
 
 interface Campaign {
@@ -55,6 +55,8 @@ interface Campaign {
   email_theme?: string | null;
   banner_bg?: string | null;
   footer_address?: string | null;
+  offer_start_date?: string | null;
+  offer_end_date?: string | null;
   status: "draft" | "scheduled" | "sending" | "sent" | "failed";
   scheduled_at?: string | null;
   sent_at?: string | null;
@@ -147,6 +149,8 @@ export default function FestiveCampaignManager() {
     email_theme: "clean-white",
     banner_bg: "#FFFFFF",
     footer_address: "",
+    offer_start_date: "",
+    offer_end_date: "",
     updateStoreAddressGlobally: false,
     sendTiming: "immediate" as "immediate" | "scheduled",
     scheduled_at: "",
@@ -212,6 +216,8 @@ export default function FestiveCampaignManager() {
       email_theme: "clean-white",
       banner_bg: "#FFFFFF",
       footer_address: storeSettings.store_address || "",
+      offer_start_date: "",
+      offer_end_date: "",
       updateStoreAddressGlobally: false,
       sendTiming: "immediate",
       scheduled_at: "",
@@ -237,6 +243,8 @@ export default function FestiveCampaignManager() {
       email_theme: c.email_theme || "clean-white",
       banner_bg: c.banner_bg || "#FFFFFF",
       footer_address: c.footer_address || storeSettings.store_address || "",
+      offer_start_date: c.offer_start_date ? String(c.offer_start_date).slice(0, 10) : "",
+      offer_end_date: c.offer_end_date ? String(c.offer_end_date).slice(0, 10) : "",
       updateStoreAddressGlobally: false,
       sendTiming: c.scheduled_at ? "scheduled" : "immediate",
       scheduled_at: c.scheduled_at ? new Date(c.scheduled_at).toISOString().slice(0, 16) : "",
@@ -291,6 +299,9 @@ export default function FestiveCampaignManager() {
       if (!formData.message.trim()) {
         newErrors.message = "Promotional Message is required.";
       }
+      if (formData.offer_start_date && formData.offer_end_date && formData.offer_end_date < formData.offer_start_date) {
+        newErrors.offer_end_date = "Offer end date must be on or after the start date.";
+      }
       if (formData.sendTiming === "scheduled" && !formData.scheduled_at) {
         newErrors.scheduled_at = "Please select a date and time for scheduled dispatch.";
       }
@@ -342,6 +353,8 @@ export default function FestiveCampaignManager() {
       email_theme: formData.email_theme || "clean-white",
       banner_bg: formData.banner_bg || "#FFFFFF",
       footer_address: formData.footer_address.trim() || null,
+      offer_start_date: formData.offer_start_date.trim() || null,
+      offer_end_date: formData.offer_end_date.trim() || null,
       status: asDraft ? "draft" : formData.sendTiming === "scheduled" && formData.scheduled_at ? "scheduled" : "draft",
       scheduled_at: !asDraft && formData.sendTiming === "scheduled" && formData.scheduled_at ? new Date(formData.scheduled_at).toISOString() : null,
       asDraft,
@@ -617,6 +630,8 @@ export default function FestiveCampaignManager() {
         ctaUrl: previewCampaign.cta_url,
         emailTheme: previewCampaign.email_theme || "clean-white",
         bannerBg: previewCampaign.banner_bg || "#FFFFFF",
+        offerStartDate: previewCampaign.offer_start_date || null,
+        offerEndDate: previewCampaign.offer_end_date || null,
         storeName: storeSettings.store_name ? `${storeSettings.store_name} Florist & Event Decor` : undefined,
         storeAddress: previewCampaign.footer_address || storeSettings.store_address,
         storePhone: storeSettings.store_phone,
@@ -1007,6 +1022,11 @@ export default function FestiveCampaignManager() {
                         {c.coupon_code && (
                           <div style={{ fontSize: 11, color: "#059669", fontWeight: 600, marginTop: 2 }}>
                             Code: {c.coupon_code} {c.discount_percent ? `(${c.discount_percent}% OFF)` : ""}
+                          </div>
+                        )}
+                        {(c.offer_start_date || c.offer_end_date) && (
+                          <div style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>
+                            {formatOfferDateRange(c.offer_start_date, c.offer_end_date)}
                           </div>
                         )}
                       </td>
@@ -1730,6 +1750,73 @@ export default function FestiveCampaignManager() {
                 </div>
               </div>
 
+              {/* Offer Validity Dates (Shown in Email & Enforced on Coupon) */}
+              <div
+                style={{
+                  backgroundColor: "#FFFDF9",
+                  border: "1px solid #FDE68A",
+                  borderRadius: 12,
+                  padding: 14,
+                }}
+              >
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
+                      Offer Start Date (Optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={formData.offer_start_date}
+                      onChange={(e) => {
+                        setFormData({ ...formData, offer_start_date: e.target.value });
+                        if (fieldErrors.offer_end_date) setFieldErrors((p) => ({ ...p, offer_end_date: "" }));
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "9px 12px",
+                        borderRadius: 8,
+                        border: "1px solid #D1D5DB",
+                        fontSize: 13.5,
+                        backgroundColor: "#FFFFFF",
+                      }}
+                    />
+                  </div>
+
+                  <div id="field-offer_end_date">
+                    <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#374151", marginBottom: 6 }}>
+                      Offer End Date (Auto-expires after date)
+                    </label>
+                    <input
+                      type="date"
+                      value={formData.offer_end_date}
+                      min={formData.offer_start_date || undefined}
+                      onChange={(e) => {
+                        setFormData({ ...formData, offer_end_date: e.target.value });
+                        if (fieldErrors.offer_end_date) setFieldErrors((p) => ({ ...p, offer_end_date: "" }));
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "9px 12px",
+                        borderRadius: 8,
+                        border: fieldErrors.offer_end_date ? "1.5px solid #EF4444" : "1px solid #D1D5DB",
+                        fontSize: 13.5,
+                        backgroundColor: "#FFFFFF",
+                      }}
+                    />
+                    {fieldErrors.offer_end_date && (
+                      <div style={{ color: "#EF4444", fontSize: 11.5, marginTop: 4 }}>
+                        {fieldErrors.offer_end_date}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div style={{ fontSize: 11.5, color: "#6B7280", marginTop: 8 }}>
+                  {(formData.offer_start_date || formData.offer_end_date)
+                    ? `Email Preview: "${formatOfferDateRange(formData.offer_start_date, formData.offer_end_date)}" — Coupon becomes invalid automatically after end date or if campaign is deleted.`
+                    : "Choose start and end dates (e.g., Dec 1 to Dec 30) to show validity in the email and auto-expire the coupon afterward."}
+                </div>
+              </div>
+
               {/* CTA Details */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 <div>
@@ -1872,6 +1959,8 @@ export default function FestiveCampaignManager() {
                     email_theme: formData.email_theme,
                     banner_bg: formData.banner_bg,
                     footer_address: formData.footer_address.trim() || storeSettings.store_address || null,
+                    offer_start_date: formData.offer_start_date || null,
+                    offer_end_date: formData.offer_end_date || null,
                     status: "draft",
                   });
                 }}

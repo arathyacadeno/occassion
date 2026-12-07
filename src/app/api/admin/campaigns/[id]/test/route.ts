@@ -57,6 +57,8 @@ export async function POST(
         ctaUrl: c.cta_url,
         emailTheme: c.email_theme || "clean-white",
         bannerBg: c.banner_bg || "#FFFFFF",
+        offerStartDate: c.offer_start_date || null,
+        offerEndDate: c.offer_end_date || null,
         storeName: branding.store_name ? `${branding.store_name} Florist & Event Decor` : undefined,
         storeAddress: c.footer_address || branding.store_address,
         storePhone: branding.store_phone,

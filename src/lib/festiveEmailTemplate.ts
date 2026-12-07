@@ -63,11 +63,36 @@ export interface FestiveEmailData {
   ctaUrl?: string | null;
   emailTheme?: string | null;
   bannerBg?: string | null;
+  offerStartDate?: string | null;
+  offerEndDate?: string | null;
   storeName?: string | null;
   storeAddress?: string | null;
   storePhone?: string | null;
   subscriberEmail?: string;
   unsubscribeUrl?: string;
+}
+
+export function formatOfferDateLabel(dateStr?: string | null): string {
+  if (!dateStr || !String(dateStr).trim()) return "";
+  const raw = String(dateStr).trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T12:00:00+05:30`)
+    : new Date(raw);
+  if (isNaN(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function formatOfferDateRange(start?: string | null, end?: string | null): string {
+  const s = formatOfferDateLabel(start);
+  const e = formatOfferDateLabel(end);
+  if (s && e) return `Valid from ${s} to ${e}`;
+  if (s) return `Offer starts ${s}`;
+  if (e) return `Valid until ${e}`;
+  return "";
 }
 
 interface ResolvedEmailTheme {
@@ -251,6 +276,7 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
     "Near Y.M.C.A Junction, Opp. Seiken Chambers, Kannur Road, (Calicut -1) 673001";
   const resolvedPhone = (data.storePhone || "").trim() || "+91 86064 64700";
   const cleanTel = resolvedPhone.replace(/\s+/g, "");
+  const offerValidityLabel = formatOfferDateRange(data.offerStartDate, data.offerEndDate);
 
   const defaultUnsubscribeUrl = data.unsubscribeUrl || `${siteUrl}/unsubscribe`;
 
@@ -331,7 +357,7 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
               </div>
 
               ${
-                data.couponCode || data.discountPercentage
+                data.couponCode || data.discountPercentage || offerValidityLabel
                   ? `
               <!-- Coupon & Discount Highlight Box -->
               <table role="presentation" align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 0 auto 28px; max-width: 460px; background-color: #FFFDF9; border: 2px dashed ${theme.primaryColor}; border-radius: 12px;">
@@ -344,13 +370,22 @@ export function generateFestiveEmailHtml(data: FestiveEmailData): string {
                            </div>`
                         : ""
                     }
-                    <div style="color: #64748B; font-size: 13px; margin-bottom: 10px; text-align: center;">
-                      Use promo coupon at checkout to claim across all products:
-                    </div>
                     ${
                       data.couponCode
-                        ? `<div style="display: inline-block; background-color: #FFFFFF; border: 1px solid #CBD5E1; color: #0F172A; font-family: monospace, Courier, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; padding: 8px 20px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                        ? `<div style="color: #64748B; font-size: 13px; margin-bottom: 10px; text-align: center;">
+                            Use promo coupon at checkout to claim across all products:
+                           </div>
+                           <div style="display: inline-block; background-color: #FFFFFF; border: 1px solid #CBD5E1; color: #0F172A; font-family: monospace, Courier, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.12em; padding: 8px 20px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
                             ${data.couponCode}
+                           </div>`
+                        : ""
+                    }
+                    ${
+                      offerValidityLabel
+                        ? `<div style="margin-top: 12px; text-align: center;">
+                            <span style="display: inline-block; background-color: ${theme.accentBg}; color: ${theme.secondaryColor}; font-size: 12px; font-weight: 700; padding: 5px 14px; border-radius: 9999px; border: 1px solid ${theme.pillBorder};">
+                              &#128197; ${offerValidityLabel}
+                            </span>
                            </div>`
                         : ""
                     }

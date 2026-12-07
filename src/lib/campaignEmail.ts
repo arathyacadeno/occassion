@@ -62,21 +62,54 @@ export async function sendTestCampaignEmail(
   });
 }
 
-export async function syncCampaignCoupon(
-  couponCode?: string | null,
-  discountPercentage?: number | string | null
-) {
-  const cleanCode = (couponCode || "").trim().toUpperCase();
-  const pct = Number(discountPercentage) || 0;
-  if (!cleanCode || pct <= 0) return;
+function parseOfferBoundary(dateStr?: string | null, boundary: "start" | "end" = "start"): string | null {
+  if (!dateStr || !String(dateStr).trim()) return null;
+  const raw = String(dateStr).trim();
+  const dt = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T${boundary === "start" ? "00:00:00.000" : "23:59:59.999"}+05:30`)
+    : new Date(raw);
+  if (isNaN(dt.getTime())) return null;
+  return dt.toISOString();
+}
 
-  const id = "cpn-" + cleanCode.toLowerCase();
+export async function syncCampaignCoupon(params: {
+  campaignId?: number | null;
+  couponCode?: string | null;
+  discountPercentage?: number | string | null;
+  offerStartDate?: string | null;
+  offerEndDate?: string | null;
+  previousCouponCode?: string | null;
+}) {
+  const cleanCode = (params.couponCode || "").trim().toUpperCase();
+  const prevCode = (params.previousCouponCode || "").trim().toUpperCase();
+  const pct = Number(params.discountPercentage) || 0;
+  const campaignId = params.campaignId ? Number(params.campaignId) : null;
+
   try {
+    if (prevCode && prevCode !== cleanCode) {
+      await sql`DELETE FROM coupons WHERE UPPER(code) = ${prevCode}`;
+    }
+
+    if (!cleanCode || pct <= 0) {
+      if (campaignId) {
+        await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId}`;
+      }
+      return;
+    }
+
+    if (campaignId) {
+      await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId} AND UPPER(code) != ${cleanCode}`;
+    }
+
+    const startIso = parseOfferBoundary(params.offerStartDate, "start");
+    const endIso = parseOfferBoundary(params.offerEndDate, "end");
+    const id = "cpn-" + cleanCode.toLowerCase();
+
     await sql`
       INSERT INTO coupons (
-        id, code, discount_type, discount_value, min_order_value, max_discount, expiry_date, usage_limit, active
+        id, code, discount_type, discount_value, min_order_value, max_discount, start_date, expiry_date, campaign_id, usage_limit, active
       ) VALUES (
-        ${id}, ${cleanCode}, 'percentage', ${pct}, 0, NULL, NULL, 10000, 1
+        ${id}, ${cleanCode}, 'percentage', ${pct}, 0, NULL, ${startIso}, ${endIso}, ${campaignId}, 10000, 1
       )
       ON CONFLICT (id) DO UPDATE SET
         code = EXCLUDED.code,
@@ -84,10 +117,32 @@ export async function syncCampaignCoupon(
         discount_value = EXCLUDED.discount_value,
         min_order_value = 0,
         max_discount = NULL,
+        start_date = EXCLUDED.start_date,
+        expiry_date = EXCLUDED.expiry_date,
+        campaign_id = EXCLUDED.campaign_id,
         active = 1;
     `;
   } catch (err) {
     console.error(`[Campaign Coupon Sync] Failed syncing coupon ${cleanCode}:`, err);
+  }
+}
+
+export async function removeCampaignCoupon(campaignId: number, couponCode?: string | null) {
+  try {
+    await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId}`;
+    const cleanCode = (couponCode || "").trim().toUpperCase();
+    if (cleanCode) {
+      const other = await sql`
+        SELECT id FROM festive_campaigns
+        WHERE id != ${campaignId} AND UPPER(COALESCE(coupon_code, '')) = ${cleanCode}
+        LIMIT 1
+      `;
+      if (other.length === 0) {
+        await sql`DELETE FROM coupons WHERE UPPER(code) = ${cleanCode}`;
+      }
+    }
+  } catch (err) {
+    console.error(`[Campaign Coupon Cleanup] Failed removing coupon for campaign #${campaignId}:`, err);
   }
 }
 
@@ -179,7 +234,13 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
   let failedCount = 0;
 
   const branding = await getStoreBrandingSettings();
-  await syncCampaignCoupon(c.coupon_code, c.discount_percentage);
+  await syncCampaignCoupon({
+    campaignId: Number(c.id),
+    couponCode: c.coupon_code,
+    discountPercentage: c.discount_percentage,
+    offerStartDate: c.offer_start_date,
+    offerEndDate: c.offer_end_date,
+  });
   const campaignData: FestiveEmailData = {
     campaignName: c.campaign_name,
     festivalType: c.festival_type,
@@ -193,6 +254,8 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
     ctaUrl: c.cta_url,
     emailTheme: c.email_theme || "clean-white",
     bannerBg: c.banner_bg || "#FFFFFF",
+    offerStartDate: c.offer_start_date || null,
+    offerEndDate: c.offer_end_date || null,
     storeName: branding.store_name ? `${branding.store_name} Florist & Event Decor` : undefined,
     storeAddress: c.footer_address || branding.store_address,
     storePhone: branding.store_phone,

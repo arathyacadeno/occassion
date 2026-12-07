@@ -453,11 +453,18 @@ export async function POST(request: Request) {
       const coupon = coupons[0];
 
       if (coupon && coupon.active) {
-        const notExpired = !coupon.expiry_date || new Date(coupon.expiry_date) >= new Date();
+        let campaignStillValid = true;
+        if (coupon.campaign_id) {
+          const campRows = await sql`SELECT id FROM festive_campaigns WHERE id = ${coupon.campaign_id} LIMIT 1`;
+          campaignStillValid = campRows.length > 0;
+        }
+        const now = new Date();
+        const started = !coupon.start_date || new Date(coupon.start_date) <= now;
+        const notExpired = !coupon.expiry_date || new Date(coupon.expiry_date) >= now;
         const withinLimit = !coupon.usage_limit || coupon.times_used < coupon.usage_limit;
         const meetsMin = verifiedSubtotal >= coupon.min_order_value;
 
-        if (notExpired && withinLimit && meetsMin) {
+        if (campaignStillValid && started && notExpired && withinLimit && meetsMin) {
           if (coupon.discount_type === "percentage") {
             verifiedDiscount = Math.round((verifiedSubtotal * coupon.discount_value) / 100);
             if (coupon.max_discount && verifiedDiscount > coupon.max_discount) {

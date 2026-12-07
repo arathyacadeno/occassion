@@ -34,6 +34,8 @@ export async function GET(req: NextRequest) {
       email_theme: c.email_theme || "clean-white",
       banner_bg: c.banner_bg || "#FFFFFF",
       footer_address: c.footer_address || null,
+      offer_start_date: c.offer_start_date || null,
+      offer_end_date: c.offer_end_date || null,
     }));
 
     // 2. Fetch stats
@@ -102,7 +104,16 @@ export async function POST(req: NextRequest) {
     const email_theme = (body.email_theme || "clean-white").trim();
     const banner_bg = (body.banner_bg || "#FFFFFF").trim();
     const footer_address = (body.footer_address || "").trim() || null;
+    const offer_start_date = (body.offer_start_date || "").trim() || null;
+    const offer_end_date = (body.offer_end_date || "").trim() || null;
     const scheduled_at = body.scheduled_at;
+
+    if (offer_start_date && offer_end_date && offer_end_date < offer_start_date) {
+      return NextResponse.json(
+        { success: false, error: "Offer end date must be on or after the offer start date." },
+        { status: 400 }
+      );
+    }
     const status = body.status;
 
     // Save as Draft explicitly bypasses mandatory field requirements
@@ -159,6 +170,8 @@ export async function POST(req: NextRequest) {
         email_theme,
         banner_bg,
         footer_address,
+        offer_start_date,
+        offer_end_date,
         scheduled_at,
         status,
         created_at,
@@ -177,6 +190,8 @@ export async function POST(req: NextRequest) {
         ${email_theme},
         ${banner_bg},
         ${footer_address},
+        ${offer_start_date},
+        ${offer_end_date},
         ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
         ${campaignStatus},
         NOW(),
@@ -186,7 +201,13 @@ export async function POST(req: NextRequest) {
     `;
 
     const saved = inserted[0];
-    await syncCampaignCoupon(saved.coupon_code, saved.discount_percentage);
+    await syncCampaignCoupon({
+      campaignId: Number(saved.id),
+      couponCode: saved.coupon_code,
+      discountPercentage: saved.discount_percentage,
+      offerStartDate: saved.offer_start_date,
+      offerEndDate: saved.offer_end_date,
+    });
     const mappedSaved = {
       ...saved,
       id: String(saved.id),

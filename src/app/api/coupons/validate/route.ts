@@ -24,7 +24,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "This coupon is no longer active" }, { status: 400 });
     }
 
-    if (coupon.expiry_date && new Date(coupon.expiry_date) < new Date()) {
+    if (coupon.campaign_id) {
+      const campCheck = await sql`SELECT id FROM festive_campaigns WHERE id = ${coupon.campaign_id} LIMIT 1`;
+      if (campCheck.length === 0) {
+        await sql`DELETE FROM coupons WHERE id = ${coupon.id}`.catch(() => null);
+        return NextResponse.json(
+          { success: false, error: "This campaign coupon is no longer valid" },
+          { status: 404 }
+        );
+      }
+    }
+
+    const now = new Date();
+    if (coupon.start_date && new Date(coupon.start_date) > now) {
+      const startLabel = new Date(coupon.start_date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+      return NextResponse.json(
+        { success: false, error: `This offer starts on ${startLabel} and is not active yet.` },
+        { status: 400 }
+      );
+    }
+
+    if (coupon.expiry_date && new Date(coupon.expiry_date) < now) {
       return NextResponse.json({ success: false, error: "This coupon has expired" }, { status: 400 });
     }
 

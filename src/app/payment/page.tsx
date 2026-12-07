@@ -280,6 +280,10 @@ export default function SinglePageCheckoutPayment() {
             setCouponDiscount(Number(data.discount) || 0);
             setCouponError(null);
             setCouponSuccess(data.message || `Coupon '${clean}' applied successfully!`);
+          } else {
+            try {
+              localStorage.removeItem("occassions_applied_coupon_code");
+            } catch {}
           }
         })
         .catch(() => {});

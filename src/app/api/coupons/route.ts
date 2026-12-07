@@ -11,11 +11,14 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, coupons });
     }
 
-    // Public active coupons
+    // Public active coupons (respecting validity window and active linked campaign)
     const coupons = await sql`
-      SELECT code, discount_type, discount_value, min_order_value, max_discount
+      SELECT code, discount_type, discount_value, min_order_value, max_discount, start_date, expiry_date
       FROM coupons
       WHERE active = 1
+        AND (start_date IS NULL OR start_date <= NOW())
+        AND (expiry_date IS NULL OR expiry_date >= NOW())
+        AND (campaign_id IS NULL OR EXISTS (SELECT 1 FROM festive_campaigns fc WHERE fc.id = coupons.campaign_id))
       ORDER BY min_order_value ASC
     `;
 
