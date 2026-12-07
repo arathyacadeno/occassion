@@ -25,6 +25,7 @@ export interface FilterTabRecord {
   category_slug: string;
   label: string;
   tab_id: string;
+  description?: string | null;
   keywords: string | null;
   display_order: number;
   active: number;
@@ -55,6 +56,7 @@ export default function FilterTabsModal({
   const [isEditing, setIsEditing] = useState(false);
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [formLabel, setFormLabel] = useState("");
+  const [formDescription, setFormDescription] = useState("");
   const [formKeywords, setFormKeywords] = useState("");
 
   const showToast = (text: string, isError = false) => {
@@ -106,6 +108,7 @@ export default function FilterTabsModal({
       setIsEditing(false);
       setEditingTabId(null);
       setFormLabel("");
+      setFormDescription("");
       setFormKeywords("");
     }
   }, [isOpen, category, fetchTabs]);
@@ -114,6 +117,7 @@ export default function FilterTabsModal({
     setIsEditing(false);
     setEditingTabId(null);
     setFormLabel("");
+    setFormDescription("");
     setFormKeywords("");
   };
 
@@ -121,6 +125,7 @@ export default function FilterTabsModal({
     setIsEditing(true);
     setEditingTabId(tab.id);
     setFormLabel(tab.label);
+    setFormDescription(tab.description || "");
     setFormKeywords(tab.keywords || "");
   };
 
@@ -153,21 +158,23 @@ export default function FilterTabsModal({
           body: JSON.stringify({
             id: editingTabId,
             label: cleanLabel,
+            description: formDescription.trim(),
             keywords: formKeywords.trim(),
           }),
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Tab "${cleanLabel}" updated successfully!`);
+          showToast(`Subcategory "${cleanLabel}" updated successfully!`);
           setIsEditing(false);
           setEditingTabId(null);
           setFormLabel("");
+          setFormDescription("");
           setFormKeywords("");
           fetchTabs();
           notifyStorefrontSync();
           onUpdated?.();
         } else {
-          showToast(data.error || "Failed to update tab", true);
+          showToast(data.error || "Failed to update subcategory", true);
         }
       } else {
         // Create new tab
@@ -179,20 +186,22 @@ export default function FilterTabsModal({
             category_id: category.id,
             category_slug: category.slug,
             label: cleanLabel,
+            description: formDescription.trim(),
             keywords: formKeywords.trim(),
             display_order: tabs.length + 1,
           }),
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Tab "${cleanLabel}" added successfully!`);
+          showToast(`Subcategory "${cleanLabel}" added successfully!`);
           setFormLabel("");
+          setFormDescription("");
           setFormKeywords("");
           fetchTabs();
           notifyStorefrontSync();
           onUpdated?.();
         } else {
-          showToast(data.error || "Failed to add tab", true);
+          showToast(data.error || "Failed to add subcategory", true);
         }
       }
     } catch {
@@ -208,7 +217,9 @@ export default function FilterTabsModal({
       return;
     }
 
-    const confirmed = window.confirm(`Are you sure you want to delete filter tab "${tab.label}"?`);
+    const confirmed = window.confirm(
+      `Are you sure you want to delete subcategory "${tab.label}"?\n\nAssociated products will NOT be deleted and will remain safely under "${category?.name || "this category"}".`
+    );
     if (!confirmed) return;
 
     try {
@@ -459,14 +470,14 @@ export default function FilterTabsModal({
               )}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.3fr auto", gap: 12, alignItems: "end" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr auto", gap: 12, alignItems: "end" }}>
               <div>
                 <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: "#374151", marginBottom: 5 }}>
-                  Tab Label *
+                  Subcategory Name *
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Fruit Cakes / Red Velvet"
+                  placeholder="e.g. Lilies / Birthday Cake"
                   value={formLabel}
                   onChange={(e) => setFormLabel(e.target.value)}
                   required
@@ -523,6 +534,22 @@ export default function FilterTabsModal({
                 {saving ? <Loader2 size={15} className="animate-spin" /> : isEditing ? <Check size={15} /> : <Plus size={15} />}
                 <span>{saving ? "Saving..." : isEditing ? "Update" : "Add Tab"}</span>
               </button>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <input
+                type="text"
+                placeholder="Subcategory description (optional)"
+                value={formDescription}
+                onChange={(e) => setFormDescription(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: 8,
+                  border: "1px solid #D1D5DB",
+                  fontSize: 13,
+                  boxSizing: "border-box",
+                }}
+              />
             </div>
             <p style={{ fontSize: 11, color: "#6B7280", margin: "8px 0 0" }}>
               Tip: Products containing any of the match keywords in their name or description will automatically display when a customer clicks this pill.
@@ -590,6 +617,11 @@ export default function FilterTabsModal({
                           <span style={{ marginLeft: 6, fontSize: 10, backgroundColor: "#E0E7FF", color: "#3730A3", padding: "1px 6px", borderRadius: 4, fontWeight: 700 }}>
                             Default
                           </span>
+                        )}
+                        {tab.description && (
+                          <div style={{ fontSize: 11, color: "#6B7280", marginTop: 2 }}>
+                            {tab.description}
+                          </div>
                         )}
                       </div>
 

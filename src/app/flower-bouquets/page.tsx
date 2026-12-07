@@ -52,15 +52,6 @@ export const metadata: Metadata = {
   },
 };
 
-const BOUQUET_TABS = [
-  { id: "all", label: "All Items" },
-  { id: "roses", label: "Roses" },
-  { id: "orchids", label: "Orchids" },
-  { id: "carnations", label: "Carnations" },
-  { id: "sunflowers", label: "Sunflowers" },
-  { id: "birthday", label: "Birthday" },
-];
-
 export default async function FlowerBouquetsPage() {
   const bouquetProducts = await getStorefrontCategoryProducts("flower-bouquets");
   const bouquetTabs = await getCategoryFilterTabs("flower-bouquets");

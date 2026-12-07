@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const catIdPlural = `cat-${pluralSlug}`;
 
     const rows = await sql`
-      SELECT id, tab_id, label, keywords, display_order, active 
+      SELECT id, tab_id, label, description, keywords, display_order, active 
       FROM category_filter_tabs 
       WHERE (
         category_slug = ${cleanSlug} OR
@@ -41,15 +41,20 @@ export async function GET(req: NextRequest) {
       ORDER BY display_order ASC, created_at ASC
     `;
 
+    const isBouquet = cleanSlug === "flower-bouquet" || cleanSlug === "flower-bouquets";
+
     return NextResponse.json(
       {
         success: true,
-        tabs: (rows || []).map((r: any) => ({
-          id: r.tab_id || r.id,
-          label: r.label,
-          keywords: r.keywords || "",
-          display_order: r.display_order,
-        })),
+        tabs: (rows || [])
+          .filter((r: any) => !(isBouquet && String(r.tab_id || "").toLowerCase() === "birthday"))
+          .map((r: any) => ({
+            id: r.tab_id || r.id,
+            label: r.label,
+            description: r.description || "",
+            keywords: r.keywords || "",
+            display_order: r.display_order,
+          })),
       },
       {
         headers: {

@@ -17,8 +17,41 @@ import {
   ArrowUpDown,
   ShoppingBag,
   Tag,
+  Lock,
 } from "lucide-react";
 import FilterTabsModal, { FilterTabRecord } from "@/components/admin/FilterTabsModal";
+
+const FIXED_MAIN_CATEGORIES = [
+  { id: "cat-flower-bouquet", name: "Flower Bouquet", slug: "flower-bouquet", storefrontSlug: "flower-bouquets" },
+  { id: "cat-flower-basket", name: "Flower Basket", slug: "flower-basket", storefrontSlug: "flower-baskets" },
+  { id: "cat-cakes", name: "Cakes", slug: "cakes", storefrontSlug: "cakes" },
+  { id: "cat-wreath", name: "Wreath", slug: "wreath", storefrontSlug: "wreaths" },
+  { id: "cat-table-decor", name: "Table Decor", slug: "table-decor", storefrontSlug: "table-decor" },
+];
+
+const PROTECTED_MAIN_KEYS = new Set([
+  "cat-flower-bouquet",
+  "cat-flower-basket",
+  "cat-cakes",
+  "cat-wreath",
+  "cat-table-decor",
+  "flower-bouquet",
+  "flower-bouquets",
+  "flower-basket",
+  "flower-baskets",
+  "cakes",
+  "cake",
+  "wreath",
+  "wreaths",
+  "table-decor",
+]);
+
+function isProtectedMainCategory(cat: { id?: string; slug?: string }) {
+  return (
+    PROTECTED_MAIN_KEYS.has(String(cat.id || "").toLowerCase()) ||
+    PROTECTED_MAIN_KEYS.has(String(cat.slug || "").toLowerCase())
+  );
+}
 
 interface Category {
   id: string;
@@ -43,21 +76,41 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [filterTabsModalCategory, setFilterTabsModalCategory] = useState<Category | null>(null);
 
-  // Dynamic Cake Categories (Storefront Filter Tabs) state
-  const [cakeTabs, setCakeTabs] = useState<FilterTabRecord[]>([]);
-  const [cakeTabsLoading, setCakeTabsLoading] = useState(false);
-  const [cakeTabNameInput, setCakeTabNameInput] = useState("");
-  const [cakeTabKeywordsInput, setCakeTabKeywordsInput] = useState("");
-  const [editingCakeTab, setEditingCakeTab] = useState<FilterTabRecord | null>(null);
-  const [savingCakeTab, setSavingCakeTab] = useState(false);
-  const [cakeTabError, setCakeTabError] = useState<string | null>(null);
+  // Dynamic Subcategory Management (Storefront Filter Tabs) state across all 5 main categories
+  const [selectedMainId, setSelectedMainId] = useState<string>("cat-flower-bouquet");
+  const [subTabs, setSubTabs] = useState<FilterTabRecord[]>([]);
+  const [subTabsLoading, setSubTabsLoading] = useState(false);
+  const [tabNameInput, setTabNameInput] = useState("");
+  const [tabDescriptionInput, setTabDescriptionInput] = useState("");
+  const [tabKeywordsInput, setTabKeywordsInput] = useState("");
+  const [editingSubTab, setEditingSubTab] = useState<FilterTabRecord | null>(null);
+  const [savingSubTab, setSavingSubTab] = useState(false);
+  const [subTabError, setSubTabError] = useState<string | null>(null);
 
-  const notifyCakeTabsUpdated = () => {
+  const selectedMainCategory = React.useMemo(() => {
+    const fixedMatch = FIXED_MAIN_CATEGORIES.find((m) => m.id === selectedMainId);
+    const liveMatch = categories.find(
+      (c) =>
+        c.id === selectedMainId ||
+        (fixedMatch && (c.slug === fixedMatch.slug || c.slug === fixedMatch.storefrontSlug))
+    );
+    if (liveMatch && fixedMatch) {
+      return {
+        ...fixedMatch,
+        id: liveMatch.id || fixedMatch.id,
+        name: liveMatch.name || fixedMatch.name,
+        slug: liveMatch.slug || fixedMatch.slug,
+      };
+    }
+    return fixedMatch || FIXED_MAIN_CATEGORIES[0];
+  }, [categories, selectedMainId]);
+
+  const notifySubTabsUpdated = (categorySlug: string) => {
     if (typeof window !== "undefined") {
       try {
         window.dispatchEvent(
           new CustomEvent("occasions:category-tabs-updated", {
-            detail: { categorySlug: "cakes" },
+            detail: { categorySlug },
           })
         );
         localStorage.setItem("occasions_tabs_updated", Date.now().toString());
@@ -65,11 +118,13 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
     }
   };
 
-  const fetchCakeTabs = useCallback(async () => {
-    setCakeTabsLoading(true);
+  const fetchSubTabs = useCallback(async () => {
+    const targetSlug = selectedMainCategory.storefrontSlug || selectedMainCategory.slug;
+    const targetId = selectedMainCategory.id;
+    setSubTabsLoading(true);
     try {
       const res = await fetch(
-        `/api/admin/category-tabs?category=cakes&category_id=cat-cakes&_t=${Date.now()}`,
+        `/api/admin/category-tabs?category=${encodeURIComponent(targetSlug)}&category_id=${encodeURIComponent(targetId)}&_t=${Date.now()}`,
         {
           cache: "no-store",
           credentials: "include",
@@ -78,18 +133,18 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
       );
       const data = await res.json().catch(() => ({}));
       if (data.success && Array.isArray(data.tabs)) {
-        setCakeTabs(data.tabs);
+        setSubTabs(data.tabs);
       }
     } catch {
       // Non-blocking
     } finally {
-      setCakeTabsLoading(false);
+      setSubTabsLoading(false);
     }
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, selectedMainCategory]);
 
   useEffect(() => {
-    fetchCakeTabs();
-  }, [fetchCakeTabs]);
+    fetchSubTabs();
+  }, [fetchSubTabs]);
 
   // Form State
   const [name, setName] = useState("");
@@ -292,28 +347,29 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
     }
   };
 
-  const handleSaveCakeTab = async (e: React.FormEvent) => {
+  const handleSaveSubTab = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCakeTabError(null);
-    const cleanLabel = cakeTabNameInput.trim();
+    setSubTabError(null);
+    const cleanLabel = tabNameInput.trim();
     if (!cleanLabel) {
-      setCakeTabError("Cake category name is required.");
+      setSubTabError("Subcategory name is required.");
       return;
     }
 
-    const dup = cakeTabs.some(
+    const dup = subTabs.some(
       (t) =>
-        t.id !== editingCakeTab?.id &&
+        t.id !== editingSubTab?.id &&
         t.label.trim().toLowerCase() === cleanLabel.toLowerCase()
     );
     if (dup) {
-      setCakeTabError(`Cake category "${cleanLabel}" already exists.`);
+      setSubTabError(`Subcategory "${cleanLabel}" already exists under ${selectedMainCategory.name}.`);
       return;
     }
 
-    setSavingCakeTab(true);
+    const targetSlug = selectedMainCategory.storefrontSlug || selectedMainCategory.slug;
+    setSavingSubTab(true);
     try {
-      const isEdit = Boolean(editingCakeTab);
+      const isEdit = Boolean(editingSubTab);
       const res = await fetch("/api/admin/category-tabs", {
         method: isEdit ? "PUT" : "POST",
         credentials: "include",
@@ -321,44 +377,54 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         body: JSON.stringify(
           isEdit
             ? {
-                id: editingCakeTab!.id,
+                id: editingSubTab!.id,
                 label: cleanLabel,
-                keywords: cakeTabKeywordsInput.trim(),
+                description: tabDescriptionInput.trim(),
+                keywords: tabKeywordsInput.trim(),
               }
             : {
-                category_id: "cat-cakes",
-                category_slug: "cakes",
+                category_id: selectedMainCategory.id,
+                category_slug: targetSlug,
                 label: cleanLabel,
-                keywords: cakeTabKeywordsInput.trim(),
-                display_order: cakeTabs.length + 1,
+                description: tabDescriptionInput.trim(),
+                keywords: tabKeywordsInput.trim(),
+                display_order: subTabs.length + 1,
               }
         ),
       });
       const data = await res.json().catch(() => ({}));
       if (!data.success) {
-        setCakeTabError(data.error || "Failed to save cake category.");
+        setSubTabError(data.error || "Failed to save subcategory.");
         return;
       }
       setSuccessMsg(
-        `✓ Cake category '${cleanLabel}' ${isEdit ? "updated" : "added"} successfully`
+        `✓ Subcategory '${cleanLabel}' under '${selectedMainCategory.name}' ${isEdit ? "updated" : "added"} successfully`
       );
       setTimeout(() => setSuccessMsg(null), 4000);
-      setEditingCakeTab(null);
-      setCakeTabNameInput("");
-      setCakeTabKeywordsInput("");
-      await fetchCakeTabs();
-      notifyCakeTabsUpdated();
+      setEditingSubTab(null);
+      setTabNameInput("");
+      setTabDescriptionInput("");
+      setTabKeywordsInput("");
+      await fetchSubTabs();
+      notifySubTabsUpdated(targetSlug);
     } catch {
-      setCakeTabError("Network error saving cake category.");
+      setSubTabError("Network error saving subcategory.");
     } finally {
-      setSavingCakeTab(false);
+      setSavingSubTab(false);
     }
   };
 
-  const handleDeleteCakeTab = async (tab: FilterTabRecord) => {
+  const handleDeleteSubTab = async (tab: FilterTabRecord) => {
     if (tab.tab_id === "all") return;
-    if (!window.confirm(`Delete cake category "${tab.label}"?`)) return;
-    setCakeTabError(null);
+    if (
+      !window.confirm(
+        `Delete subcategory "${tab.label}" from "${selectedMainCategory.name}"?\n\nAssociated products will NOT be deleted and will stay available under "${selectedMainCategory.name} -> All Items".`
+      )
+    ) {
+      return;
+    }
+    setSubTabError(null);
+    const targetSlug = selectedMainCategory.storefrontSlug || selectedMainCategory.slug;
     try {
       const res = await fetch(`/api/admin/category-tabs?id=${encodeURIComponent(tab.id)}`, {
         method: "DELETE",
@@ -367,20 +433,23 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
       });
       const data = await res.json().catch(() => ({}));
       if (!data.success) {
-        setCakeTabError(data.error || "Failed to delete cake category.");
+        setSubTabError(data.error || "Failed to delete subcategory.");
         return;
       }
-      setSuccessMsg(`✓ Cake category '${tab.label}' deleted successfully`);
-      setTimeout(() => setSuccessMsg(null), 4000);
-      if (editingCakeTab?.id === tab.id) {
-        setEditingCakeTab(null);
-        setCakeTabNameInput("");
-        setCakeTabKeywordsInput("");
+      setSuccessMsg(
+        data.message || `✓ Subcategory '${tab.label}' deleted safely without removing products`
+      );
+      setTimeout(() => setSuccessMsg(null), 4500);
+      if (editingSubTab?.id === tab.id) {
+        setEditingSubTab(null);
+        setTabNameInput("");
+        setTabDescriptionInput("");
+        setTabKeywordsInput("");
       }
-      await fetchCakeTabs();
-      notifyCakeTabsUpdated();
+      await fetchSubTabs();
+      notifySubTabsUpdated(targetSlug);
     } catch {
-      setCakeTabError("Network error deleting cake category.");
+      setSubTabError("Network error deleting subcategory.");
     }
   };
 
@@ -597,25 +666,46 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
                       <span>Edit</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleOpenDelete(c)}
-                      style={{
-                        padding: "6px 10px",
-                        borderRadius: 6,
-                        border: "1px solid #fecaca",
-                        background: "#fff",
-                        color: "#dc2626",
-                        fontSize: "0.8rem",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {isProtectedMainCategory(c) ? (
+                      <span
+                        title="Fixed main product category — cannot be deleted"
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: 6,
+                          border: "1px solid #e2e8f0",
+                          background: "#f8fafc",
+                          color: "#94a3b8",
+                          fontSize: "0.75rem",
+                          fontWeight: 600,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <Lock size={12} />
+                        <span>Fixed</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDelete(c)}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: 6,
+                          border: "1px solid #fecaca",
+                          background: "#fff",
+                          color: "#dc2626",
+                          fontSize: "0.8rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -624,7 +714,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         </table>
       </div>
 
-      {/* Dynamic Cake Categories (Storefront Filter Tabs) Section */}
+      {/* Dynamic Subcategory Management (All 5 Fixed Main Categories) */}
       <div
         style={{
           marginTop: 28,
@@ -637,21 +727,20 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
           <div>
             <h3 style={{ fontFamily: "var(--font-serif)", color: "#831843", fontSize: "1.15rem", margin: "0 0 2px" }}>
-              Cake Categories (Frontend Filter Tabs)
+              Subcategory Management (Frontend Filter Tabs)
             </h3>
             <p style={{ margin: 0, fontSize: "0.82rem", color: "#64748b" }}>
-              Add, rename, or delete cake filter categories displayed on the Cakes page.
+              Select a main category to add, edit, or delete subcategories displayed dynamically on the storefront.
             </p>
           </div>
           <button
             type="button"
             onClick={() => {
-              const cakeCat = categories.find((c) => c.slug === "cakes" || c.id === "cat-cakes") || {
-                id: "cat-cakes",
-                name: "Cakes",
-                slug: "cakes",
-              };
-              setFilterTabsModalCategory(cakeCat);
+              setFilterTabsModalCategory({
+                id: selectedMainCategory.id,
+                name: selectedMainCategory.name,
+                slug: selectedMainCategory.storefrontSlug || selectedMainCategory.slug,
+              });
             }}
             style={{
               padding: "7px 14px",
@@ -668,8 +757,42 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
           </button>
         </div>
 
+        {/* 5 Fixed Main Category Selector */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+          {FIXED_MAIN_CATEGORIES.map((mainCat) => {
+            const isSelected = selectedMainCategory.id === mainCat.id || selectedMainId === mainCat.id;
+            return (
+              <button
+                key={mainCat.id}
+                type="button"
+                onClick={() => {
+                  setSelectedMainId(mainCat.id);
+                  setEditingSubTab(null);
+                  setTabNameInput("");
+                  setTabDescriptionInput("");
+                  setTabKeywordsInput("");
+                  setSubTabError(null);
+                }}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: 999,
+                  border: isSelected ? "1px solid #db2777" : "1px solid #fbcfe8",
+                  background: isSelected ? "#db2777" : "#ffffff",
+                  color: isSelected ? "#ffffff" : "#831843",
+                  fontSize: "0.82rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {mainCat.name}
+              </button>
+            );
+          })}
+        </div>
+
         <form
-          onSubmit={handleSaveCakeTab}
+          onSubmit={handleSaveSubTab}
           style={{
             display: "flex",
             flexWrap: "wrap",
@@ -680,11 +803,21 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         >
           <input
             type="text"
-            placeholder="Category name (e.g. Celebration Cake, Red Velvet)"
-            value={cakeTabNameInput}
-            onChange={(e) => setCakeTabNameInput(e.target.value)}
+            placeholder={`New ${selectedMainCategory.name} subcategory (e.g. ${
+              selectedMainCategory.slug.includes("bouquet")
+                ? "Lilies"
+                : selectedMainCategory.slug.includes("basket")
+                  ? "Rose Basket"
+                  : selectedMainCategory.slug.includes("cake")
+                    ? "Celebration Cake"
+                    : selectedMainCategory.slug.includes("wreath")
+                      ? "Sympathy Wreath"
+                      : "Centrepiece"
+            })`}
+            value={tabNameInput}
+            onChange={(e) => setTabNameInput(e.target.value)}
             style={{
-              flex: "1 1 220px",
+              flex: "1 1 200px",
               padding: "9px 12px",
               borderRadius: 8,
               border: "1px solid #f472b6",
@@ -694,11 +827,25 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
           />
           <input
             type="text"
-            placeholder="Match keywords (optional, e.g. celebration, red velvet)"
-            value={cakeTabKeywordsInput}
-            onChange={(e) => setCakeTabKeywordsInput(e.target.value)}
+            placeholder="Description (optional)"
+            value={tabDescriptionInput}
+            onChange={(e) => setTabDescriptionInput(e.target.value)}
             style={{
-              flex: "1 1 220px",
+              flex: "1 1 200px",
+              padding: "9px 12px",
+              borderRadius: 8,
+              border: "1px solid #e2e8f0",
+              background: "#ffffff",
+              fontSize: "0.88rem",
+            }}
+          />
+          <input
+            type="text"
+            placeholder="Match keywords (optional)"
+            value={tabKeywordsInput}
+            onChange={(e) => setTabKeywordsInput(e.target.value)}
+            style={{
+              flex: "1 1 180px",
               padding: "9px 12px",
               borderRadius: 8,
               border: "1px solid #e2e8f0",
@@ -708,7 +855,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
           />
           <button
             type="submit"
-            disabled={savingCakeTab}
+            disabled={savingSubTab}
             style={{
               padding: "9px 16px",
               borderRadius: 8,
@@ -723,17 +870,18 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
               gap: 6,
             }}
           >
-            {editingCakeTab ? <Check size={15} /> : <Plus size={15} />}
-            <span>{savingCakeTab ? "Saving..." : editingCakeTab ? "Update Category" : "Add Cake Category"}</span>
+            {editingSubTab ? <Check size={15} /> : <Plus size={15} />}
+            <span>{savingSubTab ? "Saving..." : editingSubTab ? "Update Subcategory" : "Add Subcategory"}</span>
           </button>
-          {editingCakeTab && (
+          {editingSubTab && (
             <button
               type="button"
               onClick={() => {
-                setEditingCakeTab(null);
-                setCakeTabNameInput("");
-                setCakeTabKeywordsInput("");
-                setCakeTabError(null);
+                setEditingSubTab(null);
+                setTabNameInput("");
+                setTabDescriptionInput("");
+                setTabKeywordsInput("");
+                setSubTabError(null);
               }}
               style={{
                 padding: "9px 12px",
@@ -751,24 +899,25 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
           )}
         </form>
 
-        {cakeTabError && (
+        {subTabError && (
           <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "0.82rem", fontWeight: 600 }}>
-            {cakeTabError}
+            {subTabError}
           </div>
         )}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {cakeTabsLoading ? (
-            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>Loading cake categories...</span>
-          ) : cakeTabs.length === 0 ? (
-            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>No cake categories found.</span>
+          {subTabsLoading ? (
+            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>Loading {selectedMainCategory.name} subcategories...</span>
+          ) : subTabs.length === 0 ? (
+            <span style={{ fontSize: "0.84rem", color: "#64748b" }}>No subcategories found for {selectedMainCategory.name}.</span>
           ) : (
-            cakeTabs.map((tab) => {
+            subTabs.map((tab) => {
               const isAll = tab.tab_id === "all";
-              const isBeingEdited = editingCakeTab?.id === tab.id;
+              const isBeingEdited = editingSubTab?.id === tab.id;
               return (
                 <div
                   key={tab.id}
+                  title={tab.description || undefined}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -784,14 +933,30 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
                   }}
                 >
                   <span>{tab.label}</span>
+                  {tab.description && (
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 500,
+                        color: isBeingEdited ? "#fce7f3" : "#64748b",
+                        maxWidth: 160,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      · {tab.description}
+                    </span>
+                  )}
                   <button
                     type="button"
                     title={`Edit "${tab.label}"`}
                     onClick={() => {
-                      setEditingCakeTab(tab);
-                      setCakeTabNameInput(tab.label);
-                      setCakeTabKeywordsInput(tab.keywords || "");
-                      setCakeTabError(null);
+                      setEditingSubTab(tab);
+                      setTabNameInput(tab.label);
+                      setTabDescriptionInput(tab.description || "");
+                      setTabKeywordsInput(tab.keywords || "");
+                      setSubTabError(null);
                     }}
                     style={{
                       background: "none",
@@ -808,7 +973,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
                     <button
                       type="button"
                       title={`Delete "${tab.label}"`}
-                      onClick={() => handleDeleteCakeTab(tab)}
+                      onClick={() => handleDeleteSubTab(tab)}
                       style={{
                         background: "none",
                         border: "none",
@@ -1119,7 +1284,7 @@ export default function CategoryManager({ categories, onRefresh, onManageOrder }
         category={filterTabsModalCategory}
         isOpen={!!filterTabsModalCategory}
         onClose={() => setFilterTabsModalCategory(null)}
-        onUpdated={fetchCakeTabs}
+        onUpdated={fetchSubTabs}
       />
     </div>
   );

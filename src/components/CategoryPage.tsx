@@ -8,17 +8,14 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Product } from "@/data/catalog";
 
-const DEFAULT_FILTER_TABS = [
+const DEFAULT_FILTER_TABS: FilterTabItem[] = [
   { id: "all", label: "All Items" },
-  { id: "birthday", label: "Birthday" },
-  { id: "anniversary", label: "Anniversary" },
-  { id: "flowers-in-boxes", label: "Flowers in Boxes" },
-  { id: "handcrafted-baskets", label: "Handcrafted Baskets" },
 ];
 
 export interface FilterTabItem {
   id: string;
   label: string;
+  description?: string;
   keywords?: string | string[];
 }
 
@@ -45,15 +42,25 @@ export default function CategoryPage({
   flowerCategory,
   isError = false,
 }: CategoryPageProps) {
-  const [tabs, setTabs] = useState<FilterTabItem[]>(
-    filterTabs && filterTabs.length > 0 ? filterTabs : DEFAULT_FILTER_TABS
+  const sanitizeCategoryTabs = React.useCallback(
+    (rawTabs: FilterTabItem[]) => {
+      if (categorySlug === "flower-bouquets") {
+        return rawTabs.filter((t) => t.id.toLowerCase() !== "birthday" && t.label.toLowerCase() !== "birthday");
+      }
+      return rawTabs;
+    },
+    [categorySlug]
+  );
+
+  const [tabs, setTabs] = useState<FilterTabItem[]>(() =>
+    sanitizeCategoryTabs(filterTabs && filterTabs.length > 0 ? filterTabs : DEFAULT_FILTER_TABS)
   );
 
   useEffect(() => {
     if (filterTabs && filterTabs.length > 0) {
-      setTabs(filterTabs);
+      setTabs(sanitizeCategoryTabs(filterTabs));
     }
-  }, [filterTabs]);
+  }, [filterTabs, sanitizeCategoryTabs]);
 
   const fetchClientTabs = React.useCallback(() => {
     if (!categorySlug) return;
@@ -64,11 +71,11 @@ export default function CategoryPage({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.success && Array.isArray(data.tabs) && data.tabs.length > 0) {
-          setTabs(data.tabs);
+          setTabs(sanitizeCategoryTabs(data.tabs));
         }
       })
       .catch(() => {});
-  }, [categorySlug]);
+  }, [categorySlug, sanitizeCategoryTabs]);
 
   useEffect(() => {
     fetchClientTabs();
@@ -138,15 +145,24 @@ export default function CategoryPage({
             setActiveFilterId(found.id);
             return;
           } else {
-            const cleanLabel = rawParam
-              .split(/[-_ ]+/)
-              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-              .join(" ");
-            setTabs((prev) => {
-              if (prev.some((t) => t.id.toLowerCase() === rawParam)) return prev;
-              return [...prev, { id: rawParam, label: cleanLabel }];
-            });
-            setActiveFilterId(rawParam);
+            // Do not dynamically re-add removed or unknown tabs (e.g. ?tab=birthday on flower-bouquets)
+            if (categorySlug === "flower-bouquets" && cleanParam === "birthday") {
+              setActiveFilterId("all");
+              return;
+            }
+            if (!categorySlug && rawParam !== "birthday") {
+              const cleanLabel = rawParam
+                .split(/[-_ ]+/)
+                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(" ");
+              setTabs((prev) => {
+                if (prev.some((t) => t.id.toLowerCase() === rawParam)) return prev;
+                return [...prev, { id: rawParam, label: cleanLabel }];
+              });
+              setActiveFilterId(rawParam);
+              return;
+            }
+            setActiveFilterId("all");
             return;
           }
         }
@@ -313,7 +329,7 @@ export default function CategoryPage({
           if (matchesKeyword) return true;
         }
 
-        if (f === "birthday")
+        if (f === "birthday" && categorySlug !== "flower-bouquets")
           return (
             p.id !== "bouquet-sunshine-orchids" &&
             !text.includes("sunshine & orchids") &&
@@ -618,6 +634,7 @@ export default function CategoryPage({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    title={tab.description || undefined}
                     className={`${styles.filterPill} ${isActive ? styles.filterPillActive : ""
                       }`}
                     onClick={() => handleTabClick(tab.id)}

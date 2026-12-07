@@ -6,6 +6,7 @@ export interface CategoryFilterTabItem {
   category_id?: string;
   category_slug?: string;
   label: string;
+  description?: string | null;
   keywords?: string | null;
   display_order?: number;
   active?: number;
@@ -24,7 +25,6 @@ const DEFAULT_FALLBACK_TABS: Record<string, { id: string; label: string; keyword
     { id: "orchids", label: "Orchids", keywords: "orchid, orchids" },
     { id: "carnations", label: "Carnations", keywords: "carnation, carnations" },
     { id: "sunflowers", label: "Sunflowers", keywords: "sunflower, sunflowers" },
-    { id: "birthday", label: "Birthday", keywords: "birthday" },
   ],
   "flower-baskets": [
     { id: "all", label: "All Items" },
@@ -70,7 +70,7 @@ export async function getCategoryFilterTabs(rawSlug: string) {
 
   try {
     const rows = await sql`
-      SELECT id, tab_id, label, keywords, display_order, active 
+      SELECT id, tab_id, label, description, keywords, display_order, active 
       FROM category_filter_tabs 
       WHERE (
         category_slug = ${cleanSlug} OR
@@ -88,20 +88,19 @@ export async function getCategoryFilterTabs(rawSlug: string) {
     `;
 
     if (rows && rows.length > 0) {
-      return rows.map((r: any) => ({
-        id: r.tab_id || r.id,
-        label: r.label,
-        keywords: r.keywords || undefined,
-      }));
+      return rows
+        .filter((r: any) => !(cleanSlug === "flower-bouquets" && String(r.tab_id || "").toLowerCase() === "birthday"))
+        .map((r: any) => ({
+          id: r.tab_id || r.id,
+          label: r.label,
+          description: r.description || undefined,
+          keywords: r.keywords || undefined,
+        }));
     }
   } catch (error) {
     console.error(`Error fetching category filter tabs for ${cleanSlug}:`, error);
   }
 
   // Return fallback defaults
-  return DEFAULT_FALLBACK_TABS[cleanSlug] || [
-    { id: "all", label: "All Items" },
-    { id: "birthday", label: "Birthday" },
-    { id: "anniversary", label: "Anniversary" },
-  ];
+  return DEFAULT_FALLBACK_TABS[cleanSlug] || [{ id: "all", label: "All Items" }];
 }

@@ -60,6 +60,35 @@ export async function PUT(
     }
     const category = existingCats[0];
 
+    const protectedMainKeys = new Set([
+      "cat-flower-bouquet",
+      "cat-flower-basket",
+      "cat-cakes",
+      "cat-table-decor",
+      "cat-wreath",
+      "flower-bouquet",
+      "flower-bouquets",
+      "flower-basket",
+      "flower-baskets",
+      "cakes",
+      "cake",
+      "table-decor",
+      "wreath",
+      "wreaths",
+    ]);
+    if (
+      protectedMainKeys.has(String(category.id || "").toLowerCase()) ||
+      protectedMainKeys.has(String(category.slug || "").toLowerCase())
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Main category '${category.name}' is fixed and cannot be deleted. You can manage its subcategories instead.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const updates: string[] = [];
     const values: any[] = [];
 
@@ -147,6 +176,35 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: "Category not found" }, { status: 404 });
     }
     const category = existingCats[0];
+
+    const protectedMainKeys = new Set([
+      "cat-flower-bouquet",
+      "cat-flower-basket",
+      "cat-cakes",
+      "cat-table-decor",
+      "cat-wreath",
+      "flower-bouquet",
+      "flower-bouquets",
+      "flower-basket",
+      "flower-baskets",
+      "cakes",
+      "cake",
+      "table-decor",
+      "wreath",
+      "wreaths",
+    ]);
+    if (
+      protectedMainKeys.has(String(category.id || "").toLowerCase()) ||
+      protectedMainKeys.has(String(category.slug || "").toLowerCase())
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Main category '${category.name}' is fixed and cannot be deleted. You can manage its subcategories instead.`,
+        },
+        { status: 400 }
+      );
+    }
 
     // Dependency check: prevent deleting categories that contain products
     const prodCountRes = await sql`

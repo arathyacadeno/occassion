@@ -67,20 +67,21 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { category_id, category_slug, label, keywords, display_order } = body;
+    const { category_id, category_slug, label, description, keywords, display_order } = body;
 
     if (!label || !label.trim()) {
-      return NextResponse.json({ success: false, error: "Category name is required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Subcategory name is required" }, { status: 400 });
     }
 
     const { canonical, slugs, ids } = getCategorySlugVariants(category_slug, category_id);
     const catSlug = canonical || normalizeCategorySlugForTabs(category_id || "cakes");
     const catId = category_id || `cat-${catSlug}`;
     const cleanLabel = label.trim();
+    const cleanDescription = description ? String(description).trim() : null;
     const tabId = cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
     if (!tabId) {
-      return NextResponse.json({ success: false, error: "Category name must contain letters or numbers" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Subcategory name must contain letters or numbers" }, { status: 400 });
     }
 
     // Prevent duplicate category/tab names within the same category
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     `;
     if (duplicateCheck && duplicateCheck.length > 0) {
       return NextResponse.json(
-        { success: false, error: `Category "${cleanLabel}" already exists.` },
+        { success: false, error: `Subcategory "${cleanLabel}" already exists.` },
         { status: 409 }
       );
     }
@@ -112,9 +113,9 @@ export async function POST(req: NextRequest) {
 
     const inserted = await sql`
       INSERT INTO category_filter_tabs (
-        id, category_id, category_slug, label, tab_id, keywords, display_order, active
+        id, category_id, category_slug, label, tab_id, description, keywords, display_order, active
       ) VALUES (
-        ${id}, ${catId}, ${catSlug}, ${cleanLabel}, ${tabId}, ${keywords ? keywords.trim() : null}, ${order}, 1
+        ${id}, ${catId}, ${catSlug}, ${cleanLabel}, ${tabId}, ${cleanDescription}, ${keywords ? keywords.trim() : cleanLabel.toLowerCase()}, ${order}, 1
       )
       RETURNING *
     `;
@@ -123,7 +124,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Category "${cleanLabel}" added successfully!`,
+      message: `Subcategory "${cleanLabel}" added successfully!`,
       tab: inserted[0],
     });
   } catch (error: any) {
@@ -161,20 +162,20 @@ export async function PUT(req: NextRequest) {
     }
 
     // Single tab update
-    const { id, label, keywords, display_order, active } = body;
+    const { id, label, description, keywords, display_order, active } = body;
     if (!id) {
-      return NextResponse.json({ success: false, error: "Missing category tab id" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Missing subcategory id" }, { status: 400 });
     }
 
     const existing = await sql`SELECT * FROM category_filter_tabs WHERE id = ${id} LIMIT 1`;
     if (!existing || existing.length === 0) {
-      return NextResponse.json({ success: false, error: "Category not found" }, { status: 404 });
+      return NextResponse.json({ success: false, error: "Subcategory not found" }, { status: 404 });
     }
 
     const current = existing[0];
     const cleanLabel = label !== undefined && label !== null ? label.trim() : current.label;
     if (!cleanLabel) {
-      return NextResponse.json({ success: false, error: "Category name cannot be empty" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Subcategory name cannot be empty" }, { status: 400 });
     }
 
     const tabId = current.tab_id === "all"
@@ -182,7 +183,7 @@ export async function PUT(req: NextRequest) {
       : (label !== undefined ? cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") : current.tab_id);
 
     if (!tabId) {
-      return NextResponse.json({ success: false, error: "Category name must contain letters or numbers" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Subcategory name must contain letters or numbers" }, { status: 400 });
     }
 
     // Prevent duplicate names in the same category
@@ -196,11 +197,15 @@ export async function PUT(req: NextRequest) {
     `;
     if (duplicateCheck && duplicateCheck.length > 0) {
       return NextResponse.json(
-        { success: false, error: `Category "${cleanLabel}" already exists.` },
+        { success: false, error: `Subcategory "${cleanLabel}" already exists.` },
         { status: 409 }
       );
     }
 
+    const cleanDescription =
+      description !== undefined
+        ? (description ? String(description).trim() : null)
+        : (current.description ?? null);
     const cleanKeywords = keywords !== undefined ? (keywords ? keywords.trim() : null) : current.keywords;
     const finalOrder = display_order !== undefined && !isNaN(Number(display_order))
       ? Number(display_order)
@@ -214,6 +219,7 @@ export async function PUT(req: NextRequest) {
       SET 
         label = ${cleanLabel},
         tab_id = ${tabId},
+        description = ${cleanDescription},
         keywords = ${cleanKeywords},
         display_order = ${finalOrder},
         active = ${finalActive},
@@ -283,21 +289,70 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Prevent deleting the primary 'all' tab
-    const target = await sql`SELECT tab_id, label, category_slug FROM category_filter_tabs WHERE id = ${id}`;
+    const target = await sql`SELECT tab_id, label, category_slug, category_id FROM category_filter_tabs WHERE id = ${id}`;
     if (!target || target.length === 0) {
-      return NextResponse.json({ success: false, error: "Category not found" }, { status: 404 });
+      return NextResponse.json({ success: false, error: "Subcategory not found" }, { status: 404 });
     }
-    if (target[0]?.tab_id === "all") {
+    const tabRecord = target[0];
+    if (tabRecord?.tab_id === "all") {
       return NextResponse.json({ success: false, error: 'Cannot delete the default "All Items" tab' }, { status: 400 });
     }
 
     await sql`DELETE FROM category_filter_tabs WHERE id = ${id}`;
 
-    revalidateCategoryPages(target[0]?.category_slug);
+    // Safely unlink the deleted subcategory tag from associated products WITHOUT deleting any products
+    let unlinkedProductCount = 0;
+    try {
+      const targetTabId = String(tabRecord.tab_id || "").toLowerCase().trim();
+      const targetLabel = String(tabRecord.label || "").toLowerCase().trim();
+      const targetLabelSlug = targetLabel.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const keysToRemove = new Set([targetTabId, targetLabel, targetLabelSlug].filter(Boolean));
+
+      if (keysToRemove.size > 0) {
+        const candidateProducts = await sql`
+          SELECT id, attributes FROM products
+          WHERE attributes IS NOT NULL
+            AND (
+              attributes ILIKE ${`%${targetTabId}%`}
+              OR attributes ILIKE ${`%${targetLabel}%`}
+            )
+        `;
+        for (const prod of candidateProducts || []) {
+          try {
+            const attrs = JSON.parse(prod.attributes || "{}");
+            if (Array.isArray(attrs.filterCategories)) {
+              const filtered = attrs.filterCategories.filter((fc: string) => {
+                const norm = String(fc || "").toLowerCase().trim();
+                const slugNorm = norm.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+                return !keysToRemove.has(norm) && !keysToRemove.has(slugNorm);
+              });
+              if (filtered.length !== attrs.filterCategories.length) {
+                attrs.filterCategories = filtered;
+                await sql`
+                  UPDATE products
+                  SET attributes = ${JSON.stringify(attrs)}, updated_at = ${new Date().toISOString()}
+                  WHERE id = ${prod.id}
+                `;
+                unlinkedProductCount += 1;
+              }
+            }
+          } catch {
+            // Skip malformed product attributes JSON
+          }
+        }
+      }
+    } catch (unlinkErr) {
+      console.warn("Non-blocking cleanup error unlinking deleted subcategory from products:", unlinkErr);
+    }
+
+    revalidateCategoryPages(tabRecord?.category_slug);
 
     return NextResponse.json({
       success: true,
-      message: "Category deleted successfully",
+      unlinkedProductCount,
+      message: unlinkedProductCount > 0
+        ? `Subcategory "${tabRecord.label}" deleted safely (${unlinkedProductCount} associated product(s) kept intact under their main category).`
+        : `Subcategory "${tabRecord.label}" deleted successfully.`,
     });
   } catch (error: any) {
     console.error("DELETE /api/admin/category-tabs error:", error);
