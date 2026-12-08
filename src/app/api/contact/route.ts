@@ -43,22 +43,47 @@ export async function POST(req: Request) {
       VALUES (${inquiryId}, ${cleanName}, ${cleanEmail}, ${cleanPhone}, ${cleanSubject}, ${cleanMessage}, ${createdAt})
     `;
 
-    // 2. Dispatch email notification to owner (occassions.flowers@gmail.com)
+    // 2. Dispatch email notification to live Occasions store email (e.g. occassions.flowers@gmail.com)
+    let emailSent = false;
+    let emailError: string | undefined;
     try {
-      await sendContactNotification({
+      const emailResult = await sendContactNotification({
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
         subject: cleanSubject,
         message: cleanMessage,
       });
-    } catch (emailErr) {
+      emailSent = Boolean(emailResult?.success);
+      if (!emailSent) {
+        emailError = emailResult?.error || "Email delivery failed";
+        console.error("[Contact API] Notification dispatch failed:", emailError);
+      }
+    } catch (emailErr: any) {
+      emailError = emailErr?.message || "Email dispatch exception";
       console.error("Error dispatching contact email:", emailErr);
+    }
+
+    if (!emailSent) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Your inquiry was saved, but we could not forward it to our email right now. Please WhatsApp or call us directly.",
+          inquiryId,
+          emailSent: false,
+          emailError,
+        },
+        { status: 502 }
+      );
     }
 
     return NextResponse.json({
       success: true,
-      message: "Thank you for reaching out! Our floral team in Calicut has received your message and will respond shortly.",
+      inquiryId,
+      emailSent: true,
+      message:
+        "Thank you for reaching out! Your message has been sent to Occasions, and our floral team in Calicut will respond shortly.",
     });
   } catch (error: any) {
     console.error("Contact API error:", error);

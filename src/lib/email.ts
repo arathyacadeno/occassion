@@ -14,14 +14,23 @@ import {
   OrderEmailData,
   OrderEmailItem,
 } from "./emailTemplates";
-import { getStoreFaviconUrl } from "./storeSettingsServer";
+import { getStoreBrandingSettings, getStoreFaviconUrl } from "./storeSettingsServer";
 
 export type { OrderEmailData, OrderEmailItem };
 
 // Centralized configuration
 const DEFAULT_SENDER = "Occasions <noreply@occasionswithflowers.com>";
-export const STORE_SUPPORT_EMAIL = "occasionswithflowers@gmail.com";
-export const STORE_OWNER_EMAIL = (process.env.OWNER_EMAIL || "occasionswithflowers@gmail.com").trim();
+export const STORE_SUPPORT_EMAIL = (
+  process.env.OWNER_EMAIL ||
+  process.env.EMAIL_USER ||
+  "occassions.flowers@gmail.com"
+).trim();
+export const STORE_OWNER_EMAIL = (
+  process.env.OWNER_EMAIL ||
+  process.env.ADMIN_EMAIL ||
+  process.env.EMAIL_USER ||
+  "occassions.flowers@gmail.com"
+).trim();
 const EMAIL_ADDRESS_REGEX = /^[^\s@<>()\[\]]+@[^\s@<>()\[\]]+\.[^\s@<>()\[\]]+$/;
 
 function sanitizeSingleLine(value: string): string {
@@ -373,7 +382,17 @@ export async function sendContactNotification({
   subject?: string;
   message: string;
 }) {
-  const recipient = STORE_OWNER_EMAIL;
+  let dbStoreEmail = "";
+  try {
+    const branding = await getStoreBrandingSettings();
+    if (branding?.store_email && isValidEmailAddress(branding.store_email)) {
+      dbStoreEmail = branding.store_email.trim();
+    }
+  } catch {
+    dbStoreEmail = "";
+  }
+
+  const recipient = dbStoreEmail || STORE_OWNER_EMAIL;
   const inquirySubject = subject ? sanitizeSingleLine(subject) : "General Website Inquiry";
   const html = contactNotificationHtml({
     name,
@@ -383,12 +402,14 @@ export async function sendContactNotification({
     message,
   });
 
-  return sendEmail({
+  const result = await sendEmail({
     to: recipient,
     subject: `[Contact Inquiry] ${sanitizeSingleLine(name)} - ${inquirySubject}`,
     html,
     replyTo: email,
   });
+
+  return { ...result, recipient };
 }
 
 // Track recently dispatched order notifications in-memory to prevent rapid duplicate bursts

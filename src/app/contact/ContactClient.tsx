@@ -21,9 +21,9 @@ export const CONTACT_CONFIG = {
     raw: "+919447446008",
   },
   email: {
-    display: "occasions.flowers@gmail.com",
+    display: "occassions.flowers@gmail.com",
     referenceDisplay: "occassions.flowers@gmail.com",
-    mailto: "mailto:occasions.flowers@gmail.com",
+    mailto: "mailto:occassions.flowers@gmail.com",
   },
   workingHours: [
     { day: "Monday — Saturday", hours: "09:00 AM — 6:30 PM" },
@@ -158,7 +158,7 @@ export default function ContactClient() {
             Flower Shop Contact Calicut
           </h1>
           <p className={styles.pageSubtitle}>
-            Looking for a premier flower shop near me Calicut? View our address Kozhikode flower shop below, submit your decoration enquiry Calicut, or WhatsApp order flowers Calicut for prompt assistance.
+            Looking for a flower shop in Calicut? Explore beautiful bouquets, floral arrangements, and customized decorations. Enquire or order flowers via WhatsApp.
           </p>
         </section>
 
@@ -200,9 +200,8 @@ export default function ContactClient() {
                       placeholder=""
                       required
                       aria-required="true"
-                      className={`${styles.pillInput} ${
-                        errors.name ? styles.inputError : ""
-                      }`}
+                      className={`${styles.pillInput} ${errors.name ? styles.inputError : ""
+                        }`}
                       disabled={isSubmitting}
                     />
                     {errors.name && (
@@ -226,9 +225,8 @@ export default function ContactClient() {
                       placeholder=""
                       required
                       aria-required="true"
-                      className={`${styles.pillInput} ${
-                        errors.email ? styles.inputError : ""
-                      }`}
+                      className={`${styles.pillInput} ${errors.email ? styles.inputError : ""
+                        }`}
                       disabled={isSubmitting}
                     />
                     {errors.email && (
@@ -253,9 +251,8 @@ export default function ContactClient() {
                     required
                     aria-required="true"
                     rows={6}
-                    className={`${styles.messageTextarea} ${
-                      errors.message ? styles.inputError : ""
-                    }`}
+                    className={`${styles.messageTextarea} ${errors.message ? styles.inputError : ""
+                      }`}
                     disabled={isSubmitting}
                   />
                   {errors.message && (
