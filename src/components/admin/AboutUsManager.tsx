@@ -416,7 +416,7 @@ export default function AboutUsManager() {
               value={content.story.description}
               onChange={(description) => updateStory("description", description)}
               multiline
-              rows={14}
+              rows={6}
               large
             />
           </div>
