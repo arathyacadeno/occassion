@@ -36,8 +36,8 @@ export interface CompletedOrder {
   unitPrice: number;
   mobileNumber: string;
   paymentMethod: string;
-  paymentStatus: "success" | "pending" | "failed";
-  orderStatus: "pending_payment" | "confirmed" | "delivered" | "cancelled";
+  paymentStatus: "success" | "pending" | "failed" | "refunded";
+  orderStatus: string;
   createdAt: string;
   estimatedDelivery: string;
   items?: CheckoutItem[];

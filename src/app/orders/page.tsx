@@ -113,9 +113,10 @@ function getOrderProductHref(order: CompletedOrder): string {
 
 export default function OrdersPage() {
   const { viewOrder } = useCheckout();
-  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, getAuthHeaders } = useAuth();
   const [dbOrders, setDbOrders] = useState<CompletedOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -124,17 +125,29 @@ export default function OrdersPage() {
 
   useEffect(() => {
     setDbOrders([]);
-    if (!isAuthenticated || !user?.id) {
+    setOrdersError(null);
+    if (!isAuthenticated) {
       setLoadingOrders(false);
       return;
     }
 
     setLoadingOrders(true);
-    fetch("/api/orders", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
+    fetch("/api/orders?customerOnly=true", {
+      credentials: "include",
+      headers: getAuthHeaders(),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || "Unable to load your orders.");
+        }
+        if (!data?.success || !Array.isArray(data.orders)) {
+          throw new Error(data?.error || "The orders response was invalid.");
+        }
+        return data;
+      })
       .then((data) => {
-        if (data && data.success && Array.isArray(data.orders)) {
-          const mapped: CompletedOrder[] = data.orders.map((o: any) => {
+        const mapped: CompletedOrder[] = data.orders.map((o: any) => {
             const firstItem = o.items?.[0];
             const pId = (firstItem?.product_id || "").toLowerCase().trim();
             const pImg = (firstItem?.product_image || "").trim();
@@ -214,10 +227,25 @@ export default function OrdersPage() {
             const isCOD = payMethodType.trim().toUpperCase() === "COD";
             const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
             const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
+            const isTerminalOrder =
+              rawOrdStatus === "cancelled" ||
+              rawOrdStatus === "delivered" ||
+              rawOrdStatus === "completed" ||
+              rawOrdStatus === "fulfilled";
             const isPayPending =
               !isCOD &&
               (rawPayStatus === "pending" || rawPayStatus === "failed") &&
-              rawOrdStatus !== "cancelled";
+              !isTerminalOrder;
+            const paymentStatus: CompletedOrder["paymentStatus"] =
+              rawPayStatus === "paid" ||
+              rawPayStatus === "success" ||
+              rawPayStatus === "captured"
+                ? "success"
+                : rawPayStatus === "failed"
+                  ? "failed"
+                  : rawPayStatus === "refunded"
+                    ? "refunded"
+                    : "pending";
 
             return {
               orderId: o.id,
@@ -233,32 +261,25 @@ export default function OrdersPage() {
               price: o.final_amount,
               unitPrice: orderItems[0].price || o.final_amount,
               mobileNumber: o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "",
-              paymentMethod: o.paymentMethod?.type || "Online Payment",
-              paymentStatus: rawPayStatus === "paid" ? "success" : rawPayStatus === "failed" ? "failed" : "pending",
-              orderStatus:
-                rawOrdStatus === "delivered"
-                  ? "delivered"
-                  : rawOrdStatus === "cancelled"
-                    ? "cancelled"
-                    : isPayPending
-                      ? "pending_payment"
-                      : "confirmed",
+              paymentMethod: payMethodType,
+              paymentStatus,
+              orderStatus: isPayPending ? "pending_payment" : rawOrdStatus,
               createdAt: o.created_at,
               estimatedDelivery: "Delivered to Calicut",
               items: orderItems,
             };
-          });
-          setDbOrders(mapped);
-        } else {
-          setDbOrders([]);
-        }
+        });
+        setDbOrders(mapped);
       })
       .catch((e) => {
         console.warn("Failed to fetch live orders", e);
         setDbOrders([]);
+        setOrdersError(
+          e instanceof Error ? e.message : "Unable to load your orders. Please try again."
+        );
       })
       .finally(() => setLoadingOrders(false));
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, getAuthHeaders]);
 
   const orders = dbOrders;
 
@@ -352,8 +373,42 @@ export default function OrdersPage() {
                 }
               );
 
-              const isConfirmed = order.orderStatus === "confirmed";
-              const isPaymentPending = order.orderStatus === "pending_payment" || order.paymentStatus === "pending";
+              const normalizedOrderStatus = String(order.orderStatus || "pending")
+                .toLowerCase()
+                .trim();
+              const isCOD = order.paymentMethod.trim().toUpperCase() === "COD";
+              const isTerminalOrder = [
+                "cancelled",
+                "delivered",
+                "completed",
+                "fulfilled",
+              ].includes(normalizedOrderStatus);
+              const isPaymentFailed =
+                !isCOD &&
+                order.paymentStatus === "failed" &&
+                !isTerminalOrder;
+              const isPaymentPending =
+                !isCOD &&
+                order.paymentStatus === "pending" &&
+                !isTerminalOrder;
+              const canRetryPayment = isPaymentPending || isPaymentFailed;
+              const displayOrderStatus = normalizedOrderStatus
+                .replace(/[_-]/g, " ")
+                .replace(/\b\w/g, (letter) => letter.toUpperCase());
+              const statusLabel = isPaymentFailed
+                ? "Payment Failed"
+                : isPaymentPending
+                  ? "Awaiting Payment · Payment Pending"
+                  : displayOrderStatus;
+              const paymentLabel = isCOD
+                ? "Cash on Delivery"
+                : order.paymentStatus === "failed"
+                  ? `Payment Failed (${order.paymentMethod})`
+                  : order.paymentStatus === "pending"
+                    ? `Payment Pending (${order.paymentMethod})`
+                    : order.paymentStatus === "refunded"
+                      ? "Payment Refunded"
+                      : `Payment Successful · Paid via ${order.paymentMethod}`;
 
               return (
                 <article key={order.orderId} className={styles.orderCard}>
@@ -371,7 +426,7 @@ export default function OrdersPage() {
                     </div>
 
                     <div className={styles.headerRight}>
-                      {isPaymentPending ? (
+                      {isPaymentPending || isPaymentFailed ? (
                         <span
                           style={{
                             display: "inline-flex",
@@ -381,20 +436,29 @@ export default function OrdersPage() {
                             borderRadius: 9999,
                             fontSize: "0.78rem",
                             fontWeight: 700,
-                            backgroundColor: "#FEF3C7",
-                            color: "#92400E",
-                            border: "1px solid #FDE68A",
+                            backgroundColor: isPaymentFailed ? "#FEE2E2" : "#FEF3C7",
+                            color: isPaymentFailed ? "#991B1B" : "#92400E",
+                            border: `1px solid ${isPaymentFailed ? "#FECACA" : "#FDE68A"}`,
                           }}
                         >
-                          <Clock size={13} /> Awaiting Payment · Payment Pending
-                        </span>
-                      ) : isConfirmed ? (
-                        <span className={styles.statusConfirmed}>
-                          <Clock size={13} /> Active / Confirmed
+                          {isPaymentFailed ? (
+                            <CreditCard size={13} />
+                          ) : (
+                            <Clock size={13} />
+                          )}
+                          {statusLabel}
                         </span>
                       ) : (
-                        <span className={styles.statusDelivered}>
-                          <CheckCircle2 size={13} /> Delivered
+                        <span
+                          className={
+                            ["cancelled", "delivered", "completed", "fulfilled"].includes(
+                              normalizedOrderStatus
+                            )
+                              ? styles.statusDelivered
+                              : styles.statusConfirmed
+                          }
+                        >
+                          <CheckCircle2 size={13} /> {statusLabel}
                         </span>
                       )}
                     </div>
@@ -445,10 +509,13 @@ export default function OrdersPage() {
                                   </p>
                                   <span className={styles.paymentTag}>
                                     <CreditCard size={13} />
-                                    {isPaymentPending
-                                      ? `Payment Pending (${order.paymentMethod})`
-                                      : `Paid via ${order.paymentMethod}`}
+                                    {paymentLabel}
                                   </span>
+                                  {isPaymentFailed && (
+                                    <p className={styles.itemSubtext}>
+                                      Payment was unsuccessful. Retry to complete this order.
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             ) : (
@@ -498,13 +565,15 @@ export default function OrdersPage() {
                               <ArrowRight size={15} />
                             </button>
 
-                            {isPaymentPending ? (
+                            {canRetryPayment ? (
                               <RetryPaymentLink
                                 orderId={order.orderId}
                                 amount={order.price}
                                 customerName={user?.name || ""}
                                 customerEmail={user?.email || ""}
                                 customerPhone={order.mobileNumber}
+                                authHeaders={getAuthHeaders()}
+                                buttonLabel={isPaymentFailed ? "Retry Payment" : "Complete Payment"}
                                 className={styles.trackOrderBtn}
                                 onPaymentComplete={() =>
                                   setDbOrders((current) =>
@@ -523,6 +592,11 @@ export default function OrdersPage() {
                                   )
                                 }
                               />
+                            ) : ordersError ? (
+                              <div className={styles.emptyStateCard}>
+                                <h2 className={styles.emptyTitle}>Unable to Load Orders</h2>
+                                <p className={styles.emptyDesc}>{ordersError}</p>
+                              </div>
                             ) : (
                               <Link
                                 href={`/track-order?id=${encodeURIComponent(order.orderId)}`}

@@ -193,9 +193,12 @@ export async function PATCH(
       }
 
       const failNotes = body.notes || "Payment failed or cancelled during transaction";
-      await sql`
+      const updatedRows = await sql`
         UPDATE orders
-        SET payment_status = 'pending',
+        SET payment_status = CASE
+              WHEN COALESCE(payment_status, '') = 'failed' THEN 'failed'
+              ELSE 'pending'
+            END,
             order_status = CASE
               WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
               ELSE order_status
@@ -207,13 +210,28 @@ export async function PATCH(
             updated_at = ${now}
         WHERE id = ${id}
           AND COALESCE(payment_status, '') != 'paid'
+        RETURNING payment_status, order_status
       `;
+      if (updatedRows.length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "The order payment status changed. Refresh the order before retrying.",
+          },
+          { status: 409 }
+        );
+      }
+      const updatedPaymentStatus = updatedRows[0].payment_status;
+      const updatedOrderStatus = updatedRows[0].order_status;
 
       return NextResponse.json({
         success: true,
-        message: "Order kept as Payment Pending for retry",
-        paymentStatus: "pending",
-        orderStatus: "pending_payment",
+        message:
+          updatedPaymentStatus === "failed"
+            ? "Payment failed. The existing order is available for retry."
+            : "Order kept as Payment Pending for retry",
+        paymentStatus: updatedPaymentStatus,
+        orderStatus: updatedOrderStatus,
       });
     }
 

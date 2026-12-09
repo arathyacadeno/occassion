@@ -40,6 +40,8 @@ interface RetryPaymentLinkProps {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
+  authHeaders: Record<string, string>;
+  buttonLabel: string;
   className: string;
   onPaymentComplete: () => void;
 }
@@ -50,6 +52,8 @@ export default function RetryPaymentLink({
   customerName,
   customerEmail,
   customerPhone,
+  authHeaders,
+  buttonLabel,
   className,
   onPaymentComplete,
 }: RetryPaymentLinkProps) {
@@ -63,7 +67,7 @@ export default function RetryPaymentLink({
     try {
       const orderResponse = await fetch("/api/payment/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders },
         credentials: "include",
         body: JSON.stringify({
           amount: Math.round(amount * 100),
@@ -116,7 +120,7 @@ export default function RetryPaymentLink({
           try {
             const verifyResponse = await fetch("/api/payment/verify", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", ...authHeaders },
               credentials: "include",
               body: JSON.stringify({
                 razorpay_order_id: paymentResponse.razorpay_order_id,
@@ -148,7 +152,7 @@ export default function RetryPaymentLink({
           "Transaction declined";
         fetch(`/api/orders/${orderId}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...authHeaders },
           credentials: "include",
           body: JSON.stringify({
             action: "fail",
@@ -173,12 +177,12 @@ export default function RetryPaymentLink({
     <Link
       href={`/track-order?id=${encodeURIComponent(orderId)}`}
       className={className}
-      title={`Complete payment for #${orderId}`}
+      title={`${buttonLabel} for #${orderId}`}
       onClick={handleClick}
       aria-busy={opening}
     >
       <Truck size={14} />
-      <span>{opening ? "Opening..." : "Complete Payment"}</span>
+      <span>{opening ? "Opening..." : buttonLabel}</span>
     </Link>
   );
 }

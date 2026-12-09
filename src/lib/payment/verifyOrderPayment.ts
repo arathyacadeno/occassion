@@ -290,7 +290,7 @@ export async function markOrderPaymentPaid(
 }
 
 /**
- * Keeps an unpaid order in Payment Pending state with failure details logged so the customer can retry.
+ * Records a gateway-confirmed failure while keeping the existing order available for retry.
  */
 export async function markOrderPaymentFailed(params: {
   orderId: string;
@@ -309,9 +309,9 @@ export async function markOrderPaymentFailed(params: {
     return false;
   }
 
-  await sql`
+  const updatedRows = await sql`
     UPDATE orders
-    SET payment_status = 'pending',
+    SET payment_status = 'failed',
         order_status = CASE
           WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
           ELSE order_status
@@ -324,7 +324,8 @@ export async function markOrderPaymentFailed(params: {
         updated_at = NOW()
     WHERE id = ${existing.id}
       AND COALESCE(payment_status, '') != 'paid'
+    RETURNING id
   `;
 
-  return true;
+  return updatedRows.length > 0;
 }

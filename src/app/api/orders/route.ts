@@ -30,6 +30,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const rawOrderId = searchParams.get("id");
     const completedOnly = searchParams.get("completedOnly") === "true";
+    const customerOnly = searchParams.get("customerOnly") === "true";
 
     // If query by orderId directly (for tracking / thank-you)
     if (rawOrderId) {
@@ -116,7 +117,13 @@ export async function GET(request: Request) {
     }
 
     let neonOrders: any[];
-    if (completedOnly && auth.role === "admin") {
+    if (customerOnly) {
+      neonOrders = await sql`
+        SELECT * FROM orders
+        WHERE user_id = ${auth.userId}
+        ORDER BY created_at DESC
+      `;
+    } else if (completedOnly && auth.role === "admin") {
       neonOrders = await sql`
         SELECT * FROM orders
         WHERE LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
