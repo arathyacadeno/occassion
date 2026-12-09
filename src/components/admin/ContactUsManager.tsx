@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check, Contact, Save } from "lucide-react";
 import { useStoreSettings } from "@/context/StoreSettingsContext";
 import { DEFAULT_CONTACT_SETTINGS } from "@/lib/contactSettings";
+import styles from "./ContactUsManager.module.css";
 
 type ContactForm = typeof DEFAULT_CONTACT_SETTINGS;
 type ContactField = {
@@ -12,9 +13,12 @@ type ContactField = {
   multiline?: boolean;
 };
 
-const CONTACT_FIELDS: ContactField[] = [
+const PAGE_FIELDS: ContactField[] = [
   { key: "contact_page_heading", label: "Page heading" },
   { key: "contact_page_description", label: "Page description", multiline: true },
+];
+
+const CONTACT_FIELDS: ContactField[] = [
   { key: "contact_address", label: "Address" },
   { key: "contact_map_url", label: "Map URL" },
   { key: "contact_whatsapp", label: "WhatsApp number (with country code)" },
@@ -112,124 +116,100 @@ export default function ContactUsManager() {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const fieldStyle: React.CSSProperties = {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "10px 12px",
-    border: "1px solid #cbd5e1",
-    borderRadius: 8,
-    font: "inherit",
-    color: "#0f172a",
+  const renderFields = (fields: ContactField[]) =>
+    fields.map((field) => (
+      <label
+        key={field.key}
+        htmlFor={field.key}
+        className={`${styles.field} ${
+          field.multiline || field.key === "contact_address" || field.key === "contact_map_url"
+            ? styles.fieldFull
+            : ""
+        }`}
+      >
+        <span className={styles.label}>{field.label}</span>
+        {field.multiline ? (
+          <textarea
+            id={field.key}
+            name={field.key}
+            value={form[field.key]}
+            onChange={(event) => handleFieldChange(field.key, event.target.value)}
+            rows={field.key === "contact_working_hours" ? 4 : 3}
+            className={`${styles.control} ${styles.textarea}`}
+          />
+        ) : (
+          <input
+            id={field.key}
+            name={field.key}
+            value={form[field.key]}
+            onChange={(event) => handleFieldChange(field.key, event.target.value)}
+            className={styles.control}
+          />
+        )}
+      </label>
+    ));
+
+  const renderStatus = (message: string, isError = false) => {
+    if (!message) return null;
+    const StatusIcon = isError ? AlertTriangle : Check;
+
+    return (
+      <div
+        className={`${styles.status} ${isError ? styles.statusError : styles.statusSuccess}`}
+        role={isError ? "alert" : "status"}
+      >
+        <StatusIcon size={17} />
+        <span>{message}</span>
+      </div>
+    );
   };
 
   if (loading) {
-    return <p style={{ color: "#64748b" }}>Loading Contact Us details...</p>;
+    return <p className={styles.loading}>Loading Contact Us details...</p>;
   }
 
   if (!loaded) {
-    return (
-      <p role="alert" style={{ color: "#b91c1c" }}>
-        {errorMessage || "Contact Us details could not be loaded."}
-      </p>
-    );
+    return <p role="alert" className={styles.loadError}>{errorMessage || "Contact Us details could not be loaded."}</p>;
   }
 
   return (
-    <section
-      style={{
-        padding: 24,
-        background: "#fff",
-        border: "1px solid #f1f5f9",
-        borderRadius: 16,
-        boxShadow: "0 4px 20px rgba(0,0,0,0.04)",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-        <Contact size={22} color="#be185d" />
-        <h2 style={{ margin: 0, color: "#831843", fontSize: "1.3rem" }}>
-          Contact Us Management
-        </h2>
-      </div>
-      <p style={{ margin: "0 0 22px", color: "#64748b", lineHeight: 1.5 }}>
-        Update the details displayed on the public Contact Us page.
-      </p>
-
-      {successMessage && (
-        <div
-          role="status"
-          style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, color: "#15803d" }}
-        >
-          <Check size={17} />
-          {successMessage}
+    <section className={styles.panel}>
+      <header className={styles.header}>
+        <div className={styles.headerIcon}>
+          <Contact size={22} />
         </div>
-      )}
-      {errorMessage && (
-        <div
-          role="alert"
-          style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, color: "#b91c1c" }}
-        >
-          <AlertTriangle size={17} />
-          {errorMessage}
+        <div>
+          <h2 className={styles.title}>Contact Us Management</h2>
+          <p className={styles.subtitle}>Update the details displayed on the public Contact Us page.</p>
         </div>
-      )}
+      </header>
 
-      <form onSubmit={handleSave}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-            gap: 18,
-          }}
-        >
-          {CONTACT_FIELDS.map((field) => (
-            <label
-              key={field.key}
-              htmlFor={field.key}
-              style={{ display: "flex", flexDirection: "column", gap: 7, color: "#334155" }}
-            >
-              <span style={{ fontWeight: 600 }}>{field.label}</span>
-              {field.multiline ? (
-                <textarea
-                  id={field.key}
-                  name={field.key}
-                  value={form[field.key]}
-                  onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                  rows={field.key === "contact_working_hours" ? 4 : 3}
-                  style={{ ...fieldStyle, resize: "vertical" }}
-                />
-              ) : (
-                <input
-                  id={field.key}
-                  name={field.key}
-                  value={form[field.key]}
-                  onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                  style={fieldStyle}
-                />
-              )}
-            </label>
-          ))}
+      {renderStatus(successMessage)}
+      {renderStatus(errorMessage, true)}
+
+      <form onSubmit={handleSave} className={styles.form}>
+        <section className={styles.formSection} aria-labelledby="contact-page-content-heading">
+          <div className={styles.sectionHeading}>
+            <h3 id="contact-page-content-heading">Page content</h3>
+            <p>Set the heading and introduction visitors see first.</p>
+          </div>
+          <div className={styles.grid}>{renderFields(PAGE_FIELDS)}</div>
+        </section>
+
+        <section className={styles.formSection} aria-labelledby="contact-details-heading">
+          <div className={styles.sectionHeading}>
+            <h3 id="contact-details-heading">Contact details</h3>
+            <p>Manage your location, contact methods, and opening hours.</p>
+          </div>
+          <div className={styles.grid}>{renderFields(CONTACT_FIELDS)}</div>
+        </section>
+
+        <div className={styles.actions}>
+          <button type="submit" disabled={saving} className={styles.saveButton}>
+            <Save size={17} />
+            {saving ? "Saving..." : "Save Contact Details"}
+          </button>
         </div>
-
-        <button
-          type="submit"
-          disabled={saving}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            marginTop: 22,
-            padding: "10px 18px",
-            border: 0,
-            borderRadius: 8,
-            background: saving ? "#94a3b8" : "#be185d",
-            color: "#fff",
-            fontWeight: 600,
-            cursor: saving ? "wait" : "pointer",
-          }}
-        >
-          <Save size={16} />
-          {saving ? "Saving..." : "Save Contact Details"}
-        </button>
       </form>
     </section>
   );
