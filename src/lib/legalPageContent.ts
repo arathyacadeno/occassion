@@ -1,5 +1,3 @@
-import { sql } from "@/lib/db/neon";
-
 export type LegalPageKey = "privacy-policy" | "terms-of-service";
 
 export interface LegalListItem {
@@ -476,12 +474,3 @@ export function parseLegalPageContent(value: unknown, page: LegalPageKey): Legal
   };
 }
 
-export async function getLegalPageContent(page: LegalPageKey): Promise<LegalPageContent> {
-  const settingKey = `${page.replaceAll("-", "_")}_content`;
-  const settings = await sql`
-    SELECT value FROM store_settings
-    WHERE key = ${settingKey}
-    LIMIT 1
-  `;
-  return parseLegalPageContent(settings?.[0]?.value, page);
-}

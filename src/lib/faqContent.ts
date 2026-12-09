@@ -1,5 +1,3 @@
-import { sql } from "@/lib/db/neon";
-
 export interface FaqItem {
   id: string;
   question: string;
@@ -107,11 +105,3 @@ export function parseFaqItems(value: unknown): FaqItem[] {
   return parsedItems.length ? parsedItems : DEFAULT_FAQ_ITEMS;
 }
 
-export async function getFaqItems(): Promise<FaqItem[]> {
-  const settings = await sql`
-    SELECT value FROM store_settings
-    WHERE key = ${"faq_page_content"}
-    LIMIT 1
-  `;
-  return parseFaqItems(settings?.[0]?.value);
-}

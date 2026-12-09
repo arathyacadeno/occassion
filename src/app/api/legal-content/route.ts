@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getLegalPageContent, type LegalPageKey } from "@/lib/legalPageContent";
+import { getLegalPageContent } from "@/lib/legalPageContent.server";
+import type { LegalPageKey } from "@/lib/legalPageContent";
 
 export const dynamic = "force-dynamic";
 

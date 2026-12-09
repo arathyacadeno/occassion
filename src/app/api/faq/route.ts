@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getFaqItems } from "@/lib/faqContent";
+import { getFaqItems } from "@/lib/faqContent.server";
 
 export const dynamic = "force-dynamic";
 

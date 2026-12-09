@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import FaqClient from "./FaqClient";
 import { SITE_URL, getBreadcrumbSchema, getFaqSchema } from "@/lib/seo";
-import { getFaqItems } from "@/lib/faqContent";
+import { getFaqItems } from "@/lib/faqContent.server";
 
 export const dynamic = "force-dynamic";
 

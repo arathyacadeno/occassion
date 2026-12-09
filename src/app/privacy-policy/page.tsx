@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import LegalPageView from "@/components/LegalPageView";
-import { getLegalPageContent } from "@/lib/legalPageContent";
+import { getLegalPageContent } from "@/lib/legalPageContent.server";
 
 export const dynamic = "force-dynamic";
 
