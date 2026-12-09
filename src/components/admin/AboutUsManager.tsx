@@ -21,32 +21,35 @@ function TextField({
   onChange,
   multiline = false,
   rows = 3,
+  large = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
   rows?: number;
+  large?: boolean;
 }) {
   const controlStyle: React.CSSProperties = {
     width: "100%",
     boxSizing: "border-box",
-    padding: "9px 11px",
+    padding: large ? "13px 15px" : "9px 11px",
     border: "1px solid #cbd5e1",
     borderRadius: 8,
     font: "inherit",
+    fontSize: large ? "1rem" : undefined,
     color: "#0f172a",
   };
 
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 6, color: "#334155" }}>
-      <span style={{ fontSize: "0.84rem", fontWeight: 600 }}>{label}</span>
+    <label style={{ display: "flex", flexDirection: "column", gap: large ? 8 : 6, color: "#334155" }}>
+      <span style={{ fontSize: large ? "0.9rem" : "0.84rem", fontWeight: 600 }}>{label}</span>
       {multiline ? (
         <textarea
           value={value}
           onChange={(event) => onChange(event.target.value)}
           rows={rows}
-          style={{ ...controlStyle, resize: "vertical", lineHeight: 1.5 }}
+          style={{ ...controlStyle, resize: "vertical", lineHeight: large ? 1.65 : 1.5 }}
         />
       ) : (
         <input
@@ -387,21 +390,25 @@ export default function AboutUsManager() {
             onChange={(title) =>
               setContent((current) => ({ ...current, hero: { ...current.hero, title } }))
             }
+            large
           />
           <TextField
             label="Story section label"
             value={content.story.badge}
             onChange={(badge) => updateStory("badge", badge)}
+            large
           />
           <TextField
             label="Story heading (first line)"
             value={content.story.headingLineOne}
             onChange={(headingLineOne) => updateStory("headingLineOne", headingLineOne)}
+            large
           />
           <TextField
             label="Story heading (second line)"
             value={content.story.headingLineTwo}
             onChange={(headingLineTwo) => updateStory("headingLineTwo", headingLineTwo)}
+            large
           />
           <div style={{ gridColumn: "1 / -1" }}>
             <TextField
@@ -409,7 +416,8 @@ export default function AboutUsManager() {
               value={content.story.description}
               onChange={(description) => updateStory("description", description)}
               multiline
-              rows={12}
+              rows={14}
+              large
             />
           </div>
           <TextField
@@ -417,11 +425,14 @@ export default function AboutUsManager() {
             value={content.story.quote}
             onChange={(quote) => updateStory("quote", quote)}
             multiline
+            rows={5}
+            large
           />
           <TextField
             label="Rating display"
             value={content.story.rating}
             onChange={(rating) => updateStory("rating", rating)}
+            large
           />
         </div>
 
@@ -451,12 +462,15 @@ export default function AboutUsManager() {
                 label={`Highlight ${index + 1} heading`}
                 value={feature.title}
                 onChange={(value) => updateStoryFeature(index, "title", value)}
+                large
               />
               <TextField
                 label={`Highlight ${index + 1} description`}
                 value={feature.description}
                 onChange={(value) => updateStoryFeature(index, "description", value)}
                 multiline
+                rows={5}
+                large
               />
             </div>
           ))}

@@ -342,6 +342,36 @@
   gap: 14px;
 }
 
+.paymentPendingCardBody {
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+.paymentPendingCardBody .availableImgWrap {
+  align-self: center;
+}
+
+.paymentPendingCardInfo {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.paymentPendingCardInfo .availableProductName {
+  width: 100%;
+  text-align: center;
+}
+
+.paymentPendingPriceRow {
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+  text-align: center;
+}
+
 .availableImgWrap {
   width: 68px;
   height: 68px;

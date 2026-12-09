@@ -947,7 +947,7 @@ export default function TrackOrderPage() {
                             </span>
                           </div>
 
-                          <div className={styles.availableCardBody}>
+                          <div className={`${styles.availableCardBody} ${styles.paymentPendingCardBody}`}>
                             <div className={styles.availableImgWrap}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -960,7 +960,7 @@ export default function TrackOrderPage() {
                                 }}
                               />
                             </div>
-                            <div className={styles.availableInfo}>
+                            <div className={`${styles.availableInfo} ${styles.paymentPendingCardInfo}`}>
                               <h3 className={styles.availableProductName}>{o.product}</h3>
                               {o.items.length > 0 && (
                                 <p className={styles.availableDate} style={{ marginBottom: 2 }}>
@@ -971,7 +971,7 @@ export default function TrackOrderPage() {
                               <p className={styles.availableDate} style={{ color: "#B45309", fontWeight: 600 }}>
                                 Payment Status: Payment Pending
                               </p>
-                              <div className={styles.availablePriceRow} style={{ marginTop: 8 }}>
+                              <div className={`${styles.availablePriceRow} ${styles.paymentPendingPriceRow}`} style={{ marginTop: 8 }}>
                                 <span className={styles.availablePrice}>
                                   ₹{o.price.toLocaleString("en-IN")}
                                 </span>
