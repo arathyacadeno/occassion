@@ -106,3 +106,15 @@
   border-radius: 9999px;
   margin-top: 8px;
 }
+
+@media (max-width: 480px) {
+  .tabsSkeletonRow {
+    flex-wrap: wrap;
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .pillSkeleton {
+    width: min(130px, calc(50% - 4px));
+  }
+}

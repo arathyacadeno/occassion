@@ -273,3 +273,41 @@
   background-color: #ffb3c6;
   cursor: not-allowed;
 }
+
+@media (max-width: 520px) {
+  .modalOverlay {
+    padding: 12px;
+  }
+
+  .modalContent {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .modalHeader,
+  .dateRow,
+  .modalFooter {
+    padding-inline: 16px;
+  }
+
+  .sundayBanner {
+    padding-inline: 16px;
+  }
+
+  .slotsContainer,
+  .slotsOnlyCol {
+    max-height: min(360px, max(160px, calc(100dvh - 280px)));
+    padding-inline: 16px;
+  }
+
+  .slotsGrid,
+  .slotsOnlyCol {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .radioLabel,
+  .sundaySlotPill {
+    min-height: 44px;
+  }
+}

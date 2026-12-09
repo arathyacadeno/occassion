@@ -212,3 +212,35 @@
   }
 }
 
+@media (max-width: 520px) {
+  .modalOverlay {
+    padding: 12px;
+  }
+
+  .modalContent {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .calendarCard {
+    margin: 12px;
+  }
+
+  .calendarHeader {
+    padding-inline: 12px;
+  }
+
+  .daysOfWeekRow {
+    padding-inline: 12px;
+  }
+
+  .calendarGrid {
+    gap: 4px;
+    padding: 0 12px 16px;
+  }
+
+  .dayCell {
+    min-height: 36px;
+  }
+}
+
