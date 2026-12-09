@@ -83,8 +83,8 @@ export default function Header({
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, isAdmin, login, signup, loginWithGoogle, loginWithPhone, sendPhoneOtp, verifyPhoneOtp, logout } = useAuth();
   const { settings } = useStoreSettings();
-  const phoneNumber = settings.store_phone || "";
-  const phoneHref = phoneNumber.replace(/[^\d+]/g, "");
+  const storePhoneNumber = settings.store_phone || "";
+  const storePhoneHref = storePhoneNumber.replace(/[^\d+]/g, "");
   const whatsappNumber = (settings.store_whatsapp || "").replace(/\D/g, "");
   const whatsappDisplay = whatsappNumber ? `+${whatsappNumber}` : "";
   const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
@@ -2527,9 +2527,9 @@ export default function Header({
                 💬 {whatsappDisplay} (WhatsApp)
               </a>
               <br />
-              {phoneNumber && (
-                <a href={`tel:${phoneHref}`} style={{ color: "#105b63", fontWeight: 700 }}>
-                  📞 {phoneNumber} (Call)
+              {storePhoneNumber && (
+                <a href={`tel:${storePhoneHref}`} style={{ color: "#105b63", fontWeight: 700 }}>
+                  📞 {storePhoneNumber} (Call)
                 </a>
               )}
             </p>
@@ -2557,7 +2557,7 @@ export default function Header({
               💬
             </a>
             <a
-              href={phoneHref ? `tel:${phoneHref}` : undefined}
+              href={storePhoneHref ? `tel:${storePhoneHref}` : undefined}
               className={styles.drawerSocialIcon}
               aria-label="Phone"
             >
