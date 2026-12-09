@@ -395,6 +395,17 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
     return 0;
   });
 
+  if (categoryType === "flower-bouquets" || categoryType === "bouquets") {
+    const lastProductIndex = dedupedProducts.findIndex(
+      (product) =>
+        product.id === "bouquet-pink-roses-purple-orchids" ||
+        product.slug === "pink-roses-purple-orchids-bouquet"
+    );
+    if (lastProductIndex !== -1) {
+      dedupedProducts.push(dedupedProducts.splice(lastProductIndex, 1)[0]);
+    }
+  }
+
   return dedupedProducts;
 }
 
