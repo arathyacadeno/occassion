@@ -864,13 +864,16 @@ export default function TrackOrderPage() {
             <>
               {/* Dedicated Payment Pending Orders Section */}
               {paymentPendingOrders.length > 0 && (
-                <section className={styles.availableSection} style={{ marginBottom: 24 }}>
-                  <div className={styles.availableSectionHeader}>
+                <section
+                  className={`${styles.availableSection} ${styles.paymentPendingSection}`}
+                  style={{ marginBottom: 24 }}
+                >
+                  <div className={`${styles.availableSectionHeader} ${styles.paymentPendingSectionHeader}`}>
                     <div className={styles.availableTitleWrap}>
                       <div className={styles.availableIconWrap} style={{ backgroundColor: "#FEF3C7" }}>
                         <Clock size={22} color="#B45309" />
                       </div>
-                      <div>
+                      <div className={styles.paymentPendingSectionTitle}>
                         <h2 className={styles.availableTitle}>Payment Pending Orders</h2>
                         <p className={styles.availableSubtitle}>
                           Complete Razorpay payment to confirm these orders without placing a duplicate order
@@ -917,7 +920,7 @@ export default function TrackOrderPage() {
                     </div>
                   )}
 
-                  <div className={styles.availableGrid}>
+                  <div className={`${styles.availableGrid} ${styles.paymentPendingGrid}`}>
                     {paymentPendingOrders.map((o) => {
                       const isRetrying = retryingOrderId === o.rawId;
                       return (

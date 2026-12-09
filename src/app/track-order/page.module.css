@@ -201,6 +201,42 @@
   margin-bottom: 40px;
 }
 
+.paymentPendingSection {
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.paymentPendingSection .paymentPendingSectionHeader {
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.paymentPendingSection .availableTitleWrap {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.paymentPendingSectionTitle {
+  text-align: center;
+}
+
+.paymentPendingGrid {
+  justify-items: center;
+}
+
+.paymentPendingGrid .availableCard {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.paymentPendingGrid .availableCard:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  width: calc((100% - 18px) / 2);
+}
+
 .availableSectionHeader {
   display: flex;
   align-items: center;
@@ -261,6 +297,11 @@
 @media (max-width: 680px) {
   .availableGrid {
     grid-template-columns: 1fr;
+  }
+
+  .paymentPendingGrid .availableCard:last-child:nth-child(odd) {
+    grid-column: auto;
+    width: 100%;
   }
 }
 
