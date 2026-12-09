@@ -45,12 +45,13 @@ import CategoryOrderManager from "@/components/admin/CategoryOrderManager";
 import MediaLibrary from "@/components/admin/MediaLibrary";
 import StoreBrandingManager from "@/components/admin/StoreBrandingManager";
 import ContactUsManager from "@/components/admin/ContactUsManager";
+import AboutUsManager from "@/components/admin/AboutUsManager";
 import HomepageManager from "@/components/admin/HomepageManager";
 import DeliveryManager from "@/components/admin/DeliveryManager";
 import HighlightManager from "@/components/admin/HighlightManager";
 import FlowerTypeManager from "@/components/admin/FlowerTypeManager";
 import FestiveCampaignManager from "@/components/admin/FestiveCampaignManager";
-import { Layers, Palette, LayoutTemplate, Image as ImageIcon, Flower2, ArrowUpDown } from "lucide-react";
+import { Layers, Palette, LayoutTemplate, Image as ImageIcon, Flower2, ArrowUpDown, BookOpen } from "lucide-react";
 import styles from "./admin.module.css";
 
 const DEFAULT_CATEGORIES_LIST = [
@@ -72,7 +73,7 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   // Tab
-  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "about" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
 
   // Admin stats & data
   const [stats, setStats] = useState<{
@@ -886,6 +887,17 @@ export default function AdminPage() {
                 <div className={styles.sidebarBtnLeft}>
                   <Contact size={17} />
                   <span>Contact Us Management</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "about" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("about")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <BookOpen size={17} />
+                  <span>About Us Management</span>
                 </div>
               </button>
 
@@ -2169,6 +2181,10 @@ export default function AdminPage() {
 
         {activeTab === "contact" && (
           <ContactUsManager />
+        )}
+
+        {activeTab === "about" && (
+          <AboutUsManager />
         )}
 
         {/* TAB 9: Homepage CMS */}

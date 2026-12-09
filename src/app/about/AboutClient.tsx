@@ -1,18 +1,61 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import { Star, Heart, Check, MapPin, Truck, CheckCircle2 } from "lucide-react";
 import styles from "./about.module.css";
+import {
+  DEFAULT_ABOUT_DELIVERY_TIERS,
+  DEFAULT_ABOUT_PAGE_CONTENT,
+  parseAboutPageContent,
+} from "@/lib/aboutPageContent";
+import type { DeliveryTierEval } from "@/lib/delivery/config";
 
 export default function AboutClient() {
   const [activeTab, setActiveTab] = useState<"mission" | "vision">("mission");
+  const [content, setContent] = useState(DEFAULT_ABOUT_PAGE_CONTENT);
+  const [deliveryTiers, setDeliveryTiers] = useState<DeliveryTierEval[]>(
+    DEFAULT_ABOUT_DELIVERY_TIERS
+  );
+  const [maxDeliveryKm, setMaxDeliveryKm] = useState(50);
+
+  useEffect(() => {
+    let active = true;
+    const fetchAboutContent = async () => {
+      try {
+        const response = await fetch("/api/about", { cache: "no-store" });
+        const data = (await response.json()) as {
+          success?: boolean;
+          content?: unknown;
+          deliveryTiers?: DeliveryTierEval[];
+          maxDeliveryKm?: number;
+          error?: string;
+        };
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "Failed to fetch About Us content");
+        }
+        if (!active) return;
+        setContent(parseAboutPageContent(data.content));
+        if (Array.isArray(data.deliveryTiers) && data.deliveryTiers.length > 0) {
+          setDeliveryTiers(data.deliveryTiers);
+        }
+        if (typeof data.maxDeliveryKm === "number") {
+          setMaxDeliveryKm(data.maxDeliveryKm);
+        }
+      } catch (error) {
+        console.error("Could not load dynamic About Us content:", error);
+      }
+    };
+
+    fetchAboutContent();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const whyChooseFeatures = [
     {
-      title: "Fresh and Beautiful Flowers",
-      desc: "Sourced with care and arranged to last.",
       icon: (
         <svg
           width="22"
@@ -30,8 +73,6 @@ export default function AboutClient() {
       ),
     },
     {
-      title: "Unique Bouquet Designs",
-      desc: "Original styles you won't find elsewhere.",
       icon: (
         <svg
           width="18"
@@ -49,8 +90,6 @@ export default function AboutClient() {
       ),
     },
     {
-      title: "Delicious Cakes",
-      desc: "Sweet treats to make every celebration extra special.",
       icon: (
         <svg
           width="20"
@@ -68,8 +107,6 @@ export default function AboutClient() {
       ),
     },
     {
-      title: "Easy Online Ordering",
-      desc: "Pick, personalize, and pay in a few taps.",
       icon: (
         <svg
           width="13"
@@ -87,8 +124,6 @@ export default function AboutClient() {
       ),
     },
     {
-      title: "Careful Packaging",
-      desc: "Blooms arrive protected, fresh, and gift-ready.",
       icon: (
         <svg
           width="18"
@@ -106,8 +141,6 @@ export default function AboutClient() {
       ),
     },
     {
-      title: "Convenient Delivery",
-      desc: "Choose the day and we'll bring it to the door.",
       icon: (
         <svg
           width="23"
@@ -133,7 +166,7 @@ export default function AboutClient() {
 
       <main className={styles.mainContent}>
         {/* ================= SECTION 1: HERO (BRUSH-STROKE TITLE) ================= */}
-        <section className={styles.heroBanner} aria-label="About Us Hero">
+        <section className={styles.heroBanner} aria-label={content.hero.title}>
           <div className={styles.heroContent}>
             <div className={styles.heroTitleWrap}>
               {/* Pink brush-stroke shape behind the title */}
@@ -149,41 +182,44 @@ export default function AboutClient() {
                   d="M40 170C20 140 60 100 110 70C150 40 210 20 260 12C290 8 310 30 300 50C330 42 355 48 365 60C420 30 470 8 520 6C560 4 585 28 565 62C610 40 660 28 700 30C735 32 750 55 745 70C780 62 800 66 810 74C850 50 900 40 940 42C975 44 990 70 975 100L955 135C985 140 995 170 975 195C940 235 880 270 820 285C790 292 770 275 770 250C740 262 700 272 665 268C650 266 640 250 645 238C600 252 560 262 520 258C500 255 490 240 495 225C430 255 360 285 300 290C260 292 245 270 255 245C210 262 170 270 150 265C130 262 120 240 130 225C110 232 80 240 60 235C30 232 25 200 40 170Z"
                 />
               </svg>
-              <h1 className={styles.heroTitle}>Occasions Calicut</h1>
+              <h1 className={styles.heroTitle}>{content.hero.title}</h1>
             </div>
           </div>
         </section>
 
         {/* ================= SECTION 2: OUR STORY ================= */}
-        <section className={styles.storySection} aria-label="Our Story">
+        <section className={styles.storySection} aria-label={content.story.badge}>
           <div className={styles.storyContainer}>
             {/* Left Column: Overlapping Images + Rating Card */}
             <div className={styles.storyImagesWrapper}>
               <div className={styles.storyMainImageCard}>
                 <img
-                  src="https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647338/occasions/about/about-story-workshop.jpg"
-                  alt="Occasions pastry chefs decorating celebration cakes"
+                  src={content.story.images.workshop.src}
+                  alt={content.story.images.workshop.alt}
                   className={styles.storyMainImg}
                   loading="lazy"
                 />
               </div>
 
               {/* Floating Rating Badge Card */}
-              <div className={styles.ratingFloatingCard} aria-label="Rating 4.9 out of 5 stars">
+              <div
+                className={styles.ratingFloatingCard}
+                aria-label={`Rating ${content.story.rating} out of five stars`}
+              >
                 <div className={styles.ratingContentWrap}>
                   <div className={styles.ratingStarsRow}>
                     {[...Array(5)].map((_, i) => (
                       <Star key={i} size={14} className={styles.starIcon} />
                     ))}
                   </div>
-                  <span className={styles.ratingValueText}>4.9/5</span>
+                  <span className={styles.ratingValueText}>{content.story.rating}</span>
                 </div>
               </div>
 
               <div className={styles.storySubImageCard}>
                 <img
-                  src="https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647339/occasions/about/about-story-florists.png"
-                  alt="Occasions florists arranging fresh bouquets"
+                  src={content.story.images.florists.src}
+                  alt={content.story.images.florists.alt}
                   className={styles.storySubImg}
                   loading="lazy"
                 />
@@ -192,19 +228,17 @@ export default function AboutClient() {
 
             {/* Right Column: Story Copy */}
             <div className={styles.storyTextColumn}>
-              <span className={styles.sectionBadgeLabel}>Our Story</span>
+              <span className={styles.sectionBadgeLabel}>{content.story.badge}</span>
               <h2 className={styles.storyHeading}>
                 <span className={styles.headingLineOne}>
-                  &ldquo;Bringing Happiness, One Bloom &amp; Bite
+                  &ldquo;{content.story.headingLineOne}
                 </span>
                 <br className={styles.headingBr} />
-                at a Time&rdquo;
+                {content.story.headingLineTwo}&rdquo;
               </h2>
-              <p className={styles.storyParagraph}>
-                Welcome to Occasions Calicut. As the premier flower shop in Kozhikode and trusted florist and event decorators Calicut, we believe life&apos;s most cherished milestones deserve unmatched artistry. When people discover about Occasions, they find a heritage of passion, fresh blooms, and handcrafted cakes. Today, Occasions flower and cake shop Calicut brings together bespoke bouquets, luxury gifts, and enchanting event styling to make every celebration unforgettable.
-              </p>
+              <p className={styles.storyParagraph}>{content.story.description}</p>
               <blockquote className={styles.storyItalicQuote}>
-                &ldquo;Every bloom has a feeling. Every occasion has a story.&rdquo;
+                &ldquo;{content.story.quote}&rdquo;
               </blockquote>
 
               <div className={styles.storyFeaturesGrid}>
@@ -214,9 +248,9 @@ export default function AboutClient() {
                     <Heart size={18} className={styles.featureIconHeart} />
                   </div>
                   <div className={styles.featureTextWrap}>
-                    <h3 className={styles.featureTitle}>Made with Love</h3>
+                    <h3 className={styles.featureTitle}>{content.story.features[0]?.title}</h3>
                     <p className={styles.featureDesc}>
-                      Beautiful flowers and delicious cakes, made with care.
+                      {content.story.features[0]?.description}
                     </p>
                   </div>
                 </div>
@@ -239,9 +273,9 @@ export default function AboutClient() {
                     </svg>
                   </div>
                   <div className={styles.featureTextWrap}>
-                    <h3 className={styles.featureTitle}>Sustainably Sourced</h3>
+                    <h3 className={styles.featureTitle}>{content.story.features[1]?.title}</h3>
                     <p className={styles.featureDesc}>
-                      Partnering with local flower farms for a greener future
+                      {content.story.features[1]?.description}
                     </p>
                   </div>
                 </div>
@@ -251,17 +285,17 @@ export default function AboutClient() {
         </section>
 
         {/* ================= SECTION 3: WHY CHOOSE OCCASIONS? ================= */}
-        <section className={styles.whyChooseSection} aria-label="Why Choose Occasions">
+        <section className={styles.whyChooseSection} aria-label={content.whyChoose.heading}>
           <div className={styles.whyChooseContainer}>
-            <h2 className={styles.whyChooseHeading}>Why Choose Occasions?</h2>
+            <h2 className={styles.whyChooseHeading}>{content.whyChoose.heading}</h2>
 
             <div className={styles.whyGrid}>
               {whyChooseFeatures.map((item, idx) => (
                 <div key={idx} className={styles.whyItem}>
                   <div className={styles.whyIconCircle}>{item.icon}</div>
                   <div className={styles.whyTextWrap}>
-                    <h3 className={styles.whyTitle}>{item.title}</h3>
-                    <p className={styles.whyDesc}>{item.desc}</p>
+                    <h3 className={styles.whyTitle}>{content.whyChoose.features[idx]?.title}</h3>
+                    <p className={styles.whyDesc}>{content.whyChoose.features[idx]?.description}</p>
                   </div>
                 </div>
               ))}
@@ -270,13 +304,14 @@ export default function AboutClient() {
         </section>
 
         {/* ================= SECTION 4: MISSION & VISION ================= */}
-        <section className={styles.missionSection} aria-label="Our Mission and Vision">
+        <section
+          className={styles.missionSection}
+          aria-label={`${content.missionVision.mission.tabLabel} and ${content.missionVision.vision.tabLabel}`}
+        >
           <div className={styles.missionContainer}>
             {/* Left Column: Heading + Tabs + Content */}
             <div className={styles.missionLeftCol}>
-              <h2 className={styles.missionHeading}>
-                Making Every Moment More Meaningful.
-              </h2>
+              <h2 className={styles.missionHeading}>{content.missionVision.heading}</h2>
 
               {/* Tab Controls */}
               <div className={styles.tabsRow} role="tablist" aria-label="Mission and Vision Tabs">
@@ -291,7 +326,7 @@ export default function AboutClient() {
                     activeTab === "mission" ? styles.tabBtnActive : ""
                   }`}
                 >
-                  Our Mission
+                  {content.missionVision.mission.tabLabel}
                 </button>
                 <button
                   type="button"
@@ -304,7 +339,7 @@ export default function AboutClient() {
                     activeTab === "vision" ? styles.tabBtnActive : ""
                   }`}
                 >
-                  Our Vision
+                  {content.missionVision.vision.tabLabel}
                 </button>
               </div>
 
@@ -318,33 +353,20 @@ export default function AboutClient() {
                   className={styles.tabContent}
                 >
                   <p className={styles.missionQuote}>
-                    &ldquo;To bloom where love is planted and provide the most exquisite floral experiences.&rdquo;
+                    &ldquo;{content.missionVision.mission.quote}&rdquo;
                   </p>
                   <p className={styles.missionParagraph}>
-                    Our mission is to empower people to express their deepest feelings
-                    through the timeless beauty of nature. We strive to provide exceptional
-                    quality, unparalleled creativity, and a service that makes gifting as
-                    joyful as receiving.
+                    {content.missionVision.mission.description}
                   </p>
                   <div className={styles.checkList}>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Excellence in every petal</span>
-                    </div>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Ethical and sustainable floral sourcing</span>
-                    </div>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Customer-centric celebration approach</span>
-                    </div>
+                    {content.missionVision.mission.points.map((point, index) => (
+                      <div className={styles.checkItem} key={index}>
+                        <span className={styles.checkIconCircle}>
+                          <Check size={14} strokeWidth={2.8} />
+                        </span>
+                        <span>{point}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               ) : (
@@ -356,33 +378,20 @@ export default function AboutClient() {
                   className={styles.tabContent}
                 >
                   <p className={styles.missionQuote}>
-                    &ldquo;To be the most cherished destination for heartfelt celebrations, blooming across every memory.&rdquo;
+                    &ldquo;{content.missionVision.vision.quote}&rdquo;
                   </p>
                   <p className={styles.missionParagraph}>
-                    Our vision is to become the trusted destination for fresh floral artistry,
-                    gourmet cakes, and unforgettable celebrations across Calicut and beyond.
-                    We aim to bring communities closer by curating moments of pure joy,
-                    guided by craftsmanship, creativity, and sustainability.
+                    {content.missionVision.vision.description}
                   </p>
                   <div className={styles.checkList}>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Inspiring connections through floral artistry</span>
-                    </div>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Eco-friendly and sustainable celebration practices</span>
-                    </div>
-                    <div className={styles.checkItem}>
-                      <span className={styles.checkIconCircle}>
-                        <Check size={14} strokeWidth={2.8} />
-                      </span>
-                      <span>Delivering joy and smiles across generations</span>
-                    </div>
+                    {content.missionVision.vision.points.map((point, index) => (
+                      <div className={styles.checkItem} key={index}>
+                        <span className={styles.checkIconCircle}>
+                          <Check size={14} strokeWidth={2.8} />
+                        </span>
+                        <span>{point}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -392,16 +401,8 @@ export default function AboutClient() {
             <div className={styles.missionImageCard}>
               <img
                 key={activeTab}
-                src={
-                  activeTab === "vision"
-                    ? "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647339/occasions/about/about-vission-interior.png"
-                    : "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647340/occasions/about/about-mission-interior.png"
-                }
-                alt={
-                  activeTab === "vision"
-                    ? "Occasions Vision - Floral boutique interior"
-                    : "Occasions Mission - Luxury boutique shop interior"
-                }
+                src={content.missionVision[activeTab].image.src}
+                alt={content.missionVision[activeTab].image.alt}
                 className={styles.missionInteriorImg}
                 loading="lazy"
               />
@@ -413,53 +414,47 @@ export default function AboutClient() {
         <section
           id="delivery-coverage"
           className={styles.deliverySection}
-          aria-label="Our Delivery Coverage"
+          aria-label={content.deliveryCoverage.heading}
         >
           <div className={styles.deliveryContainer}>
             <div className={styles.deliveryHeader}>
-              <h2 className={styles.deliveryHeading}>Our Delivery Coverage</h2>
-              <p className={styles.deliverySubtitle}>
-                Occasions with Flowers provides prompt doorstep delivery of fresh bouquets, floral arrangements, and celebration gifts in and around Calicut.
-              </p>
+              <h2 className={styles.deliveryHeading}>{content.deliveryCoverage.heading}</h2>
+              <p className={styles.deliverySubtitle}>{content.deliveryCoverage.description}</p>
             </div>
 
 
-            {/* Slabs Grid */}
             <div className={styles.slabsGrid}>
-              {/* Slab 1: Up to 5 km */}
-              <div className={`${styles.slabCard} ${styles.slabCardFeatured}`}>
-                <div className={styles.slabDistance}>Up to 5 km</div>
-                <div className={`${styles.slabPrice} ${styles.slabPriceFree}`}>Free</div>
-              </div>
-
-              {/* Slab 2: Above 5–20 km */}
-              <div className={styles.slabCard}>
-                <div className={styles.slabDistance}>Above 5–20 km</div>
-                <div className={styles.slabPrice}>₹150</div>
-              </div>
-
-              {/* Slab 3: Above 20–30 km */}
-              <div className={styles.slabCard}>
-                <div className={styles.slabDistance}>Above 20–30 km</div>
-                <div className={styles.slabPrice}>₹300</div>
-              </div>
-
-              {/* Slab 4: Above 30–40 km */}
-              <div className={styles.slabCard}>
-                <div className={styles.slabDistance}>Above 30–40 km</div>
-                <div className={styles.slabPrice}>₹400</div>
-              </div>
-
-              {/* Slab 5: Above 40–50 km */}
-              <div className={styles.slabCard}>
-                <div className={styles.slabDistance}>Above 40–50 km</div>
-                <div className={styles.slabPrice}>₹500</div>
-              </div>
-
-              {/* Slab 6: Beyond 50 km */}
+              {deliveryTiers.map((tier, index) => (
+                <div
+                  key={tier.id || index}
+                  className={`${styles.slabCard} ${
+                    tier.charge === 0 ? styles.slabCardFeatured : ""
+                  }`}
+                >
+                  <div className={styles.slabDistance}>
+                    {tier.min_km === 0
+                      ? `Up to ${tier.max_km} km`
+                      : `Above ${tier.min_km}–${tier.max_km} km`}
+                  </div>
+                  <div
+                    className={`${styles.slabPrice} ${
+                      tier.charge === 0 ? styles.slabPriceFree : ""
+                    }`}
+                  >
+                    {tier.charge === 0 ? "Free" : `₹${tier.charge}`}
+                  </div>
+                </div>
+              ))}
               <div className={`${styles.slabCard} ${styles.slabCardUnavailable}`}>
-                <div className={styles.slabDistance}>Beyond 50 km</div>
-                <div className={styles.slabPriceUnavailable}>Delivery Unavailable</div>
+                <div className={styles.slabDistance}>
+                  {content.deliveryCoverage.unavailableDistanceLabel.replace(
+                    "{max}",
+                    String(maxDeliveryKm)
+                  )}
+                </div>
+                <div className={styles.slabPriceUnavailable}>
+                  {content.deliveryCoverage.unavailablePriceLabel}
+                </div>
               </div>
             </div>
           </div>

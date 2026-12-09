@@ -40,6 +40,9 @@ function resolveCategoryStorage(folderOrCat: string | null): { subDir: string; f
   if (norm.includes("banner")) {
     return { subDir: "banners", folderName: "banners", cloudinaryFolder: "occasions/banners" };
   }
+  if (norm.includes("about")) {
+    return { subDir: "about", folderName: "about", cloudinaryFolder: "occasions/about" };
+  }
   if (norm.includes("categories") || norm.includes("category")) {
     return { subDir: "categories", folderName: "categories", cloudinaryFolder: "occasions/categories" };
   }
