@@ -11,15 +11,6 @@ import { useStoreSettings } from "@/context/StoreSettingsContext";
 export const CONTACT_CONFIG = {
   address: "Near CH Flyover, Kannur Road Calicut, Kerala, 673001",
   mapUrl: "https://maps.google.com/?q=Occasions+Florist+Near+CH+Flyover+Kannur+Road+Calicut+Kerala+673001",
-  phone1: {
-    display: "+91 8606646700",
-    raw: "+918606646700",
-    whatsappUrl: "https://wa.me/919447446008?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.",
-  },
-  phone2: {
-    display: "+91 9447446008",
-    raw: "+919447446008",
-  },
   email: {
     display: "occassions.flowers@gmail.com",
     referenceDisplay: "occassions.flowers@gmail.com",
@@ -31,7 +22,6 @@ export const CONTACT_CONFIG = {
   ],
   socials: {
     facebook: "https://www.facebook.com/profile.php?id=100064060482134",
-    whatsapp: "https://wa.me/919447446008",
   },
 };
 
@@ -55,6 +45,9 @@ function parseWorkingHours(hoursStr?: string) {
 
 export default function ContactClient() {
   const { settings } = useStoreSettings();
+  const phoneNumber = settings.store_phone || "";
+  const whatsappNumber = (settings.store_whatsapp || "").replace(/\D/g, "");
+  const whatsappDisplay = whatsappNumber ? `+${whatsappNumber}` : "";
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -311,7 +304,7 @@ export default function ContactClient() {
 
                   {/* WhatsApp */}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
+                    href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.socialBtn}
@@ -374,11 +367,11 @@ export default function ContactClient() {
                 <div className={styles.connectList}>
                   {/* WhatsApp Line */}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.`}
+                    href={whatsappNumber ? `https://wa.me/${whatsappNumber}?text=Hello%20Occasions%20Florist,%20I%20would%20like%20to%20inquire%20about%20flowers.` : undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.connectItem}
-                    aria-label={`Chat with ${settings.store_phone || CONTACT_CONFIG.phone1.display} on WhatsApp`}
+                    aria-label={whatsappDisplay ? `Chat with ${whatsappDisplay} on WhatsApp` : "Chat with Occasions on WhatsApp"}
                   >
                     <span className={styles.connectIcon} aria-hidden="true">
                       <svg
@@ -396,14 +389,14 @@ export default function ContactClient() {
                         />
                       </svg>
                     </span>
-                    <span>{settings.store_phone || CONTACT_CONFIG.phone1.display}</span>
+                    <span>{whatsappDisplay}</span>
                   </a>
 
                   {/* Alternate Phone */}
                   <a
-                    href={`tel:${settings.store_phone?.replace(/\s+/g, '') || CONTACT_CONFIG.phone2.raw}`}
+                    href={phoneNumber ? `tel:${phoneNumber.replace(/[^\d+]/g, "")}` : undefined}
                     className={styles.connectItem}
-                    aria-label={`Call ${settings.store_phone || CONTACT_CONFIG.phone2.display}`}
+                    aria-label={phoneNumber ? `Call ${phoneNumber}` : "Call Occasions"}
                   >
                     <span className={styles.connectIcon} aria-hidden="true">
                       <svg
@@ -419,7 +412,7 @@ export default function ContactClient() {
                         />
                       </svg>
                     </span>
-                    <span>{settings.store_phone || CONTACT_CONFIG.phone2.display}</span>
+                    <span>{phoneNumber}</span>
                   </a>
 
                   {/* Email */}
