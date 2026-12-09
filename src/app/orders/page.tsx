@@ -383,32 +383,28 @@ export default function OrdersPage() {
                 "completed",
                 "fulfilled",
               ].includes(normalizedOrderStatus);
-              const isPaymentFailed =
-                !isCOD &&
-                order.paymentStatus === "failed" &&
-                !isTerminalOrder;
               const isPaymentPending =
                 !isCOD &&
-                order.paymentStatus === "pending" &&
-                !isTerminalOrder;
-              const canRetryPayment = isPaymentPending || isPaymentFailed;
+                order.paymentStatus !== "success" &&
+                order.paymentStatus !== "refunded";
+              const canRetryPayment = isPaymentPending && !isTerminalOrder;
               const displayOrderStatus = normalizedOrderStatus
                 .replace(/[_-]/g, " ")
                 .replace(/\b\w/g, (letter) => letter.toUpperCase());
-              const statusLabel = isPaymentFailed
-                ? "Payment Failed"
+              const statusLabel = isCOD
+                ? displayOrderStatus
                 : isPaymentPending
-                  ? "Awaiting Payment · Payment Pending"
-                  : displayOrderStatus;
+                  ? "Payment Pending"
+                  : order.paymentStatus === "refunded"
+                    ? "Payment Refunded"
+                    : "Payment Completed";
               const paymentLabel = isCOD
                 ? "Cash on Delivery"
-                : order.paymentStatus === "failed"
-                  ? `Payment Failed (${order.paymentMethod})`
-                  : order.paymentStatus === "pending"
-                    ? `Payment Pending (${order.paymentMethod})`
-                    : order.paymentStatus === "refunded"
-                      ? "Payment Refunded"
-                      : `Payment Successful · Paid via ${order.paymentMethod}`;
+                : isPaymentPending
+                  ? "Payment Pending"
+                  : order.paymentStatus === "refunded"
+                    ? "Payment Refunded"
+                    : `Payment Completed · Paid via ${order.paymentMethod}`;
 
               return (
                 <article key={order.orderId} className={styles.orderCard}>
@@ -426,7 +422,7 @@ export default function OrdersPage() {
                     </div>
 
                     <div className={styles.headerRight}>
-                      {isPaymentPending || isPaymentFailed ? (
+                      {isPaymentPending ? (
                         <span
                           style={{
                             display: "inline-flex",
@@ -436,16 +432,12 @@ export default function OrdersPage() {
                             borderRadius: 9999,
                             fontSize: "0.78rem",
                             fontWeight: 700,
-                            backgroundColor: isPaymentFailed ? "#FEE2E2" : "#FEF3C7",
-                            color: isPaymentFailed ? "#991B1B" : "#92400E",
-                            border: `1px solid ${isPaymentFailed ? "#FECACA" : "#FDE68A"}`,
+                            backgroundColor: "#FEF3C7",
+                            color: "#92400E",
+                            border: "1px solid #FDE68A",
                           }}
                         >
-                          {isPaymentFailed ? (
-                            <CreditCard size={13} />
-                          ) : (
-                            <Clock size={13} />
-                          )}
+                          <Clock size={13} />
                           {statusLabel}
                         </span>
                       ) : (
@@ -511,11 +503,6 @@ export default function OrdersPage() {
                                     <CreditCard size={13} />
                                     {paymentLabel}
                                   </span>
-                                  {isPaymentFailed && (
-                                    <p className={styles.itemSubtext}>
-                                      Payment was unsuccessful. Retry to complete this order.
-                                    </p>
-                                  )}
                                 </div>
                               </div>
                             ) : (
@@ -573,7 +560,7 @@ export default function OrdersPage() {
                                 customerEmail={user?.email || ""}
                                 customerPhone={order.mobileNumber}
                                 authHeaders={getAuthHeaders()}
-                                buttonLabel={isPaymentFailed ? "Retry Payment" : "Complete Payment"}
+                                buttonLabel="Continue to Payment"
                                 className={styles.trackOrderBtn}
                                 onPaymentComplete={() =>
                                   setDbOrders((current) =>
