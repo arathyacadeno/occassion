@@ -27,7 +27,7 @@ export const CONTACT_CONFIG = {
 
 function parseWorkingHours(hoursStr?: string) {
   if (!hoursStr || !hoursStr.trim()) {
-    return CONTACT_CONFIG.workingHours;
+    return [];
   }
   const lines = hoursStr.split(/\r?\n|\|/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return CONTACT_CONFIG.workingHours;
@@ -45,8 +45,8 @@ function parseWorkingHours(hoursStr?: string) {
 
 export default function ContactClient() {
   const { settings } = useStoreSettings();
-  const phoneNumber = settings.store_phone || "";
-  const whatsappNumber = (settings.store_whatsapp || "").replace(/\D/g, "");
+  const phoneNumber = settings.contact_phone || "";
+  const whatsappNumber = (settings.contact_whatsapp || "").replace(/\D/g, "");
   const whatsappDisplay = whatsappNumber ? `+${whatsappNumber}` : "";
   const [formData, setFormData] = useState({
     name: "",
@@ -148,10 +148,10 @@ export default function ContactClient() {
         {/* ================= PAGE HEADER ================= */}
         <section className={styles.pageHeader} aria-labelledby="contact-heading">
           <h1 id="contact-heading" className={styles.pageTitle}>
-            Flower Shop Contact Calicut
+            {settings.contact_page_heading}
           </h1>
           <p className={styles.pageSubtitle}>
-            Looking for a flower shop in Calicut? Explore beautiful bouquets, floral arrangements, and customized decorations. Enquire or order flowers via WhatsApp.
+            {settings.contact_page_description}
           </p>
         </section>
 
@@ -349,9 +349,9 @@ export default function ContactClient() {
                   </svg>
                 </div>
                 <div className={styles.locationContent}>
-                  <p className={styles.locationText}>{settings.store_address || CONTACT_CONFIG.address}</p>
+                  <p className={styles.locationText}>{settings.contact_address}</p>
                   <a
-                    href={CONTACT_CONFIG.mapUrl}
+                    href={settings.contact_map_url || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.viewMapLink}
@@ -417,9 +417,9 @@ export default function ContactClient() {
 
                   {/* Email */}
                   <a
-                    href={`mailto:${settings.store_email || CONTACT_CONFIG.email.display}`}
+                    href={settings.contact_email ? `mailto:${settings.contact_email}` : undefined}
                     className={styles.connectItem}
-                    aria-label={`Email ${settings.store_email || CONTACT_CONFIG.email.display}`}
+                    aria-label={settings.contact_email ? `Email ${settings.contact_email}` : "Email Occasions"}
                   >
                     <span className={styles.connectIcon} aria-hidden="true">
                       <svg
@@ -436,7 +436,7 @@ export default function ContactClient() {
                       </svg>
                     </span>
                     <span className={styles.emailText}>
-                      {settings.store_email || CONTACT_CONFIG.email.referenceDisplay}
+                      {settings.contact_email}
                     </span>
                   </a>
                 </div>
@@ -446,7 +446,7 @@ export default function ContactClient() {
               <div className={styles.hoursGroup}>
                 <h3 className={styles.cardSectionHeading}>Working Hours</h3>
                 <div className={styles.hoursList}>
-                  {parseWorkingHours(settings.opening_hours).map((item, index) => (
+                  {parseWorkingHours(settings.contact_working_hours).map((item, index) => (
                     <div key={index} className={styles.hoursRow}>
                       <span className={styles.hoursDay}>{item.day}</span>
                       <span className={styles.hoursTime}>{item.hours}</span>

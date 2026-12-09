@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { DEFAULT_CONTACT_SETTINGS } from "@/lib/contactSettings";
 
 export interface StoreSettings {
   store_name: string;
@@ -17,6 +18,14 @@ export interface StoreSettings {
   store_email: string;
   store_address: string;
   opening_hours: string;
+  contact_page_heading: string;
+  contact_page_description: string;
+  contact_map_url: string;
+  contact_address: string;
+  contact_phone: string;
+  contact_whatsapp: string;
+  contact_email: string;
+  contact_working_hours: string;
   currency_symbol: string;
   [key: string]: string | undefined;
 }
@@ -36,6 +45,7 @@ const defaultSettings: StoreSettings = {
   store_email: "occassions.flowers@gmail.com",
   store_address: "Mavoor Road, Kozhikode (Calicut), Kerala 673004",
   opening_hours: "Monday — Saturday: 09:00 AM — 6:30 PM\nSunday: 08:00 AM — 10:00 AM",
+  ...DEFAULT_CONTACT_SETTINGS,
   currency_symbol: "₹",
   show_ifa_membership: "true",
 };

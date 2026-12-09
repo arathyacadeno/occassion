@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { resolveContactSettings } from "@/lib/contactSettings";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
     for (const row of settingsRows) {
       settings[row.key] = row.value;
     }
+    Object.assign(settings, resolveContactSettings(settings));
 
     return NextResponse.json({
       success: true,

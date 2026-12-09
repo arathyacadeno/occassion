@@ -12,7 +12,6 @@ import {
   Globe,
   Phone,
   Mail,
-  MessageCircle,
   MapPin,
   Clock,
   Sparkles,
@@ -769,7 +768,7 @@ export default function StoreBrandingManager() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 18 }}>
             <div>
               <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                Contact Phone
+                Help support
               </label>
               <div style={{ position: "relative" }}>
                 <Phone size={16} color="#94a3b8" style={{ position: "absolute", left: 12, top: 13 }} />
@@ -778,30 +777,6 @@ export default function StoreBrandingManager() {
                   name="store_phone"
                   value={form.store_phone}
                   onChange={handleInputChange}
-                  style={{
-                    width: "100%",
-                    padding: "10px 14px 10px 38px",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: 8,
-                    fontSize: "0.9rem",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "#334155", marginBottom: 6 }}>
-                WhatsApp Number (with country code, no +)
-              </label>
-              <div style={{ position: "relative" }}>
-                <MessageCircle size={16} color="#94a3b8" style={{ position: "absolute", left: 12, top: 13 }} />
-                <input
-                  type="text"
-                  name="store_whatsapp"
-                  value={form.store_whatsapp}
-                  onChange={handleInputChange}
-                  placeholder="e.g. 918606464700"
                   style={{
                     width: "100%",
                     padding: "10px 14px 10px 38px",

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
+import { resolveContactSettings } from "@/lib/contactSettings";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function GET() {
     for (const row of settingsRows) {
       settings[row.key] = row.value;
     }
+    Object.assign(settings, resolveContactSettings(settings));
 
     return NextResponse.json(
       {
