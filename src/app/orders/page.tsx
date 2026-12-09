@@ -160,6 +160,55 @@ export default function OrdersPage() {
               firstItem?.product_id === "cake-blue-floral" || pImg.includes("blue-floral")
                 ? "Blue Floral Birthday Cake"
                 : firstItem?.product_name || matchedProduct?.name || "Handcrafted Fresh Arrangement";
+            const orderItems = (Array.isArray(o.items) ? o.items : []).map(
+              (item: any, index: number) => {
+                const quantity = Number(item.quantity) || 1;
+                const price =
+                  item.product_price != null
+                    ? Number(item.product_price)
+                    : (Number(item.subtotal) || 0) / quantity;
+                return {
+                  id: String(item.id || `${o.id}-item-${index}`),
+                  slug: String(item.product_id || ""),
+                  name:
+                    item.product_id === "cake-blue-floral" ||
+                    String(item.product_image || "").includes("blue-floral")
+                      ? "Blue Floral Birthday Cake"
+                      : item.product_name || "Handcrafted Fresh Arrangement",
+                  category:
+                    item.category ||
+                    item.category_name ||
+                    item.product_category ||
+                    "",
+                  subcategory:
+                    item.subcategory || item.flower_type_name || item.flower_type || "",
+                  price,
+                  subtotal: Number(item.subtotal) || price * quantity,
+                  image:
+                    item.product_image ||
+                    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+                  quantity,
+                };
+              }
+            );
+            if (orderItems.length === 0) {
+              orderItems.push({
+                id: `${o.id}-item-0`,
+                slug: firstItem?.product_id || "flower-item",
+                name: resolvedName,
+                category:
+                  (matchedProduct && "categoryLabel" in matchedProduct
+                    ? (matchedProduct as any).categoryLabel
+                    : (matchedProduct as any)?.category) || "Fresh Flowers",
+                subcategory: "",
+                price: Number(o.final_amount) || 0,
+                subtotal: Number(o.final_amount) || 0,
+                image:
+                  firstItem?.product_image ||
+                  "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+                quantity: Number(firstItem?.quantity) || 1,
+              });
+            }
 
             const payMethodType = String(o.paymentMethod?.type || "Online Payment");
             const isCOD = payMethodType.trim().toUpperCase() === "COD";
@@ -174,15 +223,15 @@ export default function OrdersPage() {
               orderId: o.id,
               productId: firstItem?.product_id || "flower-item",
               productSlug: matchedProduct?.slug,
-              productName: resolvedName,
-              productImage: firstItem?.product_image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+              productName: orderItems[0].name,
+              productImage: orderItems[0].image,
               productCategory:
                 (matchedProduct && "categoryLabel" in matchedProduct
                   ? (matchedProduct as any).categoryLabel
                   : (matchedProduct as any)?.category) || "Fresh Flowers",
-              quantity: firstItem?.quantity || 1,
+              quantity: orderItems[0].quantity,
               price: o.final_amount,
-              unitPrice: firstItem?.product_price || o.final_amount,
+              unitPrice: orderItems[0].price || o.final_amount,
               mobileNumber: o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "",
               paymentMethod: o.paymentMethod?.type || "Online Payment",
               paymentStatus: rawPayStatus === "paid" ? "success" : rawPayStatus === "failed" ? "failed" : "pending",
@@ -196,6 +245,7 @@ export default function OrdersPage() {
                       : "confirmed",
               createdAt: o.created_at,
               estimatedDelivery: "Delivered to Calicut",
+              items: orderItems,
             };
           });
           setDbOrders(mapped);
@@ -355,34 +405,77 @@ export default function OrdersPage() {
                     const productHref = getOrderProductHref(order);
                     return (
                       <div className={styles.cardBody}>
-                        <div className={styles.productInfoBlock}>
-                          <Link
-                            href={productHref}
-                            className={styles.productImageLink}
-                            title={`View ${order.productName}`}
-                          >
-                            <img
-                              src={order.productImage}
-                              alt={order.productName}
-                              className={styles.productImage}
-                            />
-                          </Link>
-                          <div className={styles.detailsCol}>
-                            <Link href={productHref} className={styles.productTitleLink}>
-                              <h3 className={styles.productTitle}>
-                                {order.productName}
-                              </h3>
-                            </Link>
-                            <p className={styles.itemSubtext}>
-                              Quantity: {order.quantity || 1}
-                            </p>
-                            <span className={styles.paymentTag}>
-                              <CreditCard size={13} />
-                              {isPaymentPending
-                                ? `Payment Pending (${order.paymentMethod})`
-                                : `Paid via ${order.paymentMethod}`}
-                            </span>
-                          </div>
+                        <div className={styles.orderItemsBlock}>
+                          {(order.items || []).map((item, index) => {
+                            const quantity = Number(item.quantity) || 1;
+                            const unitPrice = Number(item.price) || 0;
+                            const itemTotal =
+                              Number(item.subtotal) || unitPrice * quantity;
+                            const categoryDetails = [
+                              item.category,
+                              item.subcategory,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ");
+
+                            return index === 0 ? (
+                              <div className={styles.productInfoBlock} key={item.id}>
+                                <Link
+                                  href={productHref}
+                                  className={styles.productImageLink}
+                                  title={`View ${item.name}`}
+                                >
+                                  <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    className={styles.productImage}
+                                  />
+                                </Link>
+                                <div className={styles.detailsCol}>
+                                  <Link href={productHref} className={styles.productTitleLink}>
+                                    <h3 className={styles.productTitle}>{item.name}</h3>
+                                  </Link>
+                                  {categoryDetails && (
+                                    <p className={styles.itemSubtext}>{categoryDetails}</p>
+                                  )}
+                                  <p className={styles.itemSubtext}>
+                                    Quantity: {quantity} · ₹{unitPrice.toLocaleString("en-IN")} each
+                                    {quantity > 1 &&
+                                      ` · Item total: ₹${itemTotal.toLocaleString("en-IN")}`}
+                                  </p>
+                                  <span className={styles.paymentTag}>
+                                    <CreditCard size={13} />
+                                    {isPaymentPending
+                                      ? `Payment Pending (${order.paymentMethod})`
+                                      : `Paid via ${order.paymentMethod}`}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className={styles.additionalOrderItem} key={item.id}>
+                                <img
+                                  src={item.image}
+                                  alt={item.name}
+                                  className={styles.additionalOrderImage}
+                                />
+                                <div className={styles.additionalOrderDetails}>
+                                  <strong className={styles.additionalOrderName}>
+                                    {item.name}
+                                  </strong>
+                                  {categoryDetails && (
+                                    <span className={styles.additionalOrderMeta}>
+                                      {categoryDetails}
+                                    </span>
+                                  )}
+                                  <span className={styles.additionalOrderMeta}>
+                                    Quantity: {quantity} · ₹
+                                    {unitPrice.toLocaleString("en-IN")} each · Item total: ₹
+                                    {itemTotal.toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
 
                         {/* Price and Actions */}

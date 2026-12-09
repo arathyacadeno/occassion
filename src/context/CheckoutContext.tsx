@@ -10,7 +10,9 @@ export interface CheckoutItem {
   slug: string;
   name: string;
   category: string;
+  subcategory?: string;
   price: number;
+  subtotal?: number;
   originalPrice?: number;
   image: string;
   quantity: number;

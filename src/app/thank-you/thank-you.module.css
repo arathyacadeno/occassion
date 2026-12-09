@@ -49,6 +49,12 @@
   display: block;
 }
 
+.paymentPendingHeroImg {
+  object-fit: contain;
+  padding: 18px;
+  box-sizing: border-box;
+}
+
 .imageOverlayGradient {
   position: absolute;
   inset: 0;
@@ -185,6 +191,51 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.productsInfoRow {
+  align-items: flex-start;
+}
+
+.orderItemsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 78%;
+}
+
+.orderItemRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.orderItemImage {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.orderItemDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: right;
+}
+
+.orderItemName {
+  color: #111827;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.orderItemMeta {
+  color: #64748b;
+  font-size: 0.76rem;
 }
 
 .infoRowLabel {
@@ -428,5 +479,21 @@
 
   .metaGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .productsInfoRow {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .orderItemsList {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .orderItemDetails {
+    text-align: left;
   }
 }

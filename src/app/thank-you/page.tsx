@@ -133,10 +133,38 @@ export default function ThankYouPage() {
           if (data && data.success && data.order) {
             const o = data.order;
             const firstItem = o.items?.[0];
-            const itemCount = Array.isArray(o.items) ? o.items.length : 1;
             const totalQty = Array.isArray(o.items)
               ? o.items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0)
               : 1;
+            const mappedItems = (Array.isArray(o.items) ? o.items : []).map(
+              (item: any, index: number) => ({
+                id: String(item.id || `${o.id}-item-${index}`),
+                slug: String(item.product_id || ""),
+                name:
+                  item.product_id === "cake-blue-floral" ||
+                  String(item.product_image || "").includes("blue-floral")
+                    ? "Blue Floral Birthday Cake"
+                    : item.product_name || "Celebration Flower Arrangement",
+                category:
+                  item.category ||
+                  item.category_name ||
+                  item.product_category ||
+                  "",
+                subcategory:
+                  item.subcategory || item.flower_type_name || item.flower_type || "",
+                price:
+                  item.product_price != null
+                    ? Number(item.product_price)
+                    : (Number(item.subtotal) || 0) / (Number(item.quantity) || 1),
+                subtotal:
+                  Number(item.subtotal) ||
+                  (Number(item.product_price) || 0) * (Number(item.quantity) || 1),
+                image:
+                  item.product_image ||
+                  fallbackOrder.productImage,
+                quantity: Number(item.quantity) || 1,
+              })
+            );
             const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
             const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
             const payType = o.paymentMethod?.type || "Online Payment";
@@ -156,10 +184,7 @@ export default function ThankYouPage() {
             const mappedOrder: CompletedOrder = {
               orderId: o.id,
               productId: firstItem?.product_id || "flower-item",
-              productName:
-                itemCount > 1
-                  ? `${firstItem?.product_name || "Celebration Arrangement"} + ${itemCount - 1} more items`
-                  : firstItem?.product_name || "Celebration Flower Arrangement",
+              productName: mappedItems[0]?.name || "Celebration Flower Arrangement",
               productImage: firstItem?.product_image || fallbackOrder.productImage,
               productCategory: "Fresh Flowers",
               quantity: totalQty,
@@ -175,6 +200,7 @@ export default function ThankYouPage() {
               orderStatus: resolvedOrderStatus,
               createdAt: o.created_at,
               estimatedDelivery: "Today in 2–4 hours (Same-Day Express Delivery)",
+              items: mappedItems,
             };
 
             setOrder(mappedOrder);
@@ -231,7 +257,9 @@ export default function ThankYouPage() {
               <img
                 src={displayImage}
                 alt={activeOrder.productName}
-                className={styles.heroFloralImg}
+                className={`${styles.heroFloralImg} ${
+                  isPaymentPending ? styles.paymentPendingHeroImg : ""
+                }`}
               />
             </div>
           </div>
@@ -276,11 +304,51 @@ export default function ThankYouPage() {
             {/* Order Confirmation Details Box */}
             <div className={styles.receiptBox}>
               <div className={styles.orderInfoList}>
-                <div className={styles.infoRowItem}>
-                  <span className={styles.infoRowLabel}>Product</span>
-                  <span className={styles.infoRowValueBold}>
-                    {activeOrder.productName}
-                  </span>
+                <div className={`${styles.infoRowItem} ${styles.productsInfoRow}`}>
+                  <span className={styles.infoRowLabel}>Products</span>
+                  <div className={styles.orderItemsList}>
+                    {activeOrder.items?.length ? (
+                      activeOrder.items.map((item, index) => {
+                        const quantity = Number(item.quantity) || 1;
+                        const unitPrice = Number(item.price) || 0;
+                        const itemTotal =
+                          Number(item.subtotal) || unitPrice * quantity;
+                        const categoryDetails = [
+                          item.category,
+                          item.subcategory,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+
+                        return (
+                          <div className={styles.orderItemRow} key={item.id || index}>
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className={styles.orderItemImage}
+                            />
+                            <div className={styles.orderItemDetails}>
+                              <strong className={styles.orderItemName}>{item.name}</strong>
+                              {categoryDetails && (
+                                <span className={styles.orderItemMeta}>
+                                  {categoryDetails}
+                                </span>
+                              )}
+                              <span className={styles.orderItemMeta}>
+                                Quantity: {quantity} · ₹
+                                {unitPrice.toLocaleString("en-IN")} each · ₹
+                                {itemTotal.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <span className={styles.infoRowValueBold}>
+                        {activeOrder.productName}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className={styles.infoRowItem}>

@@ -171,12 +171,53 @@
   flex-wrap: wrap;
 }
 
+.orderItemsBlock {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 280px;
+}
+
 .productInfoBlock {
   display: flex;
   align-items: center;
   gap: 20px;
   flex: 1;
   min-width: 280px;
+}
+
+.additionalOrderItem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.additionalOrderImage {
+  width: 56px;
+  height: 56px;
+  border: 1px solid #f1f5f9;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.additionalOrderDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.additionalOrderName {
+  color: #111827;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.additionalOrderMeta {
+  color: #64748b;
+  font-size: 0.8rem;
 }
 
 .productImageLink {

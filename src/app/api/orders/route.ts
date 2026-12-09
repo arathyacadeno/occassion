@@ -54,7 +54,17 @@ export async function GET(request: Request) {
       }
 
       const foundOrder = neonOrders[0];
-      const orderItems = await sql`SELECT * FROM order_items WHERE order_id = ${foundOrder.id}`;
+      const orderItems = await sql`
+        SELECT
+          oi.*,
+          COALESCE(c.name, p.category, p.category_id, 'Catalog Product') AS category,
+          ft.name AS subcategory
+        FROM order_items oi
+        LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+        LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
+        WHERE oi.order_id = ${foundOrder.id}
+      `;
 
       // Security / Ownership validation
       if (foundOrder.user_id) {
@@ -127,7 +137,17 @@ export async function GET(request: Request) {
 
     const ordersWithItems = [];
     for (const o of neonOrders || []) {
-      const items = await sql`SELECT * FROM order_items WHERE order_id = ${o.id}`;
+      const items = await sql`
+        SELECT
+          oi.*,
+          COALESCE(c.name, p.category, p.category_id, 'Catalog Product') AS category,
+          ft.name AS subcategory
+        FROM order_items oi
+        LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+        LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
+        WHERE oi.order_id = ${o.id}
+      `;
       ordersWithItems.push({
         ...o,
         deliveryAddress:
