@@ -374,7 +374,7 @@ export default function OrdersPage() {
                               </h3>
                             </Link>
                             <p className={styles.itemSubtext}>
-                              Quantity: {order.quantity || 1} &bull; Same-Day Express Delivery
+                              Quantity: {order.quantity || 1}
                             </p>
                             <span className={styles.paymentTag}>
                               <CreditCard size={13} />
