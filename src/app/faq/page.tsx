@@ -1,6 +1,9 @@
 import { Metadata } from "next";
 import FaqClient from "./FaqClient";
 import { SITE_URL, getBreadcrumbSchema, getFaqSchema } from "@/lib/seo";
+import { getFaqItems } from "@/lib/faqContent";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Same Day Gift Delivery in Calicut - FAQs | Occasions",
@@ -44,40 +47,13 @@ export const metadata: Metadata = {
   },
 };
 
-const FAQ_DATA = [
-  {
-    question: "Do you offer same day gift delivery in Calicut?",
-    answer:
-      "Yes, Occasions offers prompt same day gift delivery, fresh flower delivery, and cake delivery across Calicut (Kozhikode). Place your order before cutoff time for guaranteed same-day arrival.",
-  },
-  {
-    question: "Can I customize flower bouquets, cakes, and gifts?",
-    answer:
-      "Yes, we provide bespoke customization for floral arrangements, personalized message ribbons, photo cakes, and gift hampers. Contact our floral concierge via WhatsApp (+91 86064 64700) for custom orders.",
-  },
-  {
-    question: "Can I schedule delivery for a specific date and time?",
-    answer:
-      "Yes, you can choose your preferred date and time slot during checkout for birthdays, wedding anniversaries, midnight surprises, and festival celebrations.",
-  },
-  {
-    question: "What payment methods are accepted at Occasions?",
-    answer:
-      "We accept all major payment methods including Google Pay, PhonePe, Paytm, UPI QR, Credit Cards, Debit Cards, Net Banking, and Razorpay secure checkout.",
-  },
-  {
-    question: "Do you provide event decoration services in Calicut?",
-    answer:
-      "Yes, Occasions Calicut specializes in wedding car decorations, church wedding florals, traditional and modern stage decorations, and fresh flower garlands.",
-  },
-];
-
-export default function FaqPage() {
+export default async function FaqPage() {
+  const faqs = await getFaqItems();
   const breadcrumbJsonLd = getBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "FAQ", url: "/faq" },
   ]);
-  const faqJsonLd = getFaqSchema(FAQ_DATA);
+  const faqJsonLd = getFaqSchema(faqs);
 
   return (
     <>
@@ -89,7 +65,7 @@ export default function FaqPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
-      <FaqClient />
+      <FaqClient faqs={faqs} />
     </>
   );
 }

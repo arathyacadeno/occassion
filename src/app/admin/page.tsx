@@ -34,6 +34,8 @@ import {
   Filter,
   Globe,
   X,
+  HelpCircle,
+  FileText,
 } from "lucide-react";
 import ProductFormModal from "@/components/admin/ProductFormModal";
 import CategoryCustomOptionsModal from "@/components/admin/CategoryCustomOptionsModal";
@@ -46,6 +48,8 @@ import MediaLibrary from "@/components/admin/MediaLibrary";
 import StoreBrandingManager from "@/components/admin/StoreBrandingManager";
 import ContactUsManager from "@/components/admin/ContactUsManager";
 import AboutUsManager from "@/components/admin/AboutUsManager";
+import FaqManager from "@/components/admin/FaqManager";
+import LegalPageManager from "@/components/admin/LegalPageManager";
 import HomepageManager from "@/components/admin/HomepageManager";
 import DeliveryManager from "@/components/admin/DeliveryManager";
 import HighlightManager from "@/components/admin/HighlightManager";
@@ -73,7 +77,7 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   // Tab
-  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "about" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "about" | "faq" | "privacy-policy" | "terms-of-service" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
 
   // Admin stats & data
   const [stats, setStats] = useState<{
@@ -898,6 +902,39 @@ export default function AdminPage() {
                 <div className={styles.sidebarBtnLeft}>
                   <BookOpen size={17} />
                   <span>About Us Management</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "faq" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("faq")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <HelpCircle size={17} />
+                  <span>FAQ Management</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "privacy-policy" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("privacy-policy")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <FileText size={17} />
+                  <span>Privacy &amp; Policy</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "terms-of-service" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("terms-of-service")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <FileText size={17} />
+                  <span>Terms of Service</span>
                 </div>
               </button>
 
@@ -2185,6 +2222,18 @@ export default function AdminPage() {
 
         {activeTab === "about" && (
           <AboutUsManager />
+        )}
+
+        {activeTab === "faq" && (
+          <FaqManager />
+        )}
+
+        {activeTab === "privacy-policy" && (
+          <LegalPageManager page="privacy-policy" />
+        )}
+
+        {activeTab === "terms-of-service" && (
+          <LegalPageManager page="terms-of-service" />
         )}
 
         {/* TAB 9: Homepage CMS */}

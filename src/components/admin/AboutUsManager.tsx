@@ -403,13 +403,15 @@ export default function AboutUsManager() {
             value={content.story.headingLineTwo}
             onChange={(headingLineTwo) => updateStory("headingLineTwo", headingLineTwo)}
           />
-          <TextField
-            label="Story description"
-            value={content.story.description}
-            onChange={(description) => updateStory("description", description)}
-            multiline
-            rows={5}
-          />
+          <div style={{ gridColumn: "1 / -1" }}>
+            <TextField
+              label="Story description"
+              value={content.story.description}
+              onChange={(description) => updateStory("description", description)}
+              multiline
+              rows={12}
+            />
+          </div>
           <TextField
             label="Story quote"
             value={content.story.quote}
