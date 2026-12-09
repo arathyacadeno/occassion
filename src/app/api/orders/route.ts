@@ -29,17 +29,25 @@ export async function GET(request: Request) {
     const auth = getAuthenticatedUser(request);
     const { searchParams } = new URL(request.url);
     const rawOrderId = searchParams.get("id");
+    const completedOnly = searchParams.get("completedOnly") === "true";
 
     // If query by orderId directly (for tracking / thank-you)
     if (rawOrderId) {
       const cleanOrderId = rawOrderId.trim().replace(/^#+/, "");
       const hashOrderId = `#${cleanOrderId}`;
 
-      const neonOrders = await sql`
-        SELECT * FROM orders 
-        WHERE id = ${cleanOrderId} OR id = ${hashOrderId} OR id = ${rawOrderId}
-        LIMIT 1
-      `;
+      const neonOrders = completedOnly
+        ? await sql`
+            SELECT * FROM orders
+            WHERE (id = ${cleanOrderId} OR id = ${hashOrderId} OR id = ${rawOrderId})
+              AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+            LIMIT 1
+          `
+        : await sql`
+            SELECT * FROM orders
+            WHERE id = ${cleanOrderId} OR id = ${hashOrderId} OR id = ${rawOrderId}
+            LIMIT 1
+          `;
 
       if (!neonOrders || neonOrders.length === 0) {
         return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
@@ -98,7 +106,20 @@ export async function GET(request: Request) {
     }
 
     let neonOrders: any[];
-    if (auth.role === "admin") {
+    if (completedOnly && auth.role === "admin") {
+      neonOrders = await sql`
+        SELECT * FROM orders
+        WHERE LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+        ORDER BY created_at DESC
+      `;
+    } else if (completedOnly) {
+      neonOrders = await sql`
+        SELECT * FROM orders
+        WHERE user_id = ${auth.userId}
+          AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+        ORDER BY created_at DESC
+      `;
+    } else if (auth.role === "admin") {
       neonOrders = await sql`SELECT * FROM orders ORDER BY created_at DESC`;
     } else {
       neonOrders = await sql`SELECT * FROM orders WHERE user_id = ${auth.userId} ORDER BY created_at DESC`;

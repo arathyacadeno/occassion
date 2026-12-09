@@ -127,7 +127,12 @@ function mapApiOrderToOrderData(o: any, detailedDate = false): OrderData {
           ? "failed"
           : "pending";
   const rawOrd = String(o.order_status || "pending").toLowerCase().trim();
-  const isPaymentPending = paymentStatus !== "paid" && paymentStatus !== "refunded" && rawOrd !== "cancelled";
+  const isPaymentPending =
+    paymentStatus !== "paid" &&
+    paymentStatus !== "refunded" &&
+    rawOrd !== "cancelled" &&
+    rawOrd !== "completed" &&
+    rawOrd !== "delivered";
 
   const mappedStatus: OrderStatus = isPaymentPending
     ? "pending_payment"
@@ -137,7 +142,7 @@ function mapApiOrderToOrderData(o: any, detailedDate = false): OrderData {
         ? "preparing"
         : rawOrd === "out_for_delivery" || rawOrd === "shipped"
           ? "out_for_delivery"
-          : rawOrd === "delivered"
+          : rawOrd === "delivered" || rawOrd === "completed"
             ? "delivered"
             : "placed";
 
@@ -214,7 +219,7 @@ export default function TrackOrderPage() {
 
     setLoadingCustomerOrders(true);
     try {
-      const res = await fetch("/api/orders", { credentials: "include" });
+      const res = await fetch("/api/orders?completedOnly=true", { credentials: "include" });
       const data = res.ok ? await res.json() : null;
       if (data && data.success && Array.isArray(data.orders)) {
         const mapped: OrderData[] = data.orders.map((o: any) => mapApiOrderToOrderData(o, false));
@@ -243,9 +248,12 @@ export default function TrackOrderPage() {
     setLookupError(null);
 
     try {
-      const res = await fetch(`/api/orders?id=${encodeURIComponent(cleanKey)}`, {
-        credentials: "include",
-      });
+      const res = await fetch(
+        `/api/orders?id=${encodeURIComponent(cleanKey)}&completedOnly=true`,
+        {
+          credentials: "include",
+        }
+      );
       const data = await res.json();
 
       if (res.status === 401 || data.requiresAuth) {

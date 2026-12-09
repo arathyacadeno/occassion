@@ -20,6 +20,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import RetryPaymentLink from "@/components/orders/RetryPaymentLink";
 import styles from "./orders.module.css";
 
 function getOrderProductHref(order: CompletedOrder): string {
@@ -166,9 +167,8 @@ export default function OrdersPage() {
             const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
             const isPayPending =
               !isCOD &&
-              rawPayStatus !== "paid" &&
-              rawOrdStatus !== "cancelled" &&
-              rawOrdStatus !== "delivered";
+              (rawPayStatus === "pending" || rawPayStatus === "failed") &&
+              rawOrdStatus !== "cancelled";
 
             return {
               orderId: o.id,
@@ -405,14 +405,41 @@ export default function OrdersPage() {
                               <ArrowRight size={15} />
                             </button>
 
-                            <Link
-                              href={`/track-order?id=${encodeURIComponent(order.orderId)}`}
-                              className={styles.trackOrderBtn}
-                              title={isPaymentPending ? `Complete payment for #${order.orderId}` : `Track delivery of #${order.orderId}`}
-                            >
-                              <Truck size={14} />
-                              <span>{isPaymentPending ? "Complete Payment" : "Track Order"}</span>
-                            </Link>
+                            {isPaymentPending ? (
+                              <RetryPaymentLink
+                                orderId={order.orderId}
+                                amount={order.price}
+                                customerName={user?.name || ""}
+                                customerEmail={user?.email || ""}
+                                customerPhone={order.mobileNumber}
+                                className={styles.trackOrderBtn}
+                                onPaymentComplete={() =>
+                                  setDbOrders((current) =>
+                                    current.map((item) =>
+                                      item.orderId === order.orderId
+                                        ? {
+                                            ...item,
+                                            paymentStatus: "success",
+                                            orderStatus:
+                                              item.orderStatus === "pending_payment"
+                                                ? "confirmed"
+                                                : item.orderStatus,
+                                          }
+                                        : item
+                                    )
+                                  )
+                                }
+                              />
+                            ) : (
+                              <Link
+                                href={`/track-order?id=${encodeURIComponent(order.orderId)}`}
+                                className={styles.trackOrderBtn}
+                                title={`Track delivery of #${order.orderId}`}
+                              >
+                                <Truck size={14} />
+                                <span>Track Order</span>
+                              </Link>
+                            )}
 
                             <Link 
                               href={productHref} 
