@@ -83,6 +83,10 @@ export default function Header({
   const { wishlistCount } = useWishlist();
   const { user, isAuthenticated, isAdmin, login, signup, loginWithGoogle, loginWithPhone, sendPhoneOtp, verifyPhoneOtp, logout } = useAuth();
   const { settings } = useStoreSettings();
+  const phoneNumber = settings.store_phone || "";
+  const phoneHref = phoneNumber.replace(/[^\d+]/g, "");
+  const whatsappNumber = (settings.store_whatsapp || "").replace(/\D/g, "");
+  const whatsappDisplay = whatsappNumber ? `+${whatsappNumber}` : "";
   const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -1846,12 +1850,12 @@ export default function Header({
                 <div style={{ marginTop: 16, fontSize: "0.78rem", color: "#64748b" }}>
                   Or order directly via WhatsApp:{" "}
                   <a
-                    href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
+                    href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{ color: "#105b63", fontWeight: 700 }}
                   >
-                    {settings.store_phone || "+91 8606 464 700"}
+                    {whatsappDisplay}
                   </a>
                 </div>
               </div>
@@ -2515,15 +2519,19 @@ export default function Header({
               <strong>Mobile &amp; WhatsApp:</strong>
               <br />
               <a
-                href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
+                href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: "#105b63", fontWeight: 700 }}
               >
-                💬 {settings.store_phone || "+91 8606 464 700"} (WhatsApp)
+                💬 {whatsappDisplay} (WhatsApp)
               </a>
               <br />
-              📞 +91 9447 446 008
+              {phoneNumber && (
+                <a href={`tel:${phoneHref}`} style={{ color: "#105b63", fontWeight: 700 }}>
+                  📞 {phoneNumber} (Call)
+                </a>
+              )}
             </p>
             <p style={{ marginTop: 10 }}>
               <strong>Office Phone:</strong>
@@ -2539,7 +2547,7 @@ export default function Header({
 
           <div className={styles.drawerSocials}>
             <a
-              href={`https://wa.me/${settings.store_whatsapp || "919447446008"}`}
+              href={whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined}
               target="_blank"
               rel="noopener noreferrer"
               className={styles.drawerSocialIcon}
@@ -2549,7 +2557,7 @@ export default function Header({
               💬
             </a>
             <a
-              href={`tel:${settings.store_phone?.replace(/\s+/g, '') || "+918606464700"}`}
+              href={phoneHref ? `tel:${phoneHref}` : undefined}
               className={styles.drawerSocialIcon}
               aria-label="Phone"
             >
