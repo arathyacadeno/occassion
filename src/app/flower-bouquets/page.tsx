@@ -68,7 +68,7 @@ export default async function FlowerBouquetsPage() {
       />
       <CategoryPage
         title="Buy Flower Bouquet Online in Calicut"
-        description="Looking to buy beautiful flower bouquets online? Occasions brings you a stunning collection of handcrafted floral arrangements, featuring fresh roses, elegant orchids, and graceful lilies. Whether you're celebrating a birthday, surprising someone on an anniversary, or expressing your love on Valentine's Day, find the perfect bouquet to make every moment special. Enjoy convenient online ordering and reliable flower delivery across Calicut."
+        description="Looking for beautiful flower bouquets online in Calicut? Occasions makes every celebration special with thoughtfully designed floral arrangements and convenient online ordering. Whether you're planning a birthday surprise, celebrating an anniversary, or making a special occasion memorable, discover beautiful floral gifts for every moment. Enjoy a seamless shopping experience and reliable flower delivery across Calicut (Kozhikode), Kerala. Choose Occasions to make your special moments more meaningful with convenient online flower delivery in Calicut."
         products={bouquetProducts}
         filterTabs={bouquetTabs}
         categorySlug="flower-bouquets"
