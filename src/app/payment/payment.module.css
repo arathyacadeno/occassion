@@ -584,7 +584,7 @@
 /* Responsive */
 @media (max-width: 900px) {
   .checkoutGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
 
@@ -1288,5 +1288,102 @@
   font-weight: 500;
   color: #3b2a22;
   cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .mainContainer {
+    padding: 24px 16px 48px;
+  }
+
+  .headerSection {
+    margin-bottom: 28px;
+  }
+
+  .pageTitle {
+    font-size: clamp(1.65rem, 7vw, 1.9rem);
+    line-height: 1.2;
+  }
+
+  .pageSubtitle {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .checkoutGrid,
+  .leftColumn,
+  .formRow,
+  .fieldGroup {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .checkoutGrid,
+  .formRow {
+    width: 100%;
+  }
+
+  .formRow {
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .inputField,
+  .selectField,
+  .phoneInputWrapper,
+  .phoneInputField {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .paymentTabsRow {
+    gap: 8px;
+  }
+
+  .paymentTabBtn {
+    max-width: none;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 0.8rem;
+  }
+
+  .paymentCardBox,
+  .deliveryTimeSection {
+    padding: 16px;
+  }
+
+  .deliveryDropdownsRow,
+  .savedAddressGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .savedAddressSection {
+    padding: 14px;
+  }
+
+  .upiInterfaceWrapper {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .qrBox,
+  .qrBoxActive {
+    max-width: 100%;
+  }
+
+  .orderSummaryCard {
+    padding: 20px 16px;
+  }
+
+  .couponInputRow {
+    flex-wrap: wrap;
+  }
+
+  .couponInput {
+    min-width: 0;
+  }
+
+  .couponApplyBtn {
+    min-height: 44px;
+  }
 }
 

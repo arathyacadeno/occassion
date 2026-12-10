@@ -34,7 +34,7 @@ interface Address {
 }
 
 export default function ProfilePage() {
-  const { user, isAuthenticated, isLoading, updateProfile, logout } = useAuth();
+  const { user, isAuthenticated, isLoading, updateProfile, logout, getAuthHeaders } = useAuth();
   const [activeTab, setActiveTab] = useState<"profile" | "addresses">("profile");
 
   // Profile Form state
@@ -74,7 +74,10 @@ export default function ProfilePage() {
     if (!isAuthenticated) return;
     setLoadingAddresses(true);
     try {
-      const res = await fetch("/api/addresses", { credentials: "include" });
+      const res = await fetch("/api/addresses", {
+        credentials: "include",
+        headers: getAuthHeaders(),
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.addresses)) {
@@ -86,7 +89,7 @@ export default function ProfilePage() {
     } finally {
       setLoadingAddresses(false);
     }
-  }, [isAuthenticated]);
+  }, [getAuthHeaders, isAuthenticated]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -117,7 +120,7 @@ export default function ProfilePage() {
     try {
       const res = await fetch("/api/addresses", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         body: JSON.stringify(addressForm),
         credentials: "include",
       });
@@ -152,6 +155,7 @@ export default function ProfilePage() {
     try {
       const res = await fetch(`/api/addresses/${id}`, {
         method: "PATCH",
+        headers: getAuthHeaders(),
         credentials: "include",
       });
       if (res.ok) {
@@ -164,16 +168,26 @@ export default function ProfilePage() {
 
   const handleDeleteAddress = async (id: string) => {
     if (!confirm("Are you sure you want to delete this address?")) return;
+    setAddressStatus(null);
     try {
       const res = await fetch(`/api/addresses/${id}`, {
         method: "DELETE",
+        headers: getAuthHeaders(),
         credentials: "include",
       });
-      if (res.ok) {
-        fetchAddresses();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setAddressStatus({
+          type: "error",
+          msg: data.error || "Failed to delete address. Please try again.",
+        });
+        return;
       }
-    } catch (e) {
-      console.error(e);
+      setAddressStatus({ type: "success", msg: "Address deleted successfully!" });
+      await fetchAddresses();
+    } catch (error) {
+      console.error("Failed to delete address:", error);
+      setAddressStatus({ type: "error", msg: "Network error deleting address." });
     }
   };
 

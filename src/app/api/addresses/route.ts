@@ -28,65 +28,6 @@ export async function GET(request: Request) {
       addresses = await deduplicateUserAddressRows(auth.userId, neonRows);
     }
 
-    // 2. If user has 0 saved addresses, check past orders in Neon for previously used delivery address
-    if (addresses.length === 0) {
-      const oRows = await sql`
-        SELECT delivery_address, customer_name, customer_phone, created_at
-        FROM orders
-        WHERE user_id = ${auth.userId} AND delivery_address IS NOT NULL
-        ORDER BY created_at DESC LIMIT 1
-      `;
-      const orderWithAddr = oRows[0];
-
-      if (orderWithAddr) {
-        let parsedAddr: any = null;
-        try {
-          parsedAddr = typeof orderWithAddr.delivery_address === "string"
-            ? JSON.parse(orderWithAddr.delivery_address)
-            : orderWithAddr.delivery_address;
-        } catch {}
-
-        if (parsedAddr && (parsedAddr.houseBuilding || parsedAddr.house)) {
-          const now = new Date().toISOString();
-          const addrId = "addr-auto-" + Math.random().toString(36).substring(2, 9);
-          const fullName = (parsedAddr.fullName || orderWithAddr.customer_name || "Customer").trim();
-          const phone = (parsedAddr.mobile || parsedAddr.phone || orderWithAddr.customer_phone || "").trim();
-          const house = (parsedAddr.houseBuilding || parsedAddr.house || "").trim();
-          const street = (parsedAddr.street || "").trim();
-          const area = (parsedAddr.landmark || parsedAddr.area || "").trim();
-          const city = (parsedAddr.city || "Calicut").trim();
-          const state = (parsedAddr.state || "Kerala").trim();
-          const pinCode = (parsedAddr.pinCode || parsedAddr.pincode || "673004").trim();
-
-          await sql`
-            INSERT INTO addresses (
-              id, user_id, full_name, phone, house, street, area, city, state, pin_code,
-              type, is_default, created_at, updated_at
-            ) VALUES (
-              ${addrId}, ${auth.userId}, ${fullName}, ${phone}, ${house}, ${street},
-              ${area}, ${city}, ${state}, ${pinCode},
-              'Home', 1, ${now}, ${now}
-            ) ON CONFLICT (id) DO NOTHING
-          `;
-
-          addresses = [{
-            id: addrId,
-            fullName,
-            phone,
-            house,
-            street,
-            area,
-            city,
-            state,
-            pinCode,
-            type: "Home",
-            isDefault: true,
-            createdAt: now,
-          }];
-        }
-      }
-    }
-
     return NextResponse.json({ success: true, addresses });
   } catch (error: any) {
     console.error("Addresses GET error:", error);

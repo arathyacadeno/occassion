@@ -83,7 +83,17 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    await sql`DELETE FROM addresses WHERE id = ${id} AND user_id = ${auth.userId}`;
+    const deleted = await sql`
+      DELETE FROM addresses
+      WHERE id = ${id} AND user_id = ${auth.userId}
+      RETURNING id
+    `;
+    if (deleted.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Address not found" },
+        { status: 404 }
+      );
+    }
 
     return NextResponse.json({ success: true, message: "Address deleted successfully" });
   } catch (error: any) {
