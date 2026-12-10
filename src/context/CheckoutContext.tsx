@@ -17,6 +17,7 @@ export interface CheckoutItem {
   image: string;
   quantity: number;
   subtitle?: string;
+  customNote?: string;
   customization?: any;
   deliveryPin?: string;
   deliveryArea?: string;

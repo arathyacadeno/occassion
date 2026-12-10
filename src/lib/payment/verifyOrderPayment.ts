@@ -36,7 +36,7 @@ export function verifyRazorpayAmountAndCurrency(
   if (normalizedCurrency !== "INR") {
     return false;
   }
-  return Math.abs(actualPaise - expectedPaise) <= 100; // Allow minor 1 INR rounding variance at most
+  return actualPaise === expectedPaise;
 }
 
 function mergePaymentMethodMetadata(
@@ -44,6 +44,13 @@ function mergePaymentMethodMetadata(
   updates: {
     razorpay_payment_id?: string | null;
     razorpay_order_id?: string | null;
+    server_verification?: {
+      status: "verified";
+      verified_at: string;
+      amount: number;
+      currency: "INR";
+      source: string;
+    };
   }
 ): string {
   let current: Record<string, any> = {};
@@ -63,6 +70,9 @@ function mergePaymentMethodMetadata(
   }
   if (updates.razorpay_order_id) {
     current.razorpay_order_id = updates.razorpay_order_id;
+  }
+  if (updates.server_verification) {
+    current.server_verification = updates.server_verification;
   }
 
   return JSON.stringify(current);
@@ -109,6 +119,13 @@ export async function markOrderPaymentPaid(
     {
       razorpay_payment_id: input.razorpayPaymentId || null,
       razorpay_order_id: input.razorpayOrderId || null,
+      server_verification: {
+        status: "verified",
+        verified_at: new Date().toISOString(),
+        amount: Number(existingOrder.final_amount),
+        currency: "INR",
+        source: input.source,
+      },
     }
   );
 

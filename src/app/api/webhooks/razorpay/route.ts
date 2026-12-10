@@ -100,10 +100,12 @@ export async function POST(request: Request) {
         const paidPaise = paymentEntity?.amount ?? orderEntity?.amount_paid;
         const paidCurrency = paymentEntity?.currency || orderEntity?.currency || "INR";
 
-        if (
-          paidPaise !== undefined &&
-          !verifyRazorpayAmountAndCurrency(paidPaise, paidCurrency, dbOrder.final_amount)
-        ) {
+        if (paidPaise === undefined || paidPaise === null) {
+          console.error(`[Razorpay Webhook] Missing captured amount on Order #${cleanId}.`);
+          return NextResponse.json({ status: "ignored_missing_amount" });
+        }
+
+        if (!verifyRazorpayAmountAndCurrency(paidPaise, paidCurrency, dbOrder.final_amount)) {
           console.error(
             `[Razorpay Webhook] Amount mismatch on Order #${cleanId}: paid=${paidPaise} ${paidCurrency}, expected=${dbOrder.final_amount} INR`
           );

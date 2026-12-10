@@ -28,10 +28,12 @@ export async function GET(
     const items = await sql`
       SELECT 
         oi.*,
-        COALESCE(c.name, p.category, p.category_id, 'Floral & Gifts') as category
+        COALESCE(c.name, p.category_id, 'Floral & Gifts') as category,
+        ft.name AS subcategory
       FROM order_items oi
       LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
       WHERE oi.order_id = ${order.id}
     `;
 
@@ -240,13 +242,19 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
-    // Protection: If order payment is not verified in Razorpay (pending/failed), fulfillment cannot be confirmed or prepared
+    // Only verified paid orders may enter fulfillment.
     const paymentNorm = (order.payment_status || "pending").toLowerCase().trim();
-    if ((paymentNorm === "pending" || paymentNorm === "failed") && status !== "cancelled" && status !== "pending" && status !== "pending_payment") {
+    if (
+      paymentNorm !== "paid" &&
+      paymentNorm !== "success" &&
+      status !== "cancelled" &&
+      status !== "pending" &&
+      status !== "pending_payment"
+    ) {
       return NextResponse.json(
         {
           success: false,
-          error: `Cannot update fulfillment status to '${status}'. Order payment is currently '${order.payment_status}' in Razorpay. Fulfillment is locked until payment is completed.`,
+          error: `Cannot update fulfillment status to '${status}'. Payment must be verified before fulfillment.`,
         },
         { status: 400 }
       );

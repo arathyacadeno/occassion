@@ -24,6 +24,14 @@ import {
   resolveTableDecorHeightConfig,
 } from "@/lib/customOptions";
 
+let orderItemCustomizationColumnReady = false;
+
+async function ensureOrderItemCustomizationColumn() {
+  if (orderItemCustomizationColumnReady) return;
+  await sql`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS customization_data TEXT`;
+  orderItemCustomizationColumnReady = true;
+}
+
 export async function GET(request: Request) {
   try {
     const auth = getAuthenticatedUser(request);
@@ -58,7 +66,7 @@ export async function GET(request: Request) {
       const orderItems = await sql`
         SELECT
           oi.*,
-          COALESCE(c.name, p.category, p.category_id, 'Catalog Product') AS category,
+          COALESCE(c.name, p.category_id, 'Catalog Product') AS category,
           ft.name AS subcategory
         FROM order_items oi
         LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
@@ -147,7 +155,7 @@ export async function GET(request: Request) {
       const items = await sql`
         SELECT
           oi.*,
-          COALESCE(c.name, p.category, p.category_id, 'Catalog Product') AS category,
+          COALESCE(c.name, p.category_id, 'Catalog Product') AS category,
           ft.name AS subcategory
         FROM order_items oi
         LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
@@ -270,6 +278,7 @@ export async function POST(request: Request) {
       quantity: number;
       productImage: string;
       subtotal: number;
+      customizationData: Record<string, unknown>;
     }[] = [];
 
     for (const it of items) {
@@ -515,6 +524,44 @@ export async function POST(request: Request) {
 
       const itemSubtotal = itemPrice * requestedQty;
       verifiedSubtotal += itemSubtotal;
+      const customNote =
+        typeof it.customNote === "string"
+          ? it.customNote
+          : typeof it.customization?.customNote === "string"
+            ? it.customization.customNote
+            : "";
+      const cakeMessageFromNote = customNote.replace(/^Message on Cake: ?/i, "");
+      const isCake =
+        String(meta?.categoryKey || product.category_id || "").toLowerCase().includes("cake") ||
+        String(product.name || "").toLowerCase().includes("cake");
+      const customizationData: Record<string, unknown> = {
+        ...(typeof it.subtitle === "string" ? { subtitle: it.subtitle } : {}),
+        ...(customNote ? { customNote } : {}),
+        ...(meta ? { customMeta: meta } : {}),
+        ...(it.customization && typeof it.customization === "object"
+          ? { customization: it.customization }
+          : {}),
+        ...(isCake
+          ? {
+              cakeMessage:
+                typeof it.cakeMessage === "string"
+                  ? it.cakeMessage
+                  : cakeMessageFromNote || null,
+              cakeColor:
+                typeof it.cakeColor === "string"
+                  ? it.cakeColor
+                  : typeof it.customization?.cakeColor === "string"
+                    ? it.customization.cakeColor
+                    : null,
+              additionalInstructions:
+                typeof it.additionalInstructions === "string"
+                  ? it.additionalInstructions
+                  : typeof it.customization?.additionalInstructions === "string"
+                    ? it.customization.additionalInstructions
+                    : null,
+            }
+          : {}),
+      };
 
       const cleanImage =
         images.find((img: string) => img && !img.includes("/side-view/")) ||
@@ -530,6 +577,7 @@ export async function POST(request: Request) {
         quantity: requestedQty,
         productImage: cleanImage,
         subtotal: itemSubtotal,
+        customizationData,
       });
     }
 
@@ -734,19 +782,17 @@ export async function POST(request: Request) {
 
     const isCOD = paymentMethod?.type === "COD" || paymentMethod?.type === "cod";
     const initialPaymentStatus = "pending";
-    const initialOrderStatus = isCOD ? "confirmed" : "pending_payment";
+    const initialOrderStatus = "pending_payment";
 
     const trackingTimeline = [
       {
-        status: isCOD ? "confirmed" : "pending_payment",
-        title: isCOD ? "Order Confirmed (Cash on Delivery)" : "Awaiting Payment",
+        status: "pending_payment",
+        title: "Awaiting Payment Verification",
         time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
         date: "Today",
-        completed: isCOD,
+        completed: false,
         current: true,
-        desc: isCOD
-          ? "Order placed with Cash on Delivery. Our floral designers are preparing your fresh arrangement."
-          : "Order placed. Awaiting Razorpay payment completion.",
+        desc: "Order placed. Fulfillment remains locked until payment is verified.",
       },
       {
         status: "preparing",
@@ -820,7 +866,7 @@ export async function POST(request: Request) {
       txQueries.push(sql`
         INSERT INTO order_items (
           id, order_id, product_id, product_name, product_price,
-          quantity, product_image, subtotal
+          quantity, product_image, subtotal, customization_data
         ) VALUES (
           ${orderItemId},
           ${orderId},
@@ -829,7 +875,8 @@ export async function POST(request: Request) {
           ${it.productPrice},
           ${it.quantity},
           ${it.productImage || null},
-          ${it.subtotal}
+          ${it.subtotal},
+          ${JSON.stringify(it.customizationData)}
         )
       `);
       txQueries.push(sql`
@@ -838,6 +885,8 @@ export async function POST(request: Request) {
         WHERE id = ${it.productId}
       `);
     }
+
+    await ensureOrderItemCustomizationColumn();
 
     if (appliedCouponId) {
       txQueries.push(sql`UPDATE coupons SET times_used = times_used + 1 WHERE id = ${appliedCouponId}`);

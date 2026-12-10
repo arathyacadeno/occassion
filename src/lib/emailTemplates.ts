@@ -145,6 +145,12 @@ export interface OrderEmailItem {
   price: number | string;
   subtotal: number | string;
   image?: string | null;
+  customization?: {
+    cakeMessage?: string | null;
+    cakeColor?: string | null;
+    additionalInstructions?: string | null;
+    otherOptions?: string[];
+  };
 }
 
 export interface OrderEmailData {
@@ -160,7 +166,17 @@ export interface OrderEmailData {
   paymentMethod: string;
   paymentStatus: "paid" | "pending" | "failed";
   paymentId?: string | null;
+  orderStatus?: string;
+  paymentVerification?: {
+    status?: string;
+    verifiedAt?: string;
+    amount?: number;
+    currency?: string;
+    source?: string;
+  };
+  senderAddress?: string;
   deliveryAddress?: {
+    receiverEmail?: string;
     receiverName?: string;
     receiverMobile?: string;
     houseBuilding?: string;
@@ -171,6 +187,8 @@ export interface OrderEmailData {
     pinCode?: string;
     deliveryDate?: string;
     deliveryTime?: string;
+    deliveryDistanceKm?: number | string;
+    deliveryInstructions?: string;
   } | null;
   notes?: string | null;
   createdAt?: string;
@@ -481,10 +499,27 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
     : "Pending";
   const itemsHtml = data.items
     .map(
-      (it) => `
+      (it) => {
+        const customizationRows = [
+          it.customization?.cakeMessage
+            ? `<div style="font-size: 12px; color: #92400e; margin-top: 3px;">Cake Message: ${escapeHtml(it.customization.cakeMessage)}</div>`
+            : "",
+          it.customization?.cakeColor
+            ? `<div style="font-size: 12px; color: #475569; margin-top: 2px;">Cake Colour: ${escapeHtml(it.customization.cakeColor)}</div>`
+            : "",
+          it.customization?.additionalInstructions
+            ? `<div style="font-size: 12px; color: #475569; margin-top: 2px;">Instructions: ${escapeHtml(it.customization.additionalInstructions)}</div>`
+            : "",
+          ...(it.customization?.otherOptions || []).map(
+            (option) => `<div style="font-size: 12px; color: #475569; margin-top: 2px;">${escapeHtml(option)}</div>`
+          ),
+        ].join("");
+
+        return `
     <tr>
       <td style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #0f172a;">
         <strong>${escapeHtml(it.name)}</strong>
+        ${customizationRows}
       </td>
       <td align="right" style="padding: 9px 10px; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; color: #475569;">
         ${formatPrice(it.price)}
@@ -496,7 +531,8 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
         ${formatPrice(it.subtotal)}
       </td>
     </tr>
-  `
+  `;
+      }
     )
     .join("");
 
@@ -556,6 +592,26 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
     data.paymentId ? ` (<code style="font-size: 12px;">${escapeHtml(data.paymentId)}</code>)` : ""
   }</td>
         </tr>
+        ${
+          data.paymentVerification?.status === "verified"
+            ? `<tr>
+          <td style="color: #64748b; padding-top: 4px;">Server Verification:</td>
+          <td style="padding-top: 4px;"><strong style="color: #15803d;">Verified</strong> — ${formatPrice(data.paymentVerification.amount)} ${escapeHtml(data.paymentVerification.currency || "INR")}${data.paymentVerification.verifiedAt ? ` at ${escapeHtml(data.paymentVerification.verifiedAt)}` : ""}${data.paymentVerification.source ? ` via ${escapeHtml(data.paymentVerification.source)}` : ""}</td>
+        </tr>`
+            : ""
+        }
+        <tr>
+          <td style="color: #64748b; padding-top: 4px;">Order Status:</td>
+          <td style="padding-top: 4px;">${escapeHtml(data.orderStatus || "confirmed")} · Created ${escapeHtml(data.createdAt || "N/A")}</td>
+        </tr>
+        ${
+          data.senderAddress
+            ? `<tr>
+          <td style="color: #64748b; padding-top: 4px;">Sender Address:</td>
+          <td style="padding-top: 4px;">${escapeHtml(data.senderAddress)}</td>
+        </tr>`
+            : ""
+        }
       </table>
     </div>
 
@@ -577,6 +633,11 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
           <td style="color: #64748b;">Pincode:</td>
           <td><strong>${escapeHtml(d.pinCode || "N/A")}</strong></td>
         </tr>
+        ${
+          d.receiverEmail
+            ? `<tr><td style="color: #64748b;">Recipient Email:</td><td>${escapeHtml(d.receiverEmail)}</td></tr>`
+            : ""
+        }
         <tr>
           <td style="color: #64748b;">Delivery Date:</td>
           <td><strong style="color: #be185d;">${escapeHtml(d.deliveryDate || "ASAP")}</strong></td>
@@ -585,6 +646,19 @@ export function adminNewOrderAlertHtml(data: OrderEmailData): string {
           <td style="color: #64748b;">Delivery Time:</td>
           <td><strong>${escapeHtml(d.deliveryTime || "Standard Slot")}</strong></td>
         </tr>
+        <tr>
+          <td style="color: #64748b;">Delivery Distance:</td>
+          <td>${d.deliveryDistanceKm !== undefined ? `${escapeHtml(String(d.deliveryDistanceKm))} km` : "N/A"}</td>
+        </tr>
+        <tr>
+          <td style="color: #64748b;">Delivery Charge:</td>
+          <td>${formatPrice(data.deliveryCharge)}</td>
+        </tr>
+        ${
+          d.deliveryInstructions
+            ? `<tr><td style="color: #64748b;">Delivery Instructions:</td><td>${escapeHtml(d.deliveryInstructions)}</td></tr>`
+            : ""
+        }
         ${
           data.notes
             ? `<tr>

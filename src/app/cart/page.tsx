@@ -589,6 +589,7 @@ export default function CartPage() {
       image: item.bouquet.image,
       quantity: item.quantity,
       minQuantity: item.bouquet?.minQuantity,
+      customNote: item.customNote,
       customization: item.customization,
       customMeta: item.bouquet?.customMeta,
       deliveryPin: item.deliveryPin || effectiveDeliveryPin || undefined,

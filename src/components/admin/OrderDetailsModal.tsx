@@ -25,6 +25,37 @@ import {
   Truck,
 } from "lucide-react";
 import { useScrollLock } from "@/lib/scrollLock";
+import { useAuth } from "@/context/AuthContext";
+
+interface OrderItemCustomization {
+  cakeMessage?: string | null;
+  cakeColor?: string | null;
+  additionalInstructions?: string | null;
+  customNote?: string;
+  customMeta?: Record<string, unknown>;
+  customization?: Record<string, unknown>;
+}
+
+function parseItemCustomization(value: OrderItem["customization_data"]): OrderItemCustomization {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as OrderItemCustomization)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as OrderItemCustomization)
+    : {};
+}
+
+function displayCustomizationValue(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  return "";
+}
 
 interface OrderItem {
   id: string;
@@ -35,9 +66,11 @@ interface OrderItem {
   quantity: number | string;
   product_image?: string | null;
   subtotal: number | string;
+  customization_data?: string | Record<string, unknown> | null;
   category?: string;
   product_category?: string;
   category_name?: string;
+  subcategory?: string | null;
 }
 
 interface OrderDetails {
@@ -120,6 +153,7 @@ export default function OrderDetailsModal({
   initialOrderData,
   onUpdateStatus,
 }: OrderDetailsModalProps) {
+  const { getAuthHeaders } = useAuth();
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +170,7 @@ export default function OrderDetailsModal({
       const res = await fetch(`/api/orders/${encodeURIComponent(cleanId)}`, {
         credentials: "include",
         cache: "no-store",
-        headers: { "Cache-Control": "no-cache" },
+        headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
       });
       const data = await res.json();
       if (res.ok && data.success && data.order) {
@@ -150,7 +184,7 @@ export default function OrderDetailsModal({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getAuthHeaders]);
 
   useEffect(() => {
     if (isOpen && orderId) {
@@ -188,7 +222,8 @@ export default function OrderDetailsModal({
         const cleanId = String(order.id).replace(/^#+/, "");
         const res = await fetch(`/api/orders/${cleanId}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           body: JSON.stringify({ status: newStatus }),
         });
         const data = await res.json();
@@ -308,8 +343,9 @@ export default function OrderDetailsModal({
     (order?.notes && order.notes.match(/(order_[A-Za-z0-9]+)/i)?.[1]) ||
     null;
   const isCOD = payment.type === "COD" || (payment.label && payment.label.toLowerCase().includes("cash"));
-  const isPaymentPending = (order?.payment_status || "pending").toLowerCase() === "pending";
   const isPaymentFailed = (order?.payment_status || "").toLowerCase() === "failed";
+  const isPaymentVerified = ["paid", "success"].includes((order?.payment_status || "").toLowerCase());
+  const serverVerification = payment.server_verification || {};
 
   return (
     <div
@@ -568,7 +604,11 @@ export default function OrderDetailsModal({
                     ₹{Number(order.final_amount || 0).toLocaleString("en-IN")}
                   </div>
                   <span style={{ fontSize: "0.75rem", color: "#166534", fontWeight: 600 }}>
-                    {order.payment_status === "paid" ? "Payment Completed" : "Payment Awaited"}
+                    {isPaymentVerified
+                      ? "Payment Completed"
+                      : isPaymentFailed
+                        ? "Payment Failed"
+                        : "Payment Pending"}
                   </span>
                 </div>
 
@@ -589,15 +629,10 @@ export default function OrderDetailsModal({
                     Fulfillment Status
                   </span>
                   <div style={{ marginTop: 4 }}>
-                    {isPaymentPending ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#64748b", fontSize: "0.82rem", fontWeight: 600 }}>
-                        <Lock size={14} color="#94a3b8" />
-                        <span>Fulfillment Locked (Unpaid)</span>
-                      </div>
-                    ) : isPaymentFailed ? (
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#b91c1c", fontSize: "0.82rem", fontWeight: 600 }}>
-                        <Lock size={14} color="#ef4444" />
-                        <span>Fulfillment Blocked (Failed)</span>
+                    {!isPaymentVerified ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, color: isPaymentFailed ? "#b91c1c" : "#64748b", fontSize: "0.82rem", fontWeight: 600 }}>
+                        <Lock size={14} color={isPaymentFailed ? "#ef4444" : "#94a3b8"} />
+                        <span>{isPaymentFailed ? "Fulfillment Blocked (Failed)" : "Fulfillment Locked (Unverified)"}</span>
                       </div>
                     ) : (
                       <select
@@ -856,6 +891,16 @@ export default function OrderDetailsModal({
                       </strong>
                     </div>
 
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
+                      <Truck size={16} color="#db2777" />
+                      <span style={{ color: "#64748b" }}>Delivery Distance:</span>
+                      <strong style={{ color: "#0f172a" }}>
+                        {delivery.distance_km !== undefined && delivery.distance_km !== null
+                          ? `${delivery.distance_km} km`
+                          : "Not Provided"}
+                      </strong>
+                    </div>
+
                     {(delivery.deliveryInstructions || delivery.instructions || delivery.specialInstructions) && (
                       <div style={{ marginTop: 4, padding: "8px 12px", background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0", fontSize: "0.8rem" }}>
                         <span style={{ fontWeight: 700, color: "#475569" }}>Delivery Instructions: </span>
@@ -912,6 +957,21 @@ export default function OrderDetailsModal({
                           const itemTotal = Number(item.subtotal || unitPrice * qty);
                           const categoryName = item.category || item.product_category || item.category_name || "Catalog Product";
                           const imageSrc = item.product_image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg";
+                          const itemCustomization = parseItemCustomization(item.customization_data);
+                          const isCakeItem = `${categoryName} ${item.product_name}`.toLowerCase().includes("cake");
+                          const customMeta = itemCustomization.customMeta || {};
+                          const productCustomization = itemCustomization.customization || {};
+                          const cakeWeight =
+                            displayCustomizationValue(customMeta.weightLabel) ||
+                            displayCustomizationValue(customMeta.weightId) ||
+                            (typeof productCustomization.size === "object" &&
+                            productCustomization.size !== null &&
+                            "name" in productCustomization.size
+                              ? displayCustomizationValue(productCustomization.size.name)
+                              : "");
+                          const cakeMessage =
+                            itemCustomization.cakeMessage ||
+                            (itemCustomization.customNote || "").replace(/^Message on Cake: ?/i, "");
 
                           return (
                             <tr key={item.id || idx} style={{ borderBottom: "1px solid #f1f5f9" }}>
@@ -934,6 +994,21 @@ export default function OrderDetailsModal({
                                 <div>
                                   <div style={{ fontWeight: 700, color: "#1e293b" }}>{item.product_name}</div>
                                   <div style={{ fontSize: "0.74rem", color: "#94a3b8" }}>SKU/ID: {item.product_id}</div>
+                                  {isCakeItem && (
+                                    <div style={{ marginTop: 6, color: "#475569", fontSize: "0.76rem", lineHeight: 1.5 }}>
+                                      <div><strong>Cake Message:</strong> {cakeMessage || "Not Provided"}</div>
+                                      <div><strong>Cake Colour:</strong> {itemCustomization.cakeColor || "Not Provided"}</div>
+                                      <div>
+                                        <strong>Additional Instructions:</strong>{" "}
+                                        {itemCustomization.additionalInstructions ||
+                                          displayCustomizationValue(
+                                            itemCustomization.customization?.additionalInstructions
+                                          ) ||
+                                          "Not Provided"}
+                                      </div>
+                                      <div><strong>Other Options:</strong> {cakeWeight || "Not Provided"}</div>
+                                    </div>
+                                  )}
                                 </div>
                               </td>
 
@@ -951,6 +1026,11 @@ export default function OrderDetailsModal({
                                 >
                                   {categoryName}
                                 </span>
+                                {item.subcategory && (
+                                  <div style={{ marginTop: 4, fontSize: "0.72rem", color: "#94a3b8" }}>
+                                    {item.subcategory}
+                                  </div>
+                                )}
                               </td>
 
                               <td style={{ padding: "12px", textAlign: "center", fontWeight: 700, color: "#0f172a" }}>
@@ -1170,6 +1250,34 @@ export default function OrderDetailsModal({
                     <div style={{ fontWeight: 600, color: rzpOrderId ? "#0f172a" : "#94a3b8", fontFamily: rzpOrderId ? "monospace" : "inherit", marginTop: 2 }}>
                       {rzpOrderId || "None"}
                     </div>
+                  </div>
+                  <div>
+                    <span style={{ color: "#64748b", fontSize: "0.75rem", textTransform: "uppercase", fontWeight: 700 }}>
+                      Payment Amount
+                    </span>
+                    <div style={{ fontWeight: 700, color: "#0f172a", marginTop: 2 }}>
+                      ₹{Number(order.final_amount || 0).toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <span style={{ color: "#64748b", fontSize: "0.75rem", textTransform: "uppercase", fontWeight: 700 }}>
+                      Server Payment Verification
+                    </span>
+                    <div style={{ fontWeight: 600, color: isPaymentVerified ? "#166534" : "#64748b", marginTop: 2 }}>
+                      {serverVerification.status === "verified" || isPaymentVerified
+                        ? "Verified"
+                        : "Not Verified"}
+                    </div>
+                    {serverVerification.status === "verified" && serverVerification.amount != null && (
+                      <div style={{ color: "#64748b", fontSize: "0.76rem", marginTop: 2 }}>
+                        Verified amount: ₹{Number(serverVerification.amount).toLocaleString("en-IN")} {serverVerification.currency || "INR"}
+                      </div>
+                    )}
+                    {serverVerification.verified_at && (
+                      <div style={{ color: "#64748b", fontSize: "0.76rem", marginTop: 2 }}>
+                        {formatDate(serverVerification.verified_at)} · {serverVerification.source || "Payment gateway"}
+                      </div>
+                    )}
                   </div>
                 </div>
 

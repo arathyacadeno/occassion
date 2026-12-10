@@ -179,6 +179,11 @@ async function migrate() {
   `;
 
   await sql`
+    ALTER TABLE order_items
+    ADD COLUMN IF NOT EXISTS customization_data TEXT
+  `;
+
+  await sql`
     CREATE TABLE IF NOT EXISTS delivery_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL

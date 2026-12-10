@@ -1334,6 +1334,7 @@ export default function ProductInfo({
         : undefined,
       deliveryPin: pinCode,
       deliveryArea: deliveryStatus.area || undefined,
+      customNote: isCake ? cakeMessage : isFlower ? cardMessage : undefined,
       customMeta: checkoutCustomMeta,
     };
 

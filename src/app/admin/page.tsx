@@ -93,6 +93,8 @@ export default function AdminPage() {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
 
   // Stock edit state
   const [stockChanges, setStockChanges] = useState<Record<string, number>>({});
@@ -215,14 +217,29 @@ export default function AdminPage() {
       try {
         await Promise.allSettled([
           // Orders (Live uncached Neon DB query)
-          fetch("/api/orders", {
-            credentials: "include",
-            cache: "no-store",
-            headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => d?.success && Array.isArray(d.orders) && setOrders(d.orders))
-            .catch(() => null),
+          (async () => {
+            setOrdersLoading(true);
+            setOrdersError(null);
+            try {
+              const response = await fetch("/api/orders", {
+                credentials: "include",
+                cache: "no-store",
+                headers: { "Cache-Control": "no-cache", ...getAuthHeaders() },
+              });
+              const data = await response.json();
+              if (!response.ok || !data?.success || !Array.isArray(data.orders)) {
+                throw new Error(data?.error || `Orders request failed (${response.status})`);
+              }
+              setOrders(data.orders);
+            } catch (error: unknown) {
+              const message =
+                error instanceof Error ? error.message : "Unable to load orders. Please try again.";
+              console.error("Admin orders fetch error:", error);
+              setOrdersError(message);
+            } finally {
+              setOrdersLoading(false);
+            }
+          })(),
 
           // Products
           fetch(`/api/products?limit=500&_t=${Date.now()}`, {
@@ -1115,7 +1132,8 @@ export default function AdminPage() {
                 <thead>
                   <tr>
                     <th>Order ID</th>
-                    <th>Customer</th>
+                    <th>Customer / Sender</th>
+                    <th>Receiver Name</th>
                     <th>Destination</th>
                     <th>Total</th>
                     <th>Payment</th>
@@ -1124,9 +1142,9 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading ? (
+                  {loading || ordersLoading ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: "center", padding: "48px 20px" }}>
+                      <td colSpan={8} style={{ textAlign: "center", padding: "48px 20px" }}>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
                           <Clock size={28} style={{ color: "#db2777" }} />
                           <div style={{ fontWeight: 600, color: "#1e293b", fontSize: "0.95rem" }}>
@@ -1135,9 +1153,26 @@ export default function AdminPage() {
                         </div>
                       </td>
                     </tr>
+                  ) : ordersError && orders.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: "center", padding: "40px 20px" }}>
+                        <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                          <AlertTriangle size={26} style={{ color: "#b45309" }} />
+                          <div style={{ fontWeight: 700, color: "#1e293b" }}>Unable to load orders</div>
+                          <div style={{ color: "#64748b", fontSize: "0.88rem" }}>{ordersError}</div>
+                          <button
+                            type="button"
+                            className={styles.actionBtn}
+                            onClick={fetchAdminData}
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   ) : orders.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: "center", padding: "56px 20px" }}>
+                      <td colSpan={8} style={{ textAlign: "center", padding: "56px 20px" }}>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
                           <div
                             style={{
@@ -1166,18 +1201,27 @@ export default function AdminPage() {
                       </td>
                     </tr>
                   ) : (
-                    orders.map((o) => (
+                    <>
+                    {ordersError && (
+                      <tr>
+                        <td colSpan={8} role="alert" style={{ padding: "10px 14px", color: "#92400e", background: "#fffbeb" }}>
+                          Could not refresh orders: {ordersError}
+                        </td>
+                      </tr>
+                    )}
+                    {orders.map((o) => (
                       <tr key={o.id}>
                         <td style={{ fontWeight: 700, color: "#831843" }}>#{o.id}</td>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{o.customer_name}</div>
+                          <div style={{ fontWeight: 600 }}>{o.deliveryAddress?.senderName || o.customer_name}</div>
                           <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
                             {o.customer_phone || o.deliveryAddress?.senderMobile || o.deliveryAddress?.receiverMobile || "—"}
                           </div>
                         </td>
+                        <td>{o.deliveryAddress?.receiverName || o.deliveryAddress?.fullName || "—"}</td>
                         <td>
                           <div style={{ fontSize: "0.82rem" }}>
-                            {o.deliveryAddress?.area || "Calicut"}, PIN: {o.deliveryAddress?.pinCode || "673001"}
+                            {o.deliveryAddress?.area || o.deliveryAddress?.city || "—"}, PIN: {o.deliveryAddress?.pinCode || o.deliveryAddress?.pin_code || "—"}
                           </div>
                         </td>
                         <td style={{ fontWeight: 700 }}>₹{o.final_amount}</td>
@@ -1252,10 +1296,15 @@ export default function AdminPage() {
                         <td>
                           {(() => {
                             const paymentNorm = (o.payment_status || "pending").toLowerCase().trim();
-                            const isPaymentPending = paymentNorm === "pending";
                             const isPaymentFailed = paymentNorm === "failed";
+                            const isPaymentVerified = paymentNorm === "paid" || paymentNorm === "success";
 
-                            if (isPaymentPending) {
+                            if (!isPaymentVerified) {
+                              const blockedLabel = isPaymentFailed
+                                ? "Payment Failed"
+                                : paymentNorm === "pending"
+                                  ? "Pending Payment"
+                                  : "Payment Not Verified";
                               return (
                                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                                   <span
@@ -1273,40 +1322,13 @@ export default function AdminPage() {
                                       cursor: "not-allowed",
                                       width: "fit-content",
                                     }}
-                                    title="Fulfillment locked: Payment is pending in Razorpay. Cannot fulfill unpaid order."
+                                    title={`Fulfillment locked: payment status is ${paymentNorm}.`}
                                   >
                                     <Lock size={12} style={{ color: "#94a3b8" }} />
-                                    Pending Payment
+                                    {blockedLabel}
                                   </span>
-                                  <span style={{ fontSize: "0.70rem", color: "#b45309", fontWeight: 500 }}>
-                                    Locked to Razorpay
-                                  </span>
-                                </div>
-                              );
-                            }
-
-                            if (isPaymentFailed) {
-                              return (
-                                <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 6,
-                                      padding: "4px 8px",
-                                      borderRadius: 6,
-                                      fontSize: "0.78rem",
-                                      fontWeight: 600,
-                                      background: "#fef2f2",
-                                      color: "#991b1b",
-                                      border: "1px solid #fecaca",
-                                      cursor: "not-allowed",
-                                      width: "fit-content",
-                                    }}
-                                    title="Payment failed in Razorpay. Fulfillment is blocked."
-                                  >
-                                    <Lock size={12} style={{ color: "#ef4444" }} />
-                                    Payment Failed
+                                  <span style={{ fontSize: "0.70rem", color: isPaymentFailed ? "#b91c1c" : "#b45309", fontWeight: 500 }}>
+                                    Locked until payment is verified · Current: {o.order_status || "pending"}
                                   </span>
                                 </div>
                               );
@@ -1361,7 +1383,8 @@ export default function AdminPage() {
                           </div>
                         </td>
                       </tr>
-                    ))
+                    ))}
+                    </>
                   )}
                 </tbody>
               </table>

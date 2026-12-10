@@ -416,6 +416,26 @@ export async function sendContactNotification({
 const recentOrderEmailDispatches = new Map<string, number>();
 const ORDER_EMAIL_DEDUP_WINDOW_MS = 10 * 60 * 1000;
 
+function parseOrderItemCustomizationData(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function getStringField(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
 /**
  * Queries actual committed order, order_items, and registered customer record from PostgreSQL
  * and builds OrderEmailData with zero hardcoded order/customer data.
@@ -517,19 +537,62 @@ export async function getOrderEmailDataFromDb(
       deliveryAddr?.senderMobile ||
       ""
   ).trim();
+  const senderAddress = [
+    deliveryAddr?.senderHouseBuilding,
+    deliveryAddr?.senderStreet,
+    deliveryAddr?.senderLandmark,
+    deliveryAddr?.senderCity,
+    deliveryAddr?.senderState,
+    deliveryAddr?.senderPinCode ? `PIN: ${deliveryAddr.senderPinCode}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const items = (orderItems || []).map((it: any) => {
+    const customizationData = parseOrderItemCustomizationData(it.customization_data);
+    const customMeta = parseOrderItemCustomizationData(customizationData.customMeta);
+    const cakeCustomization =
+      "cakeMessage" in customizationData ||
+      "cakeColor" in customizationData ||
+      "additionalInstructions" in customizationData;
+    const otherOptions = [
+      customMeta.weightLabel ? `Weight: ${getStringField(customMeta.weightLabel)}` : "",
+      customMeta.selectedHeight ? `Height: ${getStringField(customMeta.selectedHeight)}` : "",
+      customMeta.flowerName ? `Flower: ${getStringField(customMeta.flowerName)}` : "",
+      customMeta.flowerQty ? `Flower Quantity: ${getStringField(customMeta.flowerQty)}` : "",
+    ].filter(Boolean);
+
+    return {
+      name: String(it.product_name || "Floral Arrangement"),
+      quantity: Number(it.quantity) || 1,
+      price: Number(it.product_price) || 0,
+      subtotal: Number(it.subtotal) || 0,
+      image: it.product_image || null,
+      ...(cakeCustomization
+        ? {
+            customization: {
+              cakeMessage: getStringField(customizationData.cakeMessage) || null,
+              cakeColor: getStringField(customizationData.cakeColor) || null,
+              additionalInstructions:
+                getStringField(customizationData.additionalInstructions) || null,
+              otherOptions,
+            },
+          }
+        : {}),
+    };
+  });
+  const serverVerification =
+    paymentMethodRaw?.server_verification &&
+    typeof paymentMethodRaw.server_verification === "object"
+      ? paymentMethodRaw.server_verification
+      : {};
 
   return {
     orderId: cleanOrderId,
     customerName,
     customerEmail,
     customerPhone,
-    items: (orderItems || []).map((it: any) => ({
-      name: String(it.product_name || "Floral Arrangement"),
-      quantity: Number(it.quantity) || 1,
-      price: Number(it.product_price) || 0,
-      subtotal: Number(it.subtotal) || 0,
-      image: it.product_image || null,
-    })),
+    items,
     subtotal: Number(order.subtotal) || 0,
     deliveryCharge: Number(order.delivery_charge) || 0,
     discount: Number(order.discount) || 0,
@@ -537,7 +600,17 @@ export async function getOrderEmailDataFromDb(
     paymentMethod: paymentMethodLabel,
     paymentStatus: normalizedStatus,
     paymentId: paymentId || null,
+    orderStatus: String(order.order_status || "pending"),
+    senderAddress,
+    paymentVerification: {
+      status: String(serverVerification.status || ""),
+      verifiedAt: String(serverVerification.verified_at || ""),
+      amount: Number(serverVerification.amount) || 0,
+      currency: String(serverVerification.currency || "INR"),
+      source: String(serverVerification.source || ""),
+    },
     deliveryAddress: {
+      receiverEmail: String(deliveryAddr?.receiverEmail || ""),
       receiverName: String(deliveryAddr?.receiverName || deliveryAddr?.fullName || customerName),
       receiverMobile: String(deliveryAddr?.receiverMobile || deliveryAddr?.phone || customerPhone),
       houseBuilding: String(deliveryAddr?.houseBuilding || deliveryAddr?.house || ""),
@@ -548,6 +621,16 @@ export async function getOrderEmailDataFromDb(
       pinCode: String(deliveryAddr?.pinCode || deliveryAddr?.pin_code || ""),
       deliveryDate: String(deliveryAddr?.deliveryDate || ""),
       deliveryTime: String(deliveryAddr?.deliveryTime || ""),
+      deliveryDistanceKm:
+        deliveryAddr?.distance_km === undefined || deliveryAddr?.distance_km === null
+          ? undefined
+          : Number(deliveryAddr.distance_km),
+      deliveryInstructions: String(
+        deliveryAddr?.deliveryInstructions ||
+          deliveryAddr?.instructions ||
+          deliveryAddr?.specialInstructions ||
+          ""
+      ),
     },
     notes: order.notes ? String(order.notes) : "",
     createdAt: order.created_at ? String(order.created_at) : undefined,
@@ -596,7 +679,19 @@ export async function dispatchOrderEmailsFromDb(
 
     type EmailDispatchResult = { success: boolean; messageId?: string; error?: string };
 
-    const adminPromise: Promise<EmailDispatchResult> = sendAdminNewOrderNotification(orderData);
+    const verifiedAmountPaise = Math.round(
+      Number(orderData.paymentVerification?.amount || 0) * 100
+    );
+    const orderAmountPaise = Math.round(Number(orderData.finalAmount || 0) * 100);
+    const shouldNotifyAdmin =
+      orderData.paymentStatus === "paid" &&
+      orderData.paymentVerification?.status === "verified" &&
+      String(orderData.paymentVerification.currency || "").toUpperCase() === "INR" &&
+      verifiedAmountPaise > 0 &&
+      verifiedAmountPaise === orderAmountPaise;
+    const adminPromise: Promise<EmailDispatchResult> = shouldNotifyAdmin
+      ? sendAdminNewOrderNotification(orderData)
+      : Promise.resolve({ success: false, error: "Skipped: payment is not verified" });
     const customerPromise: Promise<EmailDispatchResult> = orderData.customerEmail
       ? sendCustomerOrderConfirmationEmail(orderData)
       : Promise.resolve({ success: false, error: "No valid customer email on order/account" });
@@ -624,9 +719,9 @@ export async function dispatchOrderEmailsFromDb(
       recordOrderEmailLog({
         orderId: cleanOrderId,
         eventType: "initial_order_admin",
-        orderStatus: orderData.paymentStatus === "paid" ? "confirmed" : "pending",
+        orderStatus: shouldNotifyAdmin ? "confirmed" : "pending",
         recipientEmail: STORE_OWNER_EMAIL,
-        deliveryStatus: adminVal.success ? "sent" : "failed",
+        deliveryStatus: !shouldNotifyAdmin ? "skipped" : adminVal.success ? "sent" : "failed",
         messageId: adminVal.messageId,
         errorMessage: adminVal.error,
       }),
