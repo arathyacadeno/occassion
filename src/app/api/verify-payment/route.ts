@@ -3,6 +3,7 @@ import { getRazorpayClient, verifyPaymentSignature } from "@/lib/payment/razorpa
 import { sql } from "@/lib/db/neon";
 import {
   cleanOrderIdValue,
+  isRazorpayLiveModeConfigured,
   markOrderPaymentFailed,
   markOrderPaymentPaid,
   verifyRazorpayAmountAndCurrency,
@@ -43,18 +44,65 @@ export async function POST(request: Request) {
       );
     }
 
+    let existingOrder: any = null;
+    let cleanOrderId = "";
+    if (app_order_id) {
+      cleanOrderId = cleanOrderIdValue(app_order_id);
+      const existingRows = await sql`
+        SELECT * FROM orders
+        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
+        LIMIT 1
+      `;
+      existingOrder = existingRows[0];
+      if (!existingOrder) {
+        return NextResponse.json(
+          { success: false, error: `Order #${cleanOrderId} not found.` },
+          { status: 404 }
+        );
+      }
+
+      let savedPaymentMethod: Record<string, any> = {};
+      try {
+        savedPaymentMethod =
+          typeof existingOrder.payment_method === "string"
+            ? JSON.parse(existingOrder.payment_method || "{}")
+            : existingOrder.payment_method || {};
+      } catch {
+        savedPaymentMethod = {};
+      }
+      if (String(savedPaymentMethod.razorpay_order_id || "") !== String(order_id)) {
+        return NextResponse.json(
+          { success: false, error: "Razorpay order ID does not match the saved order payment attempt." },
+          { status: 400 }
+        );
+      }
+    }
+
     // 2. Verify live payment status directly with Razorpay
     const razorpay = getRazorpayClient();
     let paymentEntity: any = null;
     try {
       paymentEntity = await razorpay.payments.fetch(payment_id);
-      if (paymentEntity.order_id && paymentEntity.order_id !== order_id) {
+      if (
+        paymentEntity.id !== String(payment_id) ||
+        paymentEntity.order_id !== String(order_id)
+      ) {
         return NextResponse.json(
           {
             success: false,
             error: "Payment order mismatch detected during Razorpay verification.",
           },
           { status: 400 }
+        );
+      }
+      if (!isRazorpayLiveModeConfigured()) {
+        return NextResponse.json(
+          {
+            success: false,
+            pending: true,
+            error: "Razorpay is configured in test mode; sandbox transactions are not completed customer payments.",
+          },
+          { status: 402 }
         );
       }
       if (paymentEntity.status === "authorized") {
@@ -65,9 +113,9 @@ export async function POST(request: Request) {
         );
       }
       if (paymentEntity.status === "failed") {
-        if (app_order_id) {
+        if (cleanOrderId) {
           await markOrderPaymentFailed({
-            orderId: app_order_id,
+            orderId: cleanOrderId,
             reason: `Payment failed: ${paymentEntity.error_description || "Declined"}`,
           });
         }
@@ -106,22 +154,7 @@ export async function POST(request: Request) {
     let whatsappResult: any = null;
 
     // 3. Verify amount matches DB order and atomically transition to paid
-    if (app_order_id) {
-      const cleanOrderId = cleanOrderIdValue(app_order_id);
-      const existingRows = await sql`
-        SELECT * FROM orders
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
-        LIMIT 1
-      `;
-      const existingOrder = existingRows[0];
-
-      if (!existingOrder) {
-        return NextResponse.json(
-          { success: false, error: `Order #${cleanOrderId} not found.` },
-          { status: 404 }
-        );
-      }
-
+    if (existingOrder) {
       if (
         !verifyRazorpayAmountAndCurrency(
           paymentEntity.amount,

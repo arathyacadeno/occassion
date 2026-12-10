@@ -2,6 +2,7 @@ import { sql } from "@/lib/db/neon";
 import { sendWhatsAppToOwner } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
 import { isSpecificOrCustomSlot } from "@/lib/delivery/schedule";
+import { getRazorpayClient } from "@/lib/payment/razorpay";
 
 export interface MarkOrderPaidInput {
   orderId: string;
@@ -18,6 +19,11 @@ export interface MarkOrderPaidResult {
   whatsappResult: any | null;
 }
 
+export function isRazorpayLiveModeConfigured(): boolean {
+  const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+  return keyId.startsWith("rzp_live_");
+}
+
 export function cleanOrderIdValue(rawId: string | number): string {
   return String(rawId || "").trim().replace(/^#+/, "");
 }
@@ -32,7 +38,7 @@ export function verifyRazorpayAmountAndCurrency(
   if (!Number.isFinite(expectedPaise) || !Number.isFinite(actualPaise) || expectedPaise <= 0) {
     return false;
   }
-  const normalizedCurrency = String(currency || "INR").toUpperCase().trim();
+  const normalizedCurrency = String(currency || "").toUpperCase().trim();
   if (normalizedCurrency !== "INR") {
     return false;
   }
@@ -50,6 +56,9 @@ function mergePaymentMethodMetadata(
       amount: number;
       currency: "INR";
       source: string;
+      mode: "live";
+      payment_id: string;
+      razorpay_order_id: string;
     };
   }
 ): string {
@@ -114,31 +123,89 @@ export async function markOrderPaymentPaid(
     };
   }
 
+  const paymentId = String(input.razorpayPaymentId || "").trim();
+  const razorpayOrderId = String(input.razorpayOrderId || "").trim();
+  if (!paymentId || !razorpayOrderId) {
+    throw new Error("A verified Razorpay payment ID and order ID are required.");
+  }
+  if (!isRazorpayLiveModeConfigured()) {
+    throw new Error("Razorpay test-mode transactions cannot be marked as Paid.");
+  }
+
+  let existingPaymentMethod: Record<string, any> = {};
+  try {
+    existingPaymentMethod =
+      typeof existingOrder.payment_method === "string"
+        ? JSON.parse(existingOrder.payment_method || "{}")
+        : existingOrder.payment_method && typeof existingOrder.payment_method === "object"
+          ? { ...existingOrder.payment_method }
+          : {};
+  } catch {
+    existingPaymentMethod = {};
+  }
+
+  if (
+    existingPaymentMethod.razorpay_order_id &&
+    String(existingPaymentMethod.razorpay_order_id) !== razorpayOrderId
+  ) {
+    throw new Error("Razorpay order ID does not match the order's saved payment attempt.");
+  }
+  if (
+    String(existingOrder.payment_status || "").toLowerCase() === "paid" &&
+    existingPaymentMethod.razorpay_payment_id &&
+    String(existingPaymentMethod.razorpay_payment_id) !== paymentId
+  ) {
+    throw new Error("Razorpay payment ID does not match the order's saved payment.");
+  }
+
+  const gatewayPayment = await getRazorpayClient().payments.fetch(paymentId);
+  if (
+    gatewayPayment.id !== paymentId ||
+    gatewayPayment.order_id !== razorpayOrderId ||
+    gatewayPayment.status !== "captured" ||
+    gatewayPayment.captured !== true ||
+    !verifyRazorpayAmountAndCurrency(
+      gatewayPayment.amount,
+      gatewayPayment.currency,
+      existingOrder.final_amount
+    )
+  ) {
+    throw new Error("Razorpay transaction is not captured for the exact saved order amount.");
+  }
+
   const updatedPaymentMethodJson = mergePaymentMethodMetadata(
     existingOrder.payment_method,
     {
-      razorpay_payment_id: input.razorpayPaymentId || null,
-      razorpay_order_id: input.razorpayOrderId || null,
+      razorpay_payment_id: paymentId,
+      razorpay_order_id: razorpayOrderId,
       server_verification: {
         status: "verified",
         verified_at: new Date().toISOString(),
-        amount: Number(existingOrder.final_amount),
+        amount: Number(gatewayPayment.amount) / 100,
         currency: "INR",
         source: input.source,
+        mode: "live",
+        payment_id: paymentId,
+        razorpay_order_id: razorpayOrderId,
       },
     }
   );
 
-  const noteTag = input.razorpayPaymentId
-    ? `Razorpay: ${input.razorpayPaymentId}`
-    : `${input.source}`;
+  const noteTag = `Razorpay: ${paymentId}`;
 
-  if (existingOrder.payment_status === "paid") {
-    // Keep payment metadata synced if missing, without re-sending notifications
-    if (
-      (input.razorpayPaymentId && !String(existingOrder.notes || "").includes(input.razorpayPaymentId)) ||
-      (input.razorpayPaymentId && !String(existingOrder.payment_method || "").includes(input.razorpayPaymentId))
-    ) {
+  if (String(existingOrder.payment_status || "").toLowerCase() === "paid") {
+    const verification = existingPaymentMethod.server_verification || {};
+    const metadataMatches =
+      verification.status === "verified" &&
+      verification.mode === "live" &&
+      verification.payment_id === paymentId &&
+      verification.razorpay_order_id === razorpayOrderId &&
+      verifyRazorpayAmountAndCurrency(
+        Number(verification.amount) * 100,
+        verification.currency,
+        existingOrder.final_amount
+      );
+    if (!metadataMatches) {
       await sql`
         UPDATE orders
         SET payment_method = ${updatedPaymentMethodJson},
@@ -149,6 +216,7 @@ export async function markOrderPaymentPaid(
             END,
             updated_at = NOW()
         WHERE id = ${existingOrder.id}
+          AND LOWER(COALESCE(payment_status, '')) = 'paid'
       `;
     }
 
