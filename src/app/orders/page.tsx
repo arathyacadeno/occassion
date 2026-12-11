@@ -4,24 +4,62 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useCheckout, CompletedOrder } from "@/context/CheckoutContext";
+import { useCheckout, CompletedOrder, CheckoutItem } from "@/context/CheckoutContext";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { FLOWER_PRODUCTS } from "@/data/flowerProducts";
+import { ADDON_PRODUCTS } from "@/data/addons";
 import {
   Package,
   Calendar,
-  CreditCard,
   CheckCircle2,
   ArrowRight,
-  ShoppingBag,
   Clock,
-  Sparkles,
   Lock,
   Truck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import RetryPaymentLink from "@/components/orders/RetryPaymentLink";
 import styles from "./orders.module.css";
+
+function getOrderItemImage(item: CheckoutItem): string {
+  if (item.image) return item.image;
+
+  const productId = String(item.slug || item.id || "").toLowerCase().trim();
+  const productName = String(item.name || "").toLowerCase().trim();
+  const matches = (id: string, slug: string, name: string) =>
+    (productId && (id.toLowerCase() === productId || slug.toLowerCase() === productId)) ||
+    (productName && name.toLowerCase() === productName);
+
+  return (
+    ADDON_PRODUCTS.find((product) =>
+      matches(product.id, product.id, product.name)
+    )?.image ||
+    CATALOG_PRODUCTS.find((product) =>
+      matches(product.id, product.slug, product.name)
+    )?.image ||
+    FLOWER_PRODUCTS.find((product) =>
+      matches(product.id, product.slug, product.name)
+    )?.image ||
+    ""
+  );
+}
+
+function isAddonOrderItem(item: CheckoutItem): boolean {
+  const productId = `${item.id} ${item.slug || ""}`.toLowerCase();
+  const category = `${item.category || ""} ${item.subcategory || ""}`
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
+
+  return (
+    productId.includes("addon-") ||
+    category.includes("addon") ||
+    ADDON_PRODUCTS.some(
+      (product) =>
+        product.id.toLowerCase() === String(item.slug || item.id).toLowerCase() ||
+        product.name.toLowerCase() === item.name.toLowerCase()
+    )
+  );
+}
 
 function getOrderProductHref(order: CompletedOrder): string {
   const pId = (order.productId || "").toLowerCase().trim();
@@ -180,7 +218,7 @@ export default function OrdersPage() {
                   item.product_price != null
                     ? Number(item.product_price)
                     : (Number(item.subtotal) || 0) / quantity;
-                return {
+                const mappedItem: CheckoutItem = {
                   id: String(item.id || `${o.id}-item-${index}`),
                   slug: String(item.product_id || ""),
                   name:
@@ -197,11 +235,10 @@ export default function OrdersPage() {
                     item.subcategory || item.flower_type_name || item.flower_type || "",
                   price,
                   subtotal: Number(item.subtotal) || price * quantity,
-                  image:
-                    item.product_image ||
-                    "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
+                  image: item.product_image || "",
                   quantity,
                 };
+                return { ...mappedItem, image: getOrderItemImage(mappedItem) };
               }
             );
             if (orderItems.length === 0) {
@@ -398,14 +435,6 @@ export default function OrdersPage() {
                   : order.paymentStatus === "refunded"
                     ? "Payment Refunded"
                     : "Payment Completed";
-              const paymentLabel = isCOD
-                ? "Cash on Delivery"
-                : isPaymentPending
-                  ? "Payment Pending"
-                  : order.paymentStatus === "refunded"
-                    ? "Payment Refunded"
-                    : `Payment Completed · Paid via ${order.paymentMethod}`;
-
               return (
                 <article key={order.orderId} className={styles.orderCard}>
                   {/* Card Header */}
@@ -474,59 +503,60 @@ export default function OrdersPage() {
                               .filter(Boolean)
                               .join(" · ");
 
-                            return index === 0 ? (
-                              <div className={styles.productInfoBlock} key={item.id}>
-                                <Link
-                                  href={productHref}
-                                  className={styles.productImageLink}
-                                  title={`View ${item.name}`}
-                                >
+                            const isAddon = isAddonOrderItem(item);
+
+                            return (
+                              <div className={styles.orderItemRow} key={item.id}>
+                                {index === 0 ? (
+                                  <Link
+                                    href={productHref}
+                                    className={styles.productImageLink}
+                                    title={`View ${item.name}`}
+                                  >
+                                    {item.image ? (
+                                      <img
+                                        src={item.image}
+                                        alt={item.name}
+                                        className={styles.productImage}
+                                      />
+                                    ) : (
+                                      <span className={styles.productImageFallback}>
+                                        <Package size={28} />
+                                      </span>
+                                    )}
+                                  </Link>
+                                ) : item.image ? (
                                   <img
                                     src={item.image}
                                     alt={item.name}
                                     className={styles.productImage}
                                   />
-                                </Link>
+                                ) : (
+                                  <span className={styles.productImageFallback}>
+                                    <Package size={28} />
+                                  </span>
+                                )}
                                 <div className={styles.detailsCol}>
-                                  <Link href={productHref} className={styles.productTitleLink}>
+                                  {index === 0 ? (
+                                    <Link href={productHref} className={styles.productTitleLink}>
+                                      <h3 className={styles.productTitle}>{item.name}</h3>
+                                    </Link>
+                                  ) : (
                                     <h3 className={styles.productTitle}>{item.name}</h3>
-                                  </Link>
+                                  )}
+                                  {isAddon && (
+                                    <span className={styles.addonLabel}>Add-on</span>
+                                  )}
                                   {categoryDetails && (
                                     <p className={styles.itemSubtext}>{categoryDetails}</p>
                                   )}
                                   <p className={styles.itemSubtext}>
                                     Quantity: {quantity} · ₹{unitPrice.toLocaleString("en-IN")} each
-                                    {quantity > 1 &&
-                                      ` · Item total: ₹${itemTotal.toLocaleString("en-IN")}`}
                                   </p>
-                                  <span className={styles.paymentTag}>
-                                    <CreditCard size={13} />
-                                    {paymentLabel}
-                                  </span>
                                 </div>
-                              </div>
-                            ) : (
-                              <div className={styles.additionalOrderItem} key={item.id}>
-                                <img
-                                  src={item.image}
-                                  alt={item.name}
-                                  className={styles.additionalOrderImage}
-                                />
-                                <div className={styles.additionalOrderDetails}>
-                                  <strong className={styles.additionalOrderName}>
-                                    {item.name}
-                                  </strong>
-                                  {categoryDetails && (
-                                    <span className={styles.additionalOrderMeta}>
-                                      {categoryDetails}
-                                    </span>
-                                  )}
-                                  <span className={styles.additionalOrderMeta}>
-                                    Quantity: {quantity} · ₹
-                                    {unitPrice.toLocaleString("en-IN")} each · Item total: ₹
-                                    {itemTotal.toLocaleString("en-IN")}
-                                  </span>
-                                </div>
+                                <strong className={styles.orderItemPrice}>
+                                  ₹{itemTotal.toLocaleString("en-IN")}
+                                </strong>
                               </div>
                             );
                           })}
@@ -535,13 +565,21 @@ export default function OrdersPage() {
                         {/* Price and Actions */}
                         <div className={styles.cardPriceAndActions}>
                           <div className={styles.priceBlock}>
-                            <span className={styles.priceLabel}>Total Amount</span>
+                            <span className={styles.priceLabel}>Total amount</span>
                             <span className={styles.priceValue}>
-                              ₹{order.price.toLocaleString("en-IN")}
+                              ₹{Number(order.price).toLocaleString("en-IN")}
                             </span>
                           </div>
 
                           <div className={styles.actionsGroup}>
+                            <Link
+                              href={productHref}
+                              className={styles.reorderBtn}
+                              title={`Reorder ${order.productName}`}
+                            >
+                              Reorder
+                            </Link>
+
                             <button
                               type="button"
                               onClick={() => viewOrder(order)}
@@ -595,13 +633,6 @@ export default function OrdersPage() {
                               </Link>
                             )}
 
-                            <Link 
-                              href={productHref} 
-                              className={styles.reorderBtn}
-                              title={`Reorder ${order.productName}`}
-                            >
-                              Reorder
-                            </Link>
                           </div>
                         </div>
                       </div>
