@@ -271,24 +271,6 @@ export default function OrderDetailsModal({
   };
 
   // Status Styling Helpers
-  const getFulfillmentBadge = (status?: string) => {
-    const s = (status || "pending").toLowerCase();
-    switch (s) {
-      case "confirmed":
-        return { bg: "#dcfce7", color: "#166534", border: "#bbf7d0", label: "Confirmed" };
-      case "preparing":
-        return { bg: "#e0f2fe", color: "#0369a1", border: "#bae6fd", label: "Floral Crafting" };
-      case "out_for_delivery":
-        return { bg: "#fef3c7", color: "#b45309", border: "#fde68a", label: "Out for Delivery" };
-      case "delivered":
-        return { bg: "#d1fae5", color: "#065f46", border: "#a7f3d0", label: "Delivered" };
-      case "cancelled":
-        return { bg: "#fee2e2", color: "#991b1b", border: "#fecaca", label: "Cancelled" };
-      default:
-        return { bg: "#f1f5f9", color: "#475569", border: "#e2e8f0", label: "Pending" };
-    }
-  };
-
   const getPaymentBadge = (status?: string) => {
     const s = (status || "pending").toLowerCase();
     switch (s) {
@@ -310,7 +292,6 @@ export default function OrderDetailsModal({
   const delivery = order?.deliveryAddress || {};
   const payment = order?.paymentMethod || {};
   const items = order?.items || [];
-  const fulfillBadge = getFulfillmentBadge(order?.order_status);
   const payBadge = getPaymentBadge(order?.payment_status);
 
   // Address compilation
@@ -411,22 +392,6 @@ export default function OrderDetailsModal({
                 <h2 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800, color: "#831843" }}>
                   Order #{order?.id || orderId}
                 </h2>
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "3px 9px",
-                    borderRadius: 20,
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    background: fulfillBadge.bg,
-                    color: fulfillBadge.color,
-                    border: `1px solid ${fulfillBadge.border}`,
-                  }}
-                >
-                  {fulfillBadge.label}
-                </span>
                 <span
                   style={{
                     display: "inline-flex",
