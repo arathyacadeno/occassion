@@ -84,6 +84,7 @@ export default function ThankYouPage() {
   const { clearCart } = useCart();
   const [mounted, setMounted] = useState(false);
   const [order, setOrder] = useState<CompletedOrder>(completedOrder || fallbackOrder);
+  const [addonsExpanded, setAddonsExpanded] = useState(false);
   const hasRunRef = React.useRef(false);
 
   useEffect(() => {
@@ -137,33 +138,70 @@ export default function ThankYouPage() {
               ? o.items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0)
               : 1;
             const mappedItems = (Array.isArray(o.items) ? o.items : []).map(
-              (item: any, index: number) => ({
-                id: String(item.id || `${o.id}-item-${index}`),
-                slug: String(item.product_id || ""),
-                name:
-                  item.product_id === "cake-blue-floral" ||
-                  String(item.product_image || "").includes("blue-floral")
-                    ? "Blue Floral Birthday Cake"
-                    : item.product_name || "Celebration Flower Arrangement",
-                category:
-                  item.category ||
-                  item.category_name ||
-                  item.product_category ||
-                  "",
-                subcategory:
-                  item.subcategory || item.flower_type_name || item.flower_type || "",
-                price:
-                  item.product_price != null
-                    ? Number(item.product_price)
-                    : (Number(item.subtotal) || 0) / (Number(item.quantity) || 1),
-                subtotal:
-                  Number(item.subtotal) ||
-                  (Number(item.product_price) || 0) * (Number(item.quantity) || 1),
-                image:
-                  item.product_image ||
-                  fallbackOrder.productImage,
-                quantity: Number(item.quantity) || 1,
-              })
+              (item: any, index: number) => {
+                let catalogImages: string[] = [];
+                try {
+                  const parsedImages =
+                    typeof item.catalog_images === "string"
+                      ? JSON.parse(item.catalog_images)
+                      : item.catalog_images;
+                  catalogImages = Array.isArray(parsedImages)
+                    ? parsedImages.filter((image: unknown): image is string => typeof image === "string")
+                    : typeof parsedImages === "string"
+                      ? [parsedImages]
+                      : [];
+                } catch {
+                  catalogImages =
+                    typeof item.catalog_images === "string"
+                      ? [item.catalog_images]
+                      : [];
+                }
+
+                const productId = String(item.product_id || "");
+                const productName = String(item.product_name || "");
+                const addonMatch = ADDON_PRODUCTS.find(
+                  (addon) =>
+                    addon.id.toLowerCase() === productId.toLowerCase() ||
+                    addon.name.toLowerCase() === productName.toLowerCase()
+                );
+                const catalogMatch = CATALOG_PRODUCTS.find(
+                  (product) =>
+                    product.id.toLowerCase() === productId.toLowerCase() ||
+                    product.slug.toLowerCase() === productId.toLowerCase() ||
+                    product.name.toLowerCase() === productName.toLowerCase()
+                );
+
+                return {
+                  id: String(item.id || `${o.id}-item-${index}`),
+                  slug: productId,
+                  name:
+                    productId === "cake-blue-floral" ||
+                    String(item.product_image || "").includes("blue-floral")
+                      ? "Blue Floral Birthday Cake"
+                      : productName || "Celebration Flower Arrangement",
+                  category:
+                    item.category ||
+                    item.category_name ||
+                    item.product_category ||
+                    "",
+                  subcategory:
+                    item.subcategory || item.flower_type_name || item.flower_type || "",
+                  price:
+                    item.product_price != null
+                      ? Number(item.product_price)
+                      : (Number(item.subtotal) || 0) / (Number(item.quantity) || 1),
+                  subtotal:
+                    Number(item.subtotal) ||
+                    (Number(item.product_price) || 0) * (Number(item.quantity) || 1),
+                  image:
+                    item.product_image ||
+                    catalogImages[0] ||
+                    addonMatch?.image ||
+                    catalogMatch?.image ||
+                    fallbackOrder.productImage,
+                  quantity: Number(item.quantity) || 1,
+                };
+              }
             );
             const rawPayStatus = String(o.payment_status || "pending").toLowerCase().trim();
             const rawOrdStatus = String(o.order_status || "pending").toLowerCase().trim();
@@ -219,6 +257,29 @@ export default function ThankYouPage() {
 
   const activeOrder = order.orderId !== fallbackOrder.orderId ? order : (completedOrder || order || fallbackOrder);
   const displayImage = getCategoryMainPhoto(activeOrder);
+  const orderItems = activeOrder.items?.length
+    ? activeOrder.items
+    : [
+        {
+          id: activeOrder.productId,
+          slug: activeOrder.productSlug || activeOrder.productId,
+          name: activeOrder.productName,
+          category: activeOrder.productCategory,
+          price: activeOrder.unitPrice,
+          subtotal: activeOrder.price,
+          image: activeOrder.productImage,
+          quantity: activeOrder.quantity,
+        },
+      ];
+  const isAddonItem = (item: (typeof orderItems)[number]) => {
+    const productId = `${item.id} ${item.slug || ""}`.toLowerCase();
+    const category = String(item.category || "").toLowerCase().replace(/[^a-z]/g, "");
+    return productId.includes("addon-") || category.includes("addon");
+  };
+  const mainItems = orderItems.filter((item) => !isAddonItem(item));
+  const addonItems = orderItems.filter(isAddonItem);
+  const pendingHeroImage =
+    mainItems[0]?.image || addonItems[0]?.image || displayImage;
 
   const methodLabel = activeOrder.paymentMethod ? activeOrder.paymentMethod.toUpperCase() : "UPI";
   const isCOD = methodLabel.trim() === "COD";
@@ -248,9 +309,17 @@ export default function ThankYouPage() {
     <div className={styles.pageWrapper}>
       <Navbar />
 
-      <main className={styles.mainContainer}>
+      <main
+        className={`${styles.mainContainer} ${
+          isPaymentPending ? styles.pendingMainContainer : ""
+        }`}
+      >
         {/* Main 2-Column Hero Card */}
-        <div className={styles.thankYouCard}>
+        <div
+          className={`${styles.thankYouCard} ${
+            isPaymentPending ? styles.paymentPendingCard : ""
+          }`}
+        >
           {/* Left Column: Large Floral Image Showcase */}
           <div className={styles.imageColumn}>
             <div className={styles.imageWrapper}>
@@ -269,15 +338,35 @@ export default function ThankYouPage() {
             {/* Floral Greeting / Payment Status Header */}
             <div className={styles.headerSection}>
               {isPaymentPending ? (
-                <>
-                  <h1 className={styles.pageTitle}>Payment Pending</h1>
-                  <p className={styles.pageSubtitle} style={{ color: "#b45309" }}>
-                    Payment for Order #{activeOrder.orderId} is awaiting completion.
-                  </p>
-                  <p className={styles.prepMessage}>
-                    Complete your payment so our floral designers can confirm and prepare your order.
-                  </p>
-                </>
+                <div className={styles.pendingHeader}>
+                  {pendingHeroImage && (
+                    <img
+                      src={pendingHeroImage}
+                      alt={mainItems[0]?.name || activeOrder.productName}
+                      className={styles.pendingHeroImage}
+                    />
+                  )}
+                  <div className={styles.pendingHeaderContent}>
+                    <h1 className={styles.pageTitle}>Payment Pending</h1>
+                    <p className={styles.pendingOrderSummary}>
+                      Order #{activeOrder.orderId} · {methodLabel}
+                    </p>
+                    <p className={styles.prepMessage}>
+                      Complete your payment to confirm your order.
+                    </p>
+                  </div>
+                  <div className={styles.pendingHeaderAside}>
+                    <span className={styles.pendingBadge}>
+                      <Clock size={13} /> Pending
+                    </span>
+                    <div className={styles.pendingTotalGroup}>
+                      <span className={styles.pendingTotal}>
+                        ₹{activeOrder.price.toLocaleString("en-IN")}
+                      </span>
+                      <span className={styles.pendingTotalLabel}>Total amount</span>
+                    </div>
+                  </div>
+                </div>
               ) : isCancelled ? (
                 <>
                   <h1 className={styles.pageTitle}>Order Cancelled</h1>
@@ -303,6 +392,151 @@ export default function ThankYouPage() {
 
             {/* Order Confirmation Details Box */}
             <div className={styles.receiptBox}>
+              {isPaymentPending ? (
+                <div className={styles.pendingReceipt}>
+                  <section className={styles.pendingItemsSection}>
+                    <h2 className={styles.pendingSectionTitle}>Order Items</h2>
+                    <div className={styles.pendingItemsList}>
+                      {mainItems.map((item, index) => {
+                        const quantity = Number(item.quantity) || 1;
+                        const unitPrice = Number(item.price) || 0;
+                        const itemTotal =
+                          Number(item.subtotal) || unitPrice * quantity;
+                        const categoryDetails = [item.category, item.subcategory]
+                          .filter(Boolean)
+                          .join(" · ");
+
+                        return (
+                          <div className={styles.pendingItemRow} key={item.id || index}>
+                            {item.image && (
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                className={styles.pendingItemImage}
+                              />
+                            )}
+                            <div className={styles.pendingItemDetails}>
+                              <strong className={styles.pendingItemName}>
+                                {item.name}
+                              </strong>
+                              {categoryDetails && (
+                                <span className={styles.pendingItemMeta}>
+                                  {categoryDetails}
+                                </span>
+                              )}
+                              <span className={styles.pendingItemMeta}>
+                                Qty {quantity} · ₹{unitPrice.toLocaleString("en-IN")} each
+                              </span>
+                            </div>
+                            <strong className={styles.pendingItemPrice}>
+                              ₹{itemTotal.toLocaleString("en-IN")}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {addonItems.length > 0 && (
+                      <div className={styles.addonsDisclosure}>
+                        <button
+                          type="button"
+                          className={styles.addonsToggle}
+                          aria-expanded={addonsExpanded}
+                          aria-controls="pending-addon-details"
+                          onClick={() => setAddonsExpanded((expanded) => !expanded)}
+                        >
+                          <span>
+                            Add-ons <span className={styles.addonsCount}>({addonItems.length})</span>
+                          </span>
+                          <span className={styles.addonsToggleLabel}>
+                            {addonsExpanded ? "Hide Details" : "View Details"}
+                            <ArrowRight
+                              size={14}
+                              className={addonsExpanded ? styles.addonsArrowExpanded : ""}
+                            />
+                          </span>
+                        </button>
+                        <div
+                          id="pending-addon-details"
+                          className={
+                            addonsExpanded
+                              ? styles.addonsDetailsExpanded
+                              : styles.addonsDetailsCollapsed
+                          }
+                        >
+                          <div className={styles.addonsDetailsInner}>
+                            {addonItems.map((item, index) => {
+                              const quantity = Number(item.quantity) || 1;
+                              const unitPrice = Number(item.price) || 0;
+                              const itemTotal =
+                                Number(item.subtotal) || unitPrice * quantity;
+                              const categoryDetails = [item.category, item.subcategory]
+                                .filter(Boolean)
+                                .join(" · ");
+
+                              return (
+                                <div
+                                  className={styles.pendingItemRow}
+                                  key={item.id || `addon-${index}`}
+                                >
+                                  {item.image && (
+                                    <img
+                                      src={item.image}
+                                      alt={item.name}
+                                      className={styles.pendingItemImage}
+                                    />
+                                  )}
+                                  <div className={styles.pendingItemDetails}>
+                                    <strong className={styles.pendingItemName}>
+                                      {item.name}
+                                    </strong>
+                                    {categoryDetails && (
+                                      <span className={styles.pendingItemMeta}>
+                                        {categoryDetails}
+                                      </span>
+                                    )}
+                                    <span className={styles.pendingItemMeta}>
+                                      Qty {quantity} · ₹{unitPrice.toLocaleString("en-IN")} each
+                                    </span>
+                                  </div>
+                                  <strong className={styles.pendingItemPrice}>
+                                    ₹{itemTotal.toLocaleString("en-IN")}
+                                  </strong>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <div className={styles.pendingInfoGrid}>
+                    <div className={styles.pendingInfoCell}>
+                      <span>Order ID</span>
+                      <strong>#{activeOrder.orderId}</strong>
+                    </div>
+                    <div className={styles.pendingInfoCell}>
+                      <span>Order date</span>
+                      <strong>{orderDate}</strong>
+                    </div>
+                    <div className={styles.pendingInfoCell}>
+                      <span>Payment method</span>
+                      <strong>{methodLabel}</strong>
+                    </div>
+                    <div className={styles.pendingInfoCell}>
+                      <span>Contact number</span>
+                      <strong>{activeOrder.mobileNumber || "Registered Mobile"}</strong>
+                    </div>
+                  </div>
+
+                  <div className={styles.pendingPaymentNotice}>
+                    <Clock size={15} />
+                    <span>Your order will be confirmed after successful payment.</span>
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className={styles.orderInfoList}>
                 <div className={`${styles.infoRowItem} ${styles.productsInfoRow}`}>
                   <span className={styles.infoRowLabel}>Products</span>
@@ -370,44 +604,16 @@ export default function ThankYouPage() {
                   <span
                     className={styles.infoRowValue}
                     style={
-                      isPaymentPending
-                        ? { color: "#b45309", fontWeight: 700 }
-                        : isCancelled
-                          ? { color: "#b91c1c", fontWeight: 600 }
-                          : undefined
+                      isCancelled ? { color: "#b91c1c", fontWeight: 600 } : undefined
                     }
                   >
-                    {isPaymentPending
-                      ? `${methodLabel} · Payment Pending`
-                      : isCancelled
-                        ? `${methodLabel} · Cancelled`
-                        : isCOD
-                          ? "Cash on Delivery (COD)"
-                          : `${methodLabel} · Paid`}
+                    {isCancelled
+                      ? `${methodLabel} · Cancelled`
+                      : isCOD
+                        ? "Cash on Delivery (COD)"
+                        : `${methodLabel} · Paid`}
                   </span>
                 </div>
-
-                {isPaymentPending && (
-                  <div className={styles.infoRowItem}>
-                    <span className={styles.infoRowLabel}>Order Status</span>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        padding: "3px 10px",
-                        borderRadius: 9999,
-                        fontSize: "0.78rem",
-                        fontWeight: 700,
-                        backgroundColor: "#FEF3C7",
-                        color: "#92400E",
-                        border: "1px solid #FDE68A",
-                      }}
-                    >
-                      <Clock size={12} /> Awaiting Payment
-                    </span>
-                  </div>
-                )}
               </div>
 
               <div className={styles.divider} />
@@ -439,12 +645,7 @@ export default function ThankYouPage() {
 
               {/* Delivery notice */}
               <div className={styles.registeredNotice}>
-                {isPaymentPending ? (
-                  <p>
-                    Once payment is completed, we&apos;ll send order confirmation and live delivery tracking updates on{" "}
-                    <strong>{activeOrder.mobileNumber || "your registered mobile number"}</strong>.
-                  </p>
-                ) : isCancelled ? (
+                {isCancelled ? (
                   <p>
                     This order will not be dispatched. You can place a new order anytime from our floral collection.
                   </p>
@@ -458,36 +659,7 @@ export default function ThankYouPage() {
               </div>
 
               {/* Status Banner: Payment Pending / Cancelled / WhatsApp Dispatched */}
-              {isPaymentPending ? (
-                <div
-                  className={styles.whatsappNotice}
-                  style={{
-                    backgroundColor: "#fffbeb",
-                    borderColor: "#fde68a",
-                  }}
-                >
-                  <div
-                    className={styles.whatsappIconCircle}
-                    style={{ backgroundColor: "#fef3c7" }}
-                  >
-                    <Clock size={18} color="#b45309" />
-                  </div>
-                  <div>
-                    <div
-                      className={styles.whatsappNoticeTitle}
-                      style={{ color: "#92400e" }}
-                    >
-                      Order Awaiting Payment Confirmation
-                    </div>
-                    <p
-                      className={styles.whatsappNoticeText}
-                      style={{ color: "#92400e" }}
-                    >
-                      Your order is saved under Payment Pending. Dispatch and WhatsApp confirmation to our florist team will happen automatically once payment is completed.
-                    </p>
-                  </div>
-                </div>
-              ) : isCancelled ? (
+              {isCancelled ? (
                 <div
                   className={styles.whatsappNotice}
                   style={{
@@ -531,6 +703,8 @@ export default function ThankYouPage() {
                   </div>
                 </div>
               )}
+                </>
+              )}
             </div>
 
             {/* Action Buttons */}
@@ -541,7 +715,9 @@ export default function ThankYouPage() {
                   className={styles.continueShoppingBtn}
                 >
                   <CreditCard size={18} />
-                  <span>Complete Payment</span>
+                  <span>
+                    Complete Payment – ₹{activeOrder.price.toLocaleString("en-IN")}
+                  </span>
                   <ArrowRight size={16} />
                 </Link>
               )}
@@ -557,7 +733,11 @@ export default function ThankYouPage() {
                 className={styles.whatsappChatBtn}
               >
                 <MessageCircle size={18} />
-                <span>Message Owner on WhatsApp</span>
+                <span>
+                  {isPaymentPending
+                    ? "Need help? Message us on WhatsApp"
+                    : "Message Owner on WhatsApp"}
+                </span>
               </a>
 
               {!isPaymentPending ? (

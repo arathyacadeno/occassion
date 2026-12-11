@@ -463,6 +463,312 @@
   box-shadow: 0 6px 18px rgba(194, 20, 96, 0.35);
 }
 
+.pendingMainContainer {
+  max-width: 1040px;
+  padding-top: 24px;
+  padding-bottom: 36px;
+}
+
+.paymentPendingCard {
+  display: block;
+  border-color: #f3c6d8;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px rgba(194, 20, 96, 0.07);
+}
+
+.paymentPendingCard .imageColumn {
+  display: none;
+}
+
+.paymentPendingCard .detailsColumn {
+  padding: 26px 32px;
+}
+
+.paymentPendingCard .headerSection {
+  margin-bottom: 18px;
+}
+
+.pendingHeader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pendingHeroImage {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: #fdf2f8;
+}
+
+.pendingHeaderContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.pendingHeaderContent .pageTitle {
+  margin-bottom: 2px;
+  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+}
+
+.pendingOrderSummary {
+  color: #64748b;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.pendingHeaderContent .prepMessage {
+  font-style: normal;
+  font-size: 0.86rem;
+}
+
+.pendingHeaderAside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.pendingTotalGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.pendingBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.pendingTotal {
+  margin-top: 5px;
+  color: #831843;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pendingTotalLabel {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.paymentPendingCard .receiptBox {
+  padding: 18px;
+  margin-bottom: 16px;
+  border-color: #f6e3eb;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.pendingReceipt {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pendingItemsSection {
+  min-width: 0;
+}
+
+.pendingSectionTitle {
+  margin: 0 0 8px;
+  color: #831843;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.pendingItemsList {
+  display: flex;
+  flex-direction: column;
+}
+
+.pendingItemRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid #f1e7ec;
+}
+
+.pendingItemImage {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: #fdf2f8;
+}
+
+.pendingItemDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pendingItemName {
+  overflow: hidden;
+  color: #1f2937;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.pendingItemMeta {
+  color: #64748b;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.pendingItemPrice {
+  flex: 0 0 auto;
+  color: #831843;
+  font-size: 0.87rem;
+  white-space: nowrap;
+}
+
+.addonsDisclosure {
+  border-bottom: 1px solid #f1e7ec;
+}
+
+.addonsToggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.addonsCount {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.addonsToggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c21460;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.addonsToggleLabel svg {
+  transition: transform 0.2s ease;
+}
+
+.addonsArrowExpanded {
+  transform: rotate(90deg);
+}
+
+.addonsDetailsCollapsed,
+.addonsDetailsExpanded {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s ease, opacity 0.2s ease;
+}
+
+.addonsDetailsExpanded {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.addonsDetailsInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.addonsDetailsInner .pendingItemRow:first-child {
+  border-top: 1px solid #f1e7ec;
+}
+
+.pendingInfoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pendingInfoCell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid #f3e8ee;
+  border-radius: 10px;
+  background: #fffafd;
+}
+
+.pendingInfoCell span {
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.pendingInfoCell strong {
+  overflow-wrap: anywhere;
+  color: #334155;
+  font-size: 0.81rem;
+  font-weight: 650;
+}
+
+.pendingPaymentNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.pendingPaymentNotice svg {
+  flex: 0 0 auto;
+}
+
+.paymentPendingCard .buttonActionGroup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.paymentPendingCard .buttonActionGroup a,
+.paymentPendingCard .buttonActionGroup button {
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 0.83rem;
+  white-space: nowrap;
+}
+
 @media (max-width: 920px) {
   .thankYouCard {
     grid-template-columns: 1fr;
@@ -483,6 +789,106 @@
 }
 
 @media (max-width: 600px) {
+  .pendingMainContainer {
+    padding: 16px 12px 28px;
+  }
+
+  .paymentPendingCard .detailsColumn {
+    padding: 18px 14px;
+  }
+
+  .pendingHeader {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+
+  .pendingHeaderContent {
+    grid-column: 2;
+  }
+
+  .pendingHeaderAside {
+    grid-column: 2;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pendingHeroImage {
+    width: 48px;
+    height: 48px;
+    border-radius: 9px;
+  }
+
+  .pendingHeaderContent .pageTitle {
+    font-size: 1.25rem;
+  }
+
+  .pendingOrderSummary,
+  .pendingHeaderContent .prepMessage {
+    font-size: 0.78rem;
+  }
+
+  .pendingTotalGroup {
+    align-items: flex-end;
+  }
+
+  .pendingBadge {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+
+  .pendingTotal {
+    font-size: 1.05rem;
+  }
+
+  .pendingTotalLabel {
+    font-size: 0.65rem;
+  }
+
+  .paymentPendingCard .receiptBox {
+    padding: 12px;
+  }
+
+  .pendingItemRow {
+    gap: 9px;
+  }
+
+  .pendingItemImage {
+    width: 40px;
+    height: 40px;
+  }
+
+  .pendingItemName {
+    font-size: 0.8rem;
+  }
+
+  .pendingItemMeta {
+    font-size: 0.7rem;
+  }
+
+  .pendingItemPrice {
+    font-size: 0.78rem;
+  }
+
+  .pendingInfoGrid {
+    gap: 6px;
+  }
+
+  .pendingInfoCell {
+    padding: 8px;
+  }
+
+  .pendingInfoCell strong {
+    font-size: 0.74rem;
+  }
+
+  .paymentPendingCard .buttonActionGroup {
+    grid-template-columns: 1fr;
+  }
+
   .productsInfoRow {
     flex-direction: column;
     gap: 8px;
@@ -495,5 +901,13 @@
 
   .orderItemDetails {
     text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addonsDetailsCollapsed,
+  .addonsDetailsExpanded,
+  .addonsToggleLabel svg {
+    transition: none;
   }
 }

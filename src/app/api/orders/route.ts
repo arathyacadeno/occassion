@@ -66,6 +66,7 @@ export async function GET(request: Request) {
       const orderItems = await sql`
         SELECT
           oi.*,
+          p.images AS catalog_images,
           COALESCE(c.name, p.category_id, 'Catalog Product') AS category,
           ft.name AS subcategory
         FROM order_items oi
