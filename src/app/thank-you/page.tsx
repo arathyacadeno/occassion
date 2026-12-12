@@ -736,7 +736,7 @@ export default function ThankYouPage() {
                 <span>
                   {isPaymentPending
                     ? "Need help? Message us on WhatsApp"
-                    : "Message Owner on WhatsApp"}
+                    : "Message on WhatsApp"}
                 </span>
               </a>
 
