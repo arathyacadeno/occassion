@@ -1,0 +1,142 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 14vh 16px 24px;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.dialog {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 18px;
+  width: min(100%, 560px);
+  padding: 22px 24px;
+  border: 1px solid #f1d8e3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(44, 18, 30, 0.2);
+  color: #1f2937;
+  font-family: inherit;
+}
+
+.logo {
+  width: 76px;
+  height: 76px;
+  align-self: center;
+  object-fit: contain;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content h2 {
+  margin: 0 0 8px;
+  color: #831843;
+  font-size: 1.12rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.content p {
+  margin: 0;
+  color: #374151;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.content .privacyNote {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 0.83rem;
+}
+
+.content .error {
+  margin-top: 8px;
+  color: #b91c1c;
+  font-size: 0.82rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.actions button {
+  min-width: 112px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.actions button:hover:not(:disabled) {
+  border-color: #cbd5e1;
+  background: #e9edf2;
+}
+
+.actions button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.actions .allowButton {
+  border-color: #831843;
+  background: #831843;
+  color: #fff;
+}
+
+.actions .allowButton:hover:not(:disabled) {
+  border-color: #6b1237;
+  background: #6b1237;
+}
+
+@media (max-width: 520px) {
+  .overlay {
+    padding: 12vh 12px 20px;
+  }
+
+  .dialog {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px 14px;
+    border-radius: 12px;
+  }
+
+  .logo {
+    width: 54px;
+    height: 54px;
+  }
+
+  .content h2 {
+    font-size: 1rem;
+  }
+
+  .content p {
+    font-size: 0.84rem;
+  }
+
+  .actions {
+    gap: 8px;
+    margin-top: 13px;
+  }
+
+  .actions button {
+    min-width: 0;
+    flex: 1;
+    padding: 8px 10px;
+  }
+}

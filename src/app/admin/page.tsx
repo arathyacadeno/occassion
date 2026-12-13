@@ -7,6 +7,7 @@ import { useAuth } from "../../context/AuthContext";
 import {
   ShieldCheck,
   Sparkles,
+  BellRing,
   Sliders,
   Package,
   ShoppingBag,
@@ -55,6 +56,7 @@ import DeliveryManager from "@/components/admin/DeliveryManager";
 import HighlightManager from "@/components/admin/HighlightManager";
 import FlowerTypeManager from "@/components/admin/FlowerTypeManager";
 import FestiveCampaignManager from "@/components/admin/FestiveCampaignManager";
+import PushNotificationsManager from "@/components/admin/PushNotificationsManager";
 import { Layers, Palette, LayoutTemplate, Image as ImageIcon, Flower2, ArrowUpDown, BookOpen } from "lucide-react";
 import styles from "./admin.module.css";
 
@@ -77,7 +79,7 @@ export default function AdminPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   // Tab
-  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "about" | "faq" | "privacy-policy" | "terms-of-service" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "stock" | "categories" | "category-order" | "flower-types" | "media" | "branding" | "contact" | "about" | "faq" | "privacy-policy" | "terms-of-service" | "homepage" | "highlights" | "customization" | "coupons" | "delivery" | "users" | "festive-campaigns" | "push-notifications">("orders");
 
   // Admin stats & data
   const [stats, setStats] = useState<{
@@ -1007,6 +1009,17 @@ export default function AdminPage() {
                 <div className={styles.sidebarBtnLeft}>
                   <Sparkles size={17} />
                   <span>Festive Email Campaigns</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.sidebarBtn} ${activeTab === "push-notifications" ? styles.sidebarBtnActive : ""}`}
+                onClick={() => setActiveTab("push-notifications")}
+              >
+                <div className={styles.sidebarBtnLeft}>
+                  <BellRing size={17} />
+                  <span>Push Notifications</span>
                 </div>
               </button>
             </div>
@@ -2272,6 +2285,10 @@ export default function AdminPage() {
         {/* TAB: Festive Email Campaigns */}
         {activeTab === "festive-campaigns" && (
           <FestiveCampaignManager />
+        )}
+
+        {activeTab === "push-notifications" && (
+          <PushNotificationsManager />
         )}
 
         {/* TAB 5: Users */}

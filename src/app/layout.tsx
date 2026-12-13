@@ -86,6 +86,7 @@ import { WishlistProvider } from "@/context/WishlistContext";
 import { CheckoutProvider } from "@/context/CheckoutContext";
 import { StoreSettingsProvider } from "@/context/StoreSettingsContext";
 import { AddonsProvider } from "@/context/AddonsContext";
+import PushNotificationPrompt from "@/components/PushNotificationPrompt";
 
 export default async function RootLayout({
   children,
@@ -152,7 +153,10 @@ export default async function RootLayout({
             <CartProvider>
               <WishlistProvider>
                 <AddonsProvider>
-                  <CheckoutProvider>{children}</CheckoutProvider>
+                  <CheckoutProvider>
+                    {children}
+                    <PushNotificationPrompt />
+                  </CheckoutProvider>
                 </AddonsProvider>
               </WishlistProvider>
             </CartProvider>
