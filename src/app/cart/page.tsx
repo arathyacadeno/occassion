@@ -8,7 +8,6 @@ import Footer from "@/components/Footer";
 import { useCart, isLegacyDemoItem } from "@/context/CartContext";
 import { useCheckout } from "@/context/CheckoutContext";
 import { useAuth } from "@/context/AuthContext";
-import { ADDON_PRODUCTS } from "@/components/RecommendedAddons";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { FLOWER_PRODUCTS } from "@/data/flowerProducts";
 import { CartItem } from "@/types";
