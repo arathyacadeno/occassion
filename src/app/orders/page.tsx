@@ -384,11 +384,6 @@ export default function OrdersPage() {
           <div className={styles.headerRow}>
             <div>
               <h1 className={styles.pageTitle}>My Orders</h1>
-              <p className={styles.pageSubtitle}>
-                {`Welcome back, ${user?.name || "Customer"}. You have placed ${orders.length} ${
-                  orders.length === 1 ? "order" : "orders"
-                } with Occasions Florist.`}
-              </p>
             </div>
           </div>
         )}
