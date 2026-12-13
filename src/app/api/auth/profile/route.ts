@@ -59,7 +59,7 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const { name, phone, image, currentPassword, newPassword } = body;
+    const { name, phone, email, image, currentPassword, newPassword } = body;
     const now = new Date().toISOString();
 
     const users = await sql`SELECT * FROM users WHERE id = ${auth.userId} LIMIT 1`;
@@ -70,6 +70,35 @@ export async function PUT(request: Request) {
 
     // Handle password change if requested
     let passwordHash = user.password_hash;
+    let updatedEmail = user.email;
+    if (email !== undefined) {
+      if (typeof email !== "string") {
+        return NextResponse.json({ success: false, error: "Enter a valid email address." }, { status: 400 });
+      }
+      updatedEmail = email.trim().toLowerCase();
+      if (
+        updatedEmail.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updatedEmail)
+      ) {
+        return NextResponse.json({ success: false, error: "Enter a valid email address." }, { status: 400 });
+      }
+      if (updatedEmail !== String(user.email || "").toLowerCase()) {
+        const conflictingUsers = await sql`
+          SELECT id
+          FROM users
+          WHERE LOWER(email) = ${updatedEmail}
+            AND id != ${user.id}
+          LIMIT 1
+        `;
+        if (conflictingUsers.length > 0) {
+          return NextResponse.json(
+            { success: false, error: "That email address is already associated with another account." },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     if (newPassword) {
       if (!user.password_hash) {
         return NextResponse.json(
@@ -93,14 +122,15 @@ export async function PUT(request: Request) {
       passwordHash = await hashPassword(newPassword);
     }
 
-    const updatedName = name ? name.trim() : user.name;
-    const updatedPhone = phone !== undefined ? phone.trim() : user.phone;
+    const updatedName = typeof name === "string" && name.trim() ? name.trim() : user.name;
+    const updatedPhone = phone !== undefined && typeof phone === "string" ? phone.trim() : user.phone;
     const updatedImage = image !== undefined ? image : user.image;
 
     await sql`
       UPDATE users
       SET name = ${updatedName},
           phone = ${updatedPhone},
+          email = ${updatedEmail},
           image = ${updatedImage},
           password_hash = ${passwordHash},
           updated_at = ${now}
@@ -113,7 +143,7 @@ export async function PUT(request: Request) {
       user: {
         id: user.id,
         name: updatedName,
-        email: user.email,
+        email: updatedEmail,
         phone: updatedPhone,
         image: updatedImage,
         role: user.role,

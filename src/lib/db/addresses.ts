@@ -2,6 +2,7 @@ import { sql } from "@/lib/db/neon";
 
 export interface SavedAddressInput {
   userId: string;
+  addressId?: string;
   fullName: string;
   phone: string;
   house: string;
@@ -78,8 +79,8 @@ export function formatDbAddressRow(r: any): FormattedSavedAddress {
     city: r.city || "Kozhikode (Calicut)",
     state: r.state || "Kerala",
     pinCode: r.pin_code,
-    latitude: r.latitude ? Number(r.latitude) : null,
-    longitude: r.longitude ? Number(r.longitude) : null,
+    latitude: r.latitude === null || r.latitude === undefined ? null : Number(r.latitude),
+    longitude: r.longitude === null || r.longitude === undefined ? null : Number(r.longitude),
     type: r.type || "Home",
     isDefault: Boolean(r.is_default),
     createdAt: r.created_at,
@@ -170,14 +171,38 @@ export async function upsertUserSavedAddress(
     pinCode: cleanPin,
   });
 
-  const matchingRow = existingRows.find(
-    (row: any) => buildAddressDedupeKey(row) === incomingKey
-  );
+  const matchingRow = input.addressId
+    ? existingRows.find((row: any) => String(row.id) === input.addressId)
+    : existingRows.find((row: any) => buildAddressDedupeKey(row) === incomingKey);
+
+  if (input.addressId && !matchingRow) {
+    throw new Error("Saved address not found for this customer.");
+  }
 
   if (matchingRow) {
-    const shouldMakeDefault = Boolean(input.isDefault || matchingRow.is_default);
-    if (input.isDefault && !matchingRow.is_default) {
-      await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${input.userId}`;
+    const resolvedType =
+      input.addressId && input.type === undefined
+        ? String(matchingRow.type || "Home")
+        : cleanType;
+    const duplicateRows = input.addressId
+      ? existingRows.filter(
+          (row: any) =>
+            String(row.id) !== String(matchingRow.id) &&
+            buildAddressDedupeKey(row) === incomingKey
+        )
+      : [];
+    const shouldMakeDefault = input.addressId
+      ? input.isDefault === undefined
+        ? Boolean(matchingRow.is_default || duplicateRows.some((row: any) => row.is_default))
+        : Boolean(input.isDefault)
+      : Boolean(input.isDefault || matchingRow.is_default);
+
+    if (shouldMakeDefault) {
+      await sql`
+        UPDATE addresses
+        SET is_default = 0
+        WHERE user_id = ${input.userId} AND id != ${matchingRow.id}
+      `;
     }
 
     await sql`
@@ -190,13 +215,20 @@ export async function upsertUserSavedAddress(
           city = ${cleanCity},
           state = ${cleanState},
           pin_code = ${cleanPin},
-          latitude = ${input.latitude ? Number(input.latitude) : matchingRow.latitude},
-          longitude = ${input.longitude ? Number(input.longitude) : matchingRow.longitude},
-          type = ${cleanType},
+          latitude = ${input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : matchingRow.latitude},
+          longitude = ${input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : matchingRow.longitude},
+          type = ${resolvedType},
           is_default = ${shouldMakeDefault ? 1 : 0},
           updated_at = ${now}
       WHERE id = ${matchingRow.id} AND user_id = ${input.userId}
     `;
+
+    for (const duplicate of duplicateRows) {
+      await sql`
+        DELETE FROM addresses
+        WHERE id = ${duplicate.id} AND user_id = ${input.userId}
+      `;
+    }
 
     return {
       addressId: matchingRow.id,
@@ -211,17 +243,17 @@ export async function upsertUserSavedAddress(
         city: cleanCity,
         state: cleanState,
         pinCode: cleanPin,
-        latitude: input.latitude
+        latitude: input.latitude !== undefined && input.latitude !== null
           ? Number(input.latitude)
-          : matchingRow.latitude
-            ? Number(matchingRow.latitude)
-            : null,
-        longitude: input.longitude
+          : matchingRow.latitude === null || matchingRow.latitude === undefined
+          ? null
+          : Number(matchingRow.latitude),
+        longitude: input.longitude !== undefined && input.longitude !== null
           ? Number(input.longitude)
-          : matchingRow.longitude
-            ? Number(matchingRow.longitude)
-            : null,
-        type: cleanType,
+          : matchingRow.longitude === null || matchingRow.longitude === undefined
+          ? null
+          : Number(matchingRow.longitude),
+        type: resolvedType,
         isDefault: shouldMakeDefault,
         createdAt: matchingRow.created_at,
       },
@@ -242,8 +274,8 @@ export async function upsertUserSavedAddress(
     ) VALUES (
       ${addressId}, ${input.userId}, ${cleanName}, ${cleanPhone}, ${cleanHouse},
       ${cleanStreet}, ${cleanArea}, ${cleanCity}, ${cleanState}, ${cleanPin},
-      ${input.latitude ? Number(input.latitude) : null},
-      ${input.longitude ? Number(input.longitude) : null},
+      ${input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : null},
+      ${input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : null},
       ${cleanType}, ${shouldBeDefault ? 1 : 0}, ${now}, ${now}
     )
   `;
@@ -261,8 +293,8 @@ export async function upsertUserSavedAddress(
       city: cleanCity,
       state: cleanState,
       pinCode: cleanPin,
-      latitude: input.latitude ? Number(input.latitude) : null,
-      longitude: input.longitude ? Number(input.longitude) : null,
+      latitude: input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : null,
+      longitude: input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : null,
       type: cleanType,
       isDefault: shouldBeDefault,
       createdAt: now,

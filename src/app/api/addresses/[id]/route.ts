@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
+import { upsertUserSavedAddress } from "@/lib/db/addresses";
 
 export async function PUT(
   request: Request,
@@ -14,6 +15,9 @@ export async function PUT(
 
     const { id } = await params;
     const body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "Address details are required." }, { status: 400 });
+    }
 
     const existing = await sql`
       SELECT * FROM addresses WHERE id = ${id} AND user_id = ${auth.userId} LIMIT 1
@@ -22,26 +26,43 @@ export async function PUT(
       return NextResponse.json({ success: false, error: "Address not found" }, { status: 404 });
     }
 
-    const now = new Date().toISOString();
-    if (body.isDefault) {
-      await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${auth.userId}`;
-    }
+    const current = existing[0];
+    const hasField = (field: string) => Object.prototype.hasOwnProperty.call(body, field);
+    const stringField = (field: string, currentValue: unknown, fallback = "") => {
+      const value = body[field];
+      return typeof value === "string" && value.trim()
+        ? value
+        : String(currentValue ?? fallback);
+    };
+    const coordinate = (field: "latitude" | "longitude") => {
+      if (!hasField(field)) {
+        return current[field] === null || current[field] === undefined
+          ? null
+          : Number(current[field]);
+      }
+      if (body[field] === null || body[field] === "") return null;
+      const value = Number(body[field]);
+      return Number.isFinite(value) ? value : null;
+    };
 
-    await sql`
-      UPDATE addresses
-      SET full_name = COALESCE(${body.fullName || null}, full_name),
-          phone = COALESCE(${body.phone || null}, phone),
-          house = COALESCE(${body.house || null}, house),
-          street = COALESCE(${body.street || null}, street),
-          area = COALESCE(${body.area || null}, area),
-          city = COALESCE(${body.city || null}, city),
-          state = COALESCE(${body.state || null}, state),
-          pin_code = COALESCE(${body.pinCode || null}, pin_code),
-          type = COALESCE(${body.type || null}, type),
-          is_default = COALESCE(${body.isDefault !== undefined ? (body.isDefault ? 1 : 0) : null}, is_default),
-          updated_at = ${now}
-      WHERE id = ${id} AND user_id = ${auth.userId}
-    `;
+    await upsertUserSavedAddress({
+      userId: auth.userId,
+      addressId: id,
+      fullName: stringField("fullName", current.full_name),
+      phone: stringField("phone", current.phone),
+      house: stringField("house", current.house),
+      street: stringField("street", current.street),
+      area: stringField("area", current.area),
+      city: stringField("city", current.city, "Kozhikode (Calicut)"),
+      state: stringField("state", current.state, "Kerala"),
+      pinCode: stringField("pinCode", current.pin_code),
+      latitude: coordinate("latitude"),
+      longitude: coordinate("longitude"),
+      ...(hasField("type") && typeof body.type === "string" && body.type.trim()
+        ? { type: body.type }
+        : {}),
+      ...(hasField("isDefault") ? { isDefault: Boolean(body.isDefault) } : {}),
+    });
 
     return NextResponse.json({ success: true, message: "Address updated successfully" });
   } catch (error: any) {

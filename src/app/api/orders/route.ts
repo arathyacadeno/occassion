@@ -203,6 +203,36 @@ export async function POST(request: Request) {
     const auth = getAuthenticatedUser(request);
     const body = await request.json();
     const { items, delivery, paymentMethod, couponCode, notes, reuseOrderId } = body;
+    const saveSelectedAddress = body.saveSelectedAddress !== false;
+    const requestedSavedAddressId =
+      typeof delivery?.savedAddressId === "string"
+        ? delivery.savedAddressId.trim()
+        : "";
+    const selectedSavedAddressId =
+      requestedSavedAddressId && requestedSavedAddressId !== "new"
+        ? requestedSavedAddressId
+        : null;
+
+    if (selectedSavedAddressId) {
+      if (!auth?.userId) {
+        return NextResponse.json(
+          { success: false, error: "Sign in to use a saved delivery address." },
+          { status: 403 }
+        );
+      }
+      const selectedAddress = await sql`
+        SELECT id
+        FROM addresses
+        WHERE id = ${selectedSavedAddressId} AND user_id = ${auth.userId}
+        LIMIT 1
+      `;
+      if (selectedAddress.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "The selected saved address is no longer available. Please choose another address." },
+          { status: 409 }
+        );
+      }
+    }
 
     // 1. Validate items
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -650,6 +680,59 @@ export async function POST(request: Request) {
       ""
     ).trim();
 
+    const deliveryAddressSnapshot = {
+      ...(delivery || {}),
+      savedAddressId: selectedSavedAddressId,
+      pinCode: deliveryCheck.pinCode || pinCode,
+      distance_km: deliveryCheck.distance_km,
+      delivery_charge: verifiedDeliveryCharge,
+      area: deliveryCheck.area || delivery?.landmark || delivery?.city,
+      district: deliveryCheck.district,
+      state: deliveryCheck.state || delivery?.state || "Kerala",
+      tier_label: deliveryCheck.tier_label,
+    };
+
+    const saveReceiverAddress = async () => {
+      if (
+        !auth?.userId ||
+        !delivery ||
+        !(delivery.houseBuilding || delivery.house) ||
+        !delivery.pinCode ||
+        (selectedSavedAddressId && !saveSelectedAddress)
+      ) {
+        return;
+      }
+
+      try {
+        await upsertUserSavedAddress({
+          userId: auth.userId,
+          ...(selectedSavedAddressId ? { addressId: selectedSavedAddressId } : {}),
+          fullName: (
+            delivery.receiverName ||
+            delivery.senderName ||
+            customerName ||
+            auth.name ||
+            "Customer"
+          ).trim(),
+          phone: (
+            delivery.receiverMobile ||
+            delivery.senderMobile ||
+            customerPhone ||
+            "+91 8606464700"
+          ).trim(),
+          house: (delivery.houseBuilding || delivery.house || "").trim(),
+          street: (delivery.street || "").trim(),
+          area: (delivery.landmark || delivery.area || "").trim(),
+          city: (delivery.city || "Kozhikode (Calicut)").trim(),
+          state: (delivery.state || "Kerala").trim(),
+          pinCode: (delivery.pinCode || delivery.pin_code || "").trim(),
+          ...(!selectedSavedAddressId ? { type: "Home" } : {}),
+        });
+      } catch (addressError) {
+        console.warn("Could not save the order delivery address to the customer profile:", addressError);
+      }
+    };
+
     // 6a. Duplicate Order Prevention (reuse pending/failed order or dedup within last 60 seconds)
     if (reuseOrderId) {
       const cleanReuseId = String(reuseOrderId).trim().replace(/^#+/, "");
@@ -699,16 +782,10 @@ export async function POST(request: Request) {
 
             await sql`
               UPDATE orders
-              SET delivery_address = ${JSON.stringify({
-                ...(delivery || {}),
-                pinCode: deliveryCheck.pinCode || pinCode,
-                distance_km: deliveryCheck.distance_km,
-                delivery_charge: verifiedDeliveryCharge,
-                area: deliveryCheck.area || delivery?.landmark || delivery?.city,
-                district: deliveryCheck.district,
-                state: deliveryCheck.state || delivery?.state || "Kerala",
-                tier_label: deliveryCheck.tier_label,
-              })},
+              SET customer_name = ${customerName},
+                  customer_email = ${customerEmail},
+                  customer_phone = ${customerPhone},
+                  delivery_address = ${JSON.stringify(deliveryAddressSnapshot)},
                   payment_method = ${JSON.stringify(mergedPaymentMethod)},
                   payment_status = 'pending',
                   order_status = CASE
@@ -720,6 +797,7 @@ export async function POST(request: Request) {
                 AND COALESCE(payment_status, '') != 'paid'
             `;
 
+            await saveReceiverAddress();
             return NextResponse.json({
               success: true,
               orderId: reusable.id,
@@ -767,6 +845,17 @@ export async function POST(request: Request) {
 
     if (existingRecentOrder) {
       console.log(`[Order Dedup] Returning existing order #${existingRecentOrder.id} to prevent duplicate submission`);
+      await sql`
+        UPDATE orders
+        SET customer_name = ${customerName},
+            customer_email = ${customerEmail},
+            customer_phone = ${customerPhone},
+            delivery_address = ${JSON.stringify(deliveryAddressSnapshot)},
+            updated_at = ${now}
+        WHERE id = ${existingRecentOrder.id}
+          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
+      `;
+      await saveReceiverAddress();
       return NextResponse.json({
         success: true,
         orderId: existingRecentOrder.id,
@@ -840,16 +929,7 @@ export async function POST(request: Request) {
           ${verifiedDiscount},
           ${finalAmount},
           ${appliedCouponCode},
-          ${JSON.stringify({
-            ...(delivery || {}),
-            pinCode: deliveryCheck.pinCode || pinCode,
-            distance_km: deliveryCheck.distance_km,
-            delivery_charge: verifiedDeliveryCharge,
-            area: deliveryCheck.area || delivery?.landmark || delivery?.city,
-            district: deliveryCheck.district,
-            state: deliveryCheck.state || delivery?.state || "Kerala",
-            tier_label: deliveryCheck.tier_label,
-          })},
+          ${JSON.stringify(deliveryAddressSnapshot)},
           ${JSON.stringify(paymentMethod || { type: "COD", label: "Cash on Delivery" })},
           ${initialPaymentStatus},
           ${initialOrderStatus},
@@ -900,25 +980,8 @@ export async function POST(request: Request) {
     // Execute atomic transaction
     await sql.transaction(txQueries);
 
-    // 8. Auto-save delivery address to user's saved addresses in Neon PostgreSQL (deduplicated)
-    if (auth?.userId && delivery && (delivery.houseBuilding || delivery.house) && delivery.pinCode) {
-      try {
-        await upsertUserSavedAddress({
-          userId: auth.userId,
-          fullName: (delivery.receiverName || delivery.senderName || customerName || auth.name || "Customer").trim(),
-          phone: (delivery.receiverMobile || delivery.senderMobile || customerPhone || "+91 8606464700").trim(),
-          house: (delivery.houseBuilding || delivery.house || "").trim(),
-          street: (delivery.street || "").trim(),
-          area: (delivery.landmark || delivery.area || "").trim(),
-          city: (delivery.city || "Kozhikode (Calicut)").trim(),
-          state: (delivery.state || "Kerala").trim(),
-          pinCode: (delivery.pinCode || delivery.pin_code || "").trim(),
-          type: "Home",
-        });
-      } catch (addrErr) {
-        console.warn("Could not auto-save delivery address to Neon on order:", addrErr);
-      }
-    }
+    // Save new addresses automatically; only update an existing saved address when opted in.
+    await saveReceiverAddress();
 
     // 9. Send WhatsApp notification ONLY to configured admin number (ADMIN_WHATSAPP_NUMBER / WHATSAPP_OWNER_PHONE)
     // - For COD orders: trigger immediately after successful order creation.

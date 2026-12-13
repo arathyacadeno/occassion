@@ -44,6 +44,7 @@ interface AuthContextType {
   updateProfile: (data: {
     name?: string;
     phone?: string;
+    email?: string;
     image?: string;
     currentPassword?: string;
     newPassword?: string;
@@ -300,6 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = async (updates: {
     name?: string;
     phone?: string;
+    email?: string;
     image?: string;
     currentPassword?: string;
     newPassword?: string;

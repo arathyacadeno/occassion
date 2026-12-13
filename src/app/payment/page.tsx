@@ -74,7 +74,7 @@ const POPULAR_BANKS = [
 export default function SinglePageCheckoutPayment() {
   const router = useRouter();
   const { clearCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateProfile } = useAuth();
   const {
     checkoutItem,
     checkoutItems,
@@ -107,7 +107,8 @@ export default function SinglePageCheckoutPayment() {
   // Saved Addresses State
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [saveToProfile, setSaveToProfile] = useState<boolean>(true);
+  const [saveToProfile, setSaveToProfile] = useState<boolean>(false);
+  const [saveSenderToProfile, setSaveSenderToProfile] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState<boolean>(false);
   const [isSameAsSender, setIsSameAsSender] = useState<boolean>(false);
 
@@ -838,6 +839,31 @@ export default function SinglePageCheckoutPayment() {
 
   // Shared helper: creates (or reuses unpaid) backend order in Neon PostgreSQL
   const createOrReuseBackendOrder = async (): Promise<string> => {
+    if (isAuthenticated && user && saveSenderToProfile) {
+      const profileUpdates: { name?: string; phone?: string; email?: string } = {};
+      const normalizedSenderName = senderName.trim();
+      const normalizedSenderEmail = senderEmail.trim().toLowerCase();
+      const normalizedSenderPhone = senderMobile.replace(/\D/g, "").slice(-10);
+      const profilePhone = (user.phone || "").replace(/\D/g, "").slice(-10);
+
+      if (normalizedSenderName !== user.name.trim()) {
+        profileUpdates.name = normalizedSenderName;
+      }
+      if (normalizedSenderPhone && normalizedSenderPhone !== profilePhone) {
+        profileUpdates.phone = `+91 ${normalizedSenderPhone}`;
+      }
+      if (normalizedSenderEmail !== user.email.trim().toLowerCase()) {
+        profileUpdates.email = normalizedSenderEmail;
+      }
+
+      if (Object.keys(profileUpdates).length > 0) {
+        const result = await updateProfile(profileUpdates);
+        if (!result.success) {
+          throw new Error(result.error || "Could not update your customer profile.");
+        }
+      }
+    }
+
     const deliveryPayload = {
       senderName,
       senderMobile: `+91 ${senderMobile}`,
@@ -856,6 +882,10 @@ export default function SinglePageCheckoutPayment() {
       city,
       state,
       pinCode,
+      savedAddressId:
+        selectedAddressId && selectedAddressId !== "new" && !isSameAsSender
+          ? selectedAddressId
+          : null,
       deliveryDate,
       deliveryTime,
       isCustomDelivery,
@@ -878,6 +908,7 @@ export default function SinglePageCheckoutPayment() {
       credentials: "include",
       body: JSON.stringify({
         reuseOrderId: pendingOrderId || undefined,
+        saveSelectedAddress: saveToProfile,
         delivery: deliveryPayload,
         paymentMethod: paymentPayload,
         couponCode: couponApplied ? appliedCouponCode : null,
@@ -913,33 +944,6 @@ export default function SinglePageCheckoutPayment() {
     try {
       localStorage.removeItem("occassions_applied_coupon_code");
     } catch {}
-
-    // Sync address updates to user profile only when modifying a selected saved address
-    // (new / Same-as-Sender addresses are deduplicated and saved server-side by POST /api/orders)
-    if (isAuthenticated && saveToProfile && selectedAddressId && selectedAddressId !== "new" && !isSameAsSender) {
-      try {
-        const addrPayload = {
-          fullName: receiverName,
-          phone: `+91 ${receiverMobile}`,
-          house: houseBuilding,
-          street,
-          area: landmark,
-          city,
-          state,
-          pinCode,
-          type: "Home",
-          isDefault: savedAddresses.length === 0,
-        };
-        fetch(`/api/addresses/${selectedAddressId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify(addrPayload),
-        }).catch(() => {});
-      } catch (e) {
-        console.warn("Could not sync address to profile:", e);
-      }
-    }
 
     return data.orderId;
   };
@@ -1246,6 +1250,18 @@ export default function SinglePageCheckoutPayment() {
                 />
               </div>
             </div>
+
+            {isAuthenticated && (
+              <label className={styles.saveAddressCheckboxRow}>
+                <input
+                  type="checkbox"
+                  checked={saveSenderToProfile}
+                  onChange={(e) => setSaveSenderToProfile(e.target.checked)}
+                  style={{ accentColor: "#e4004b", width: "18px", height: "18px", cursor: "pointer" }}
+                />
+                <span>Update my profile with these sender details for future checkouts</span>
+              </label>
+            )}
 
             <div className={`${styles.formRow} ${styles.threeCols}`}>
               <div className={styles.fieldGroup}>
@@ -1626,7 +1642,7 @@ export default function SinglePageCheckoutPayment() {
               </div>
             </div>
 
-            {isAuthenticated && (
+            {isAuthenticated && selectedAddressId && selectedAddressId !== "new" && !isSameAsSender ? (
               <label className={styles.saveAddressCheckboxRow}>
                 <input
                   type="checkbox"
@@ -1634,9 +1650,13 @@ export default function SinglePageCheckoutPayment() {
                   onChange={(e) => setSaveToProfile(e.target.checked)}
                   style={{ accentColor: "#e4004b", width: "18px", height: "18px", cursor: "pointer" }}
                 />
-                <span>Save / update this delivery address in My Profile for express checkout next time</span>
+                <span>Update this saved delivery address in My Profile for express checkout next time</span>
               </label>
-            )}
+            ) : isAuthenticated ? (
+              <div className={styles.saveAddressCheckboxRow} style={{ cursor: "default" }}>
+                New receiver addresses are saved automatically after you place your order.
+              </div>
+            ) : null}
 
             {/* Delivery Date & Time (Mandatory) */}
             <div id="delivery-preference-section" className={styles.deliveryTimeSection}>
