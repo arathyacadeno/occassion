@@ -61,6 +61,7 @@ import { ItemCustomization } from "./customization";
 export interface CartItem {
   bouquet: Bouquet;
   quantity: number;
+  itemRole?: 'main' | 'addon';
   selectedSize: 'Petite' | 'Signature' | 'Grand Deluxe';
   customNote?: string;
   vaseOption: boolean;

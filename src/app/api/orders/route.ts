@@ -23,6 +23,7 @@ import {
   resolveEffectiveTableDecorConfig,
   resolveTableDecorHeightConfig,
 } from "@/lib/customOptions";
+import { resolveOrderItemRole, type OrderItemRole } from "@/lib/orderItemRole";
 
 let orderItemCustomizationColumnReady = false;
 
@@ -309,6 +310,7 @@ export async function POST(request: Request) {
       quantity: number;
       productImage: string;
       subtotal: number;
+      itemRole: OrderItemRole;
       customizationData: Record<string, unknown>;
     }[] = [];
 
@@ -316,6 +318,12 @@ export async function POST(request: Request) {
       const meta: CustomOptionMeta | undefined = it.customMeta;
       const pId = meta?.productId || it.productId || it.id;
       const slugLookup = it.slug || pId;
+      const itemRole = resolveOrderItemRole({
+        itemRole: it.itemRole,
+        productId: pId,
+        slug: slugLookup,
+        subtitle: it.subtitle,
+      });
       const requestedQty = Math.max(1, Number(it.quantity) || 1);
 
       const dbProducts = await sql`SELECT * FROM products WHERE id = ${pId} OR slug = ${pId} OR slug = ${slugLookup} LIMIT 1`;
@@ -566,6 +574,7 @@ export async function POST(request: Request) {
         String(meta?.categoryKey || product.category_id || "").toLowerCase().includes("cake") ||
         String(product.name || "").toLowerCase().includes("cake");
       const customizationData: Record<string, unknown> = {
+        itemRole,
         ...(typeof it.subtitle === "string" ? { subtitle: it.subtitle } : {}),
         ...(customNote ? { customNote } : {}),
         ...(meta ? { customMeta: meta } : {}),
@@ -608,6 +617,7 @@ export async function POST(request: Request) {
         quantity: requestedQty,
         productImage: cleanImage,
         subtotal: itemSubtotal,
+        itemRole,
         customizationData,
       });
     }

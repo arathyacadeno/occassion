@@ -9,6 +9,7 @@ import { useCheckout, CompletedOrder } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { ADDON_PRODUCTS } from "@/data/addons";
+import { resolveOrderItemRole } from "@/lib/orderItemRole";
 import {
   Sparkles,
   Phone,
@@ -200,6 +201,10 @@ export default function ThankYouPage() {
                     catalogMatch?.image ||
                     fallbackOrder.productImage,
                   quantity: Number(item.quantity) || 1,
+                  itemRole: resolveOrderItemRole({
+                    productId,
+                    customization_data: item.customization_data,
+                  }),
                 };
               }
             );
@@ -271,11 +276,8 @@ export default function ThankYouPage() {
           quantity: activeOrder.quantity,
         },
       ];
-  const isAddonItem = (item: (typeof orderItems)[number]) => {
-    const productId = `${item.id} ${item.slug || ""}`.toLowerCase();
-    const category = String(item.category || "").toLowerCase().replace(/[^a-z]/g, "");
-    return productId.includes("addon-") || category.includes("addon");
-  };
+  const isAddonItem = (item: (typeof orderItems)[number]) =>
+    resolveOrderItemRole(item) === "addon";
   const mainItems = orderItems.filter((item) => !isAddonItem(item));
   const addonItems = orderItems.filter(isAddonItem);
   const pendingHeroImage =
@@ -458,11 +460,9 @@ export default function ThankYouPage() {
                         </button>
                         <div
                           id="pending-addon-details"
-                          className={
-                            addonsExpanded
-                              ? styles.addonsDetailsExpanded
-                              : styles.addonsDetailsCollapsed
-                          }
+                          className={styles.addonsDetailsExpanded}
+                          hidden={!addonsExpanded}
+                          aria-hidden={!addonsExpanded}
                         >
                           <div className={styles.addonsDetailsInner}>
                             {addonItems.map((item, index) => {

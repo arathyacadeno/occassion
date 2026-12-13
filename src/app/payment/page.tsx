@@ -923,6 +923,7 @@ export default function SinglePageCheckoutPayment() {
           image: it.image,
           category: it.category,
           subcategory: it.subcategory,
+          itemRole: it.itemRole,
           subtitle: it.subtitle,
           customNote: it.customNote || it.customization?.customNote,
           customization: it.customization,

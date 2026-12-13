@@ -33,24 +33,16 @@ import {
   SUNDAY_TIME_SLOTS,
 } from "@/lib/delivery/schedule";
 import CartItemAddons from "@/components/CartItemAddons";
+import { resolveOrderItemRole } from "@/lib/orderItemRole";
 import styles from "./cart.module.css";
 
 // Helper to determine if an item is a recommended add-on product
 const isAddonProduct = (item: any) => {
-  const id = item.bouquet?.id || "";
-  const name = (item.bouquet?.name || "").toLowerCase();
-  const subtitle = (item.bouquet?.subtitle || "").toLowerCase();
-  return (
-    id.startsWith("addon") ||
-    subtitle.includes("addon") ||
-    name.includes("soft toy") ||
-    name.includes("ferrero") ||
-    name.includes("cadbury") ||
-    name.includes("black forest") ||
-    ADDON_PRODUCTS.some(
-      (a) => a.id === id || a.name.toLowerCase() === name
-    )
-  );
+  return resolveOrderItemRole({
+    itemRole: item.itemRole,
+    productId: item.bouquet?.id,
+    subtitle: item.bouquet?.subtitle,
+  }) === "addon";
 };
 
 // Helper to resolve the product details page URL for any cart item
@@ -589,6 +581,11 @@ export default function CartPage() {
       image: item.bouquet.image,
       quantity: item.quantity,
       minQuantity: item.bouquet?.minQuantity,
+      itemRole: resolveOrderItemRole({
+        itemRole: item.itemRole,
+        productId: item.bouquet?.id,
+        subtitle: item.bouquet?.subtitle,
+      }),
       customNote: item.customNote,
       customization: item.customization,
       customMeta: item.bouquet?.customMeta,

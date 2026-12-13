@@ -115,7 +115,11 @@ export default function CartItemAddons({ attachedAddons }: CartItemAddonsProps) 
         "Signature",
         false,
         "",
-        1
+        1,
+        undefined,
+        undefined,
+        undefined,
+        "addon"
       );
     }
   };

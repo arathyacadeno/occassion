@@ -12,7 +12,8 @@ interface CartContextType {
     qty?: number,
     customization?: ItemCustomization,
     deliveryPin?: string,
-    deliveryArea?: string
+    deliveryArea?: string,
+    itemRole?: "main" | "addon"
   ) => void;
   updateQty: (index: number, newQty: number) => void;
   removeItem: (index: number) => void;
@@ -132,7 +133,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     qty: number = 1,
     customization?: ItemCustomization,
     deliveryPin?: string,
-    deliveryArea?: string
+    deliveryArea?: string,
+    itemRole: "main" | "addon" = "main"
   ) => {
     const minQty = Math.max(1, bouquet.minQuantity || 1);
     const addQuantity = Math.max(minQty, qty);
@@ -153,19 +155,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (customization || i.customization) {
           return (
             i.bouquet.id === bouquet.id &&
+            (i.itemRole || "main") === itemRole &&
             i.customization?.summaryText === customization?.summaryText &&
             i.customization?.finalPrice === customization?.finalPrice
           );
         }
         return (
           i.bouquet.id === bouquet.id &&
+          (i.itemRole || "main") === itemRole &&
           i.selectedSize === size &&
           i.vaseOption === vaseOption
         );
       });
       if (existingIdx > -1) {
         const next = [...prev];
-        next[existingIdx].quantity += addQuantity;
+        next[existingIdx] = {
+          ...next[existingIdx],
+          itemRole,
+          quantity: next[existingIdx].quantity + addQuantity,
+        };
         if (resolvedPin) next[existingIdx].deliveryPin = resolvedPin;
         if (resolvedArea) next[existingIdx].deliveryArea = resolvedArea;
         return next;
@@ -175,6 +183,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         {
           bouquet,
           quantity: addQuantity,
+          itemRole,
           selectedSize: size,
           vaseOption,
           customNote: customNote || customization?.customNote,

@@ -686,22 +686,16 @@
   transform: rotate(90deg);
 }
 
-.addonsDetailsCollapsed,
 .addonsDetailsExpanded {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.24s ease, opacity 0.2s ease;
+  display: block;
 }
 
-.addonsDetailsExpanded {
-  grid-template-rows: 1fr;
-  opacity: 1;
+.addonsDetailsExpanded[hidden] {
+  display: none;
 }
 
 .addonsDetailsInner {
   min-height: 0;
-  overflow: hidden;
 }
 
 .addonsDetailsInner .pendingItemRow:first-child {
@@ -905,8 +899,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .addonsDetailsCollapsed,
-  .addonsDetailsExpanded,
   .addonsToggleLabel svg {
     transition: none;
   }

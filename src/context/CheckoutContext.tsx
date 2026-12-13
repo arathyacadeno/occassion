@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import type { CustomOptionMeta } from "@/lib/customOptions";
+import { resolveOrderItemRole, type OrderItemRole } from "@/lib/orderItemRole";
 
 export interface CheckoutItem {
   id: string;
@@ -16,6 +17,7 @@ export interface CheckoutItem {
   originalPrice?: number;
   image: string;
   quantity: number;
+  itemRole?: OrderItemRole;
   subtitle?: string;
   customNote?: string;
   customization?: any;
@@ -179,7 +181,13 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     item: CheckoutItem,
     additionalItems: CheckoutItem[] = []
   ) => {
-    const allItems = [item, ...additionalItems];
+    const allItems = [
+      { ...item, itemRole: "main" as const },
+      ...additionalItems.map((additionalItem) => ({
+        ...additionalItem,
+        itemRole: "addon" as const,
+      })),
+    ];
     setCheckoutItems(allItems);
     try {
       localStorage.setItem("occassions_checkout_items", JSON.stringify(allItems));
@@ -198,11 +206,15 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
 
   const startCartCheckout = (items: CheckoutItem[]) => {
     if (items.length === 0) return;
-    setCheckoutItems(items);
+    const classifiedItems = items.map((item) => ({
+      ...item,
+      itemRole: resolveOrderItemRole(item),
+    }));
+    setCheckoutItems(classifiedItems);
     try {
-      localStorage.setItem("occassions_checkout_items", JSON.stringify(items));
-      localStorage.setItem("occassions_checkout_item", JSON.stringify(items[0]));
-      const activePin = items.find((i) => i.deliveryPin)?.deliveryPin;
+      localStorage.setItem("occassions_checkout_items", JSON.stringify(classifiedItems));
+      localStorage.setItem("occassions_checkout_item", JSON.stringify(classifiedItems[0]));
+      const activePin = classifiedItems.find((i) => i.deliveryPin)?.deliveryPin;
       if (activePin) {
         localStorage.setItem("occassions_delivery_pincode", activePin);
       }

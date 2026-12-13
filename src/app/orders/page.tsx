@@ -8,6 +8,7 @@ import { useCheckout, CompletedOrder, CheckoutItem } from "@/context/CheckoutCon
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { FLOWER_PRODUCTS } from "@/data/flowerProducts";
 import { ADDON_PRODUCTS } from "@/data/addons";
+import { resolveOrderItemRole } from "@/lib/orderItemRole";
 import {
   Package,
   Calendar,
@@ -41,23 +42,6 @@ function getOrderItemImage(item: CheckoutItem): string {
       matches(product.id, product.slug, product.name)
     )?.image ||
     ""
-  );
-}
-
-function isAddonOrderItem(item: CheckoutItem): boolean {
-  const productId = `${item.id} ${item.slug || ""}`.toLowerCase();
-  const category = `${item.category || ""} ${item.subcategory || ""}`
-    .toLowerCase()
-    .replace(/[^a-z]/g, "");
-
-  return (
-    productId.includes("addon-") ||
-    category.includes("addon") ||
-    ADDON_PRODUCTS.some(
-      (product) =>
-        product.id.toLowerCase() === String(item.slug || item.id).toLowerCase() ||
-        product.name.toLowerCase() === item.name.toLowerCase()
-    )
   );
 }
 
@@ -237,6 +221,10 @@ export default function OrdersPage() {
                   subtotal: Number(item.subtotal) || price * quantity,
                   image: item.product_image || "",
                   quantity,
+                  itemRole: resolveOrderItemRole({
+                    productId: item.product_id,
+                    customization_data: item.customization_data,
+                  }),
                 };
                 return { ...mappedItem, image: getOrderItemImage(mappedItem) };
               }
@@ -257,6 +245,7 @@ export default function OrdersPage() {
                   firstItem?.product_image ||
                   "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647384/occasions/products/flower-bouquet/flower-bouquet-white-casablanca-lilies.jpg",
                 quantity: Number(firstItem?.quantity) || 1,
+                itemRole: "main",
               });
             }
 
@@ -498,7 +487,7 @@ export default function OrdersPage() {
                               .filter(Boolean)
                               .join(" · ");
 
-                            const isAddon = isAddonOrderItem(item);
+                            const itemRole = resolveOrderItemRole(item);
 
                             return (
                               <div className={styles.orderItemRow} key={item.id}>
@@ -539,9 +528,9 @@ export default function OrdersPage() {
                                   ) : (
                                     <h3 className={styles.productTitle}>{item.name}</h3>
                                   )}
-                                  {isAddon && (
-                                    <span className={styles.addonLabel}>Add-on</span>
-                                  )}
+                                  <span className={styles.addonLabel}>
+                                    {itemRole === "addon" ? "Add-on" : "Main Product"}
+                                  </span>
                                   {categoryDetails && (
                                     <p className={styles.itemSubtext}>{categoryDetails}</p>
                                   )}
