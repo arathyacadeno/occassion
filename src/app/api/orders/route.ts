@@ -23,7 +23,7 @@ import {
   resolveEffectiveTableDecorConfig,
   resolveTableDecorHeightConfig,
 } from "@/lib/customOptions";
-import { resolveOrderItemRole, type OrderItemRole } from "@/lib/orderItemRole";
+import { resolveOrderItemRole } from "@/lib/orderItemRole";
 
 let orderItemCustomizationColumnReady = false;
 
@@ -310,7 +310,6 @@ export async function POST(request: Request) {
       quantity: number;
       productImage: string;
       subtotal: number;
-      itemRole: OrderItemRole;
       customizationData: Record<string, unknown>;
     }[] = [];
 
@@ -617,7 +616,6 @@ export async function POST(request: Request) {
         quantity: requestedQty,
         productImage: cleanImage,
         subtotal: itemSubtotal,
-        itemRole,
         customizationData,
       });
     }
