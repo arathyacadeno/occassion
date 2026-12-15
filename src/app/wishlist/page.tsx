@@ -64,6 +64,7 @@ export default function WishlistPage() {
               <ProductCard
                 key={product.id}
                 product={product}
+                size="wishlist"
                 showDelete={true}
                 showAddToCart={true}
                 onDelete={() => removeItem(product.id)}

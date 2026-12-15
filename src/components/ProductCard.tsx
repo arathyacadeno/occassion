@@ -11,6 +11,7 @@ import styles from "./ProductCard.module.css";
 interface ProductCardProps {
   product: Product;
   compact?: boolean;
+  size?: "default" | "wishlist";
   showDelete?: boolean;
   onDelete?: () => void;
   showAddToCart?: boolean;
@@ -22,6 +23,7 @@ interface ProductCardProps {
 export default function ProductCard({
   product,
   compact = false,
+  size = "default",
   showDelete = false,
   onDelete,
   showAddToCart,
@@ -68,7 +70,9 @@ export default function ProductCard({
 
   return (
     <article
-      className={`${styles.card} ${compact ? styles.compactCard : ""}`}
+      className={`${styles.card} ${compact ? styles.compactCard : ""} ${
+        size === "wishlist" ? styles.wishlistCard : ""
+      }`}
     >
       {/* Top Image Container with Wave Scoop Cutout */}
       <div
@@ -215,7 +219,11 @@ export default function ProductCard({
                 Customize
               </Link>
             ) : (
-              <AddToCartButton product={product} variant="pill" />
+              <AddToCartButton
+                product={product}
+                variant="pill"
+                className={size === "wishlist" ? styles.wishlistAddToCartBtn : ""}
+              />
             )}
           </div>
         )}

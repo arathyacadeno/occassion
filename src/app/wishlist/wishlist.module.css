@@ -202,16 +202,17 @@
 /* Grid Layout */
 .gridContainer {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 292px);
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, 240px);
+  gap: 20px;
   justify-content: flex-start;
   margin-top: 100px;
 }
 
 @media (max-width: 640px) {
   .gridContainer {
-    grid-template-columns: 1fr;
-    justify-items: center;
+    grid-template-columns: minmax(0, 260px);
+    justify-content: center;
+    gap: 16px;
   }
 }
 
