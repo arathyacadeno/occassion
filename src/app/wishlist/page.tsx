@@ -48,7 +48,6 @@ export default function WishlistPage() {
                 className={styles.emptyWishlistImg}
               />
             </div>
-            <h2 className={styles.emptyTitle}>Your Wishlist is Empty</h2>
             <p className={styles.emptyDesc}>
               Save your favorite flowers, cakes, and event decor to view and order
               them anytime.
