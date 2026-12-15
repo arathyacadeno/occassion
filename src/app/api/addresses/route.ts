@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import {
   deduplicateUserAddressRows,
   upsertUserSavedAddress,
+  validateAddressInput,
 } from "@/lib/db/addresses";
 
 export async function GET(request: Request) {
@@ -58,9 +59,10 @@ export async function POST(request: Request) {
       isDefault = false,
     } = body;
 
-    if (!fullName || !phone || !house || !pinCode) {
+    const validationError = validateAddressInput({ fullName, phone, house, pinCode });
+    if (validationError) {
       return NextResponse.json(
-        { success: false, error: "Full name, phone, house/building, and PIN code are required" },
+        { success: false, error: validationError },
         { status: 400 }
       );
     }

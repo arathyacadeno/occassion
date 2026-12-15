@@ -439,3 +439,55 @@
   background: #faf8f5;
   margin-top: 20px;
 }
+
+.addressSectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.addressTypePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.typePillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid #f3d0df;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.typePillBtn:hover {
+  border-color: #db2777;
+  color: #be185d;
+  background: #fdf2f8;
+}
+
+.typePillBtnActive {
+  border-color: #db2777;
+  background: #fdf2f8;
+  color: #be185d;
+  box-shadow: 0 2px 8px rgba(219, 39, 119, 0.14);
+}
+
+@media (max-width: 600px) {
+  .addAddressBox {
+    padding: 16px;
+  }
+
+  .addressActions {
+    flex-wrap: wrap;
+  }
+}

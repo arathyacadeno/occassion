@@ -46,8 +46,43 @@ function normalizePhoneKey(phone?: string | null): string {
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
+export function sanitizeAddressType(type?: string | null): string {
+  const cleaned = String(type || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 40);
+  return cleaned || "Home";
+}
+
+export function validateAddressInput(input: {
+  fullName?: string | null;
+  phone?: string | null;
+  house?: string | null;
+  pinCode?: string | null;
+}): string | null {
+  if (!String(input.fullName || "").trim()) {
+    return "Recipient full name is required.";
+  }
+  const phoneDigits = String(input.phone || "").replace(/\D/g, "");
+  const normalizedPhone =
+    phoneDigits.length === 12 && phoneDigits.startsWith("91")
+      ? phoneDigits.slice(2)
+      : phoneDigits;
+  if (!/^\d{10}$/.test(normalizedPhone)) {
+    return "Please enter a valid 10-digit mobile number.";
+  }
+  if (!String(input.house || "").trim()) {
+    return "House / Flat / Building is required.";
+  }
+  if (!/^\d{6}$/.test(String(input.pinCode || "").trim())) {
+    return "Please enter a valid 6-digit PIN code.";
+  }
+  return null;
+}
+
 /**
  * Canonical deduplication key for comparing two saved addresses of the same user.
+ * Includes normalized address type so distinct types (e.g. Home vs Office) are preserved.
  */
 export function buildAddressDedupeKey(addr: {
   fullName?: string | null;
@@ -58,6 +93,7 @@ export function buildAddressDedupeKey(addr: {
   area?: string | null;
   pinCode?: string | null;
   pin_code?: string | null;
+  type?: string | null;
 }): string {
   const name = normalizeText(addr.fullName ?? addr.full_name);
   const phone = normalizePhoneKey(addr.phone);
@@ -65,7 +101,8 @@ export function buildAddressDedupeKey(addr: {
   const street = normalizeText(addr.street);
   const area = normalizeText(addr.area);
   const pin = normalizeText(addr.pinCode ?? addr.pin_code).replace(/\D/g, "");
-  return `${name}|${phone}|${house}|${street}|${area}|${pin}`;
+  const typeKey = normalizeText(addr.type || "Home");
+  return `${typeKey}|${name}|${phone}|${house}|${street}|${area}|${pin}`;
 }
 
 export function formatDbAddressRow(r: any): FormattedSavedAddress {
@@ -150,7 +187,7 @@ export async function upsertUserSavedAddress(
   const cleanCity = (input.city || "Kozhikode (Calicut)").trim();
   const cleanState = (input.state || "Kerala").trim();
   const cleanPin = input.pinCode.trim();
-  const cleanType = (input.type || "Home").trim() || "Home";
+  const cleanType = sanitizeAddressType(input.type);
   const now = new Date().toISOString();
 
   const existingRows = await sql`
@@ -169,6 +206,7 @@ export async function upsertUserSavedAddress(
     street: cleanStreet,
     area: cleanArea,
     pinCode: cleanPin,
+    type: cleanType,
   });
 
   const matchingRow = input.addressId
@@ -182,13 +220,22 @@ export async function upsertUserSavedAddress(
   if (matchingRow) {
     const resolvedType =
       input.addressId && input.type === undefined
-        ? String(matchingRow.type || "Home")
+        ? sanitizeAddressType(matchingRow.type)
         : cleanType;
+    const resolvedKey = buildAddressDedupeKey({
+      fullName: cleanName,
+      phone: cleanPhone,
+      house: cleanHouse,
+      street: cleanStreet,
+      area: cleanArea,
+      pinCode: cleanPin,
+      type: resolvedType,
+    });
     const duplicateRows = input.addressId
       ? existingRows.filter(
           (row: any) =>
             String(row.id) !== String(matchingRow.id) &&
-            buildAddressDedupeKey(row) === incomingKey
+            buildAddressDedupeKey(row) === resolvedKey
         )
       : [];
     const shouldMakeDefault = input.addressId

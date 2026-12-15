@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db/neon";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
-import { upsertUserSavedAddress } from "@/lib/db/addresses";
+import {
+  upsertUserSavedAddress,
+  validateAddressInput,
+} from "@/lib/db/addresses";
 
 export async function PUT(
   request: Request,
@@ -45,17 +48,32 @@ export async function PUT(
       return Number.isFinite(value) ? value : null;
     };
 
-    await upsertUserSavedAddress({
+    const resolvedFullName = stringField("fullName", current.full_name);
+    const resolvedPhone = stringField("phone", current.phone);
+    const resolvedHouse = stringField("house", current.house);
+    const resolvedPinCode = stringField("pinCode", current.pin_code);
+
+    const validationError = validateAddressInput({
+      fullName: resolvedFullName,
+      phone: resolvedPhone,
+      house: resolvedHouse,
+      pinCode: resolvedPinCode,
+    });
+    if (validationError) {
+      return NextResponse.json({ success: false, error: validationError }, { status: 400 });
+    }
+
+    const updated = await upsertUserSavedAddress({
       userId: auth.userId,
       addressId: id,
-      fullName: stringField("fullName", current.full_name),
-      phone: stringField("phone", current.phone),
-      house: stringField("house", current.house),
-      street: stringField("street", current.street),
-      area: stringField("area", current.area),
+      fullName: resolvedFullName,
+      phone: resolvedPhone,
+      house: resolvedHouse,
+      street: hasField("street") && typeof body.street === "string" ? body.street : String(current.street ?? ""),
+      area: hasField("area") && typeof body.area === "string" ? body.area : String(current.area ?? ""),
       city: stringField("city", current.city, "Kozhikode (Calicut)"),
       state: stringField("state", current.state, "Kerala"),
-      pinCode: stringField("pinCode", current.pin_code),
+      pinCode: resolvedPinCode,
       latitude: coordinate("latitude"),
       longitude: coordinate("longitude"),
       ...(hasField("type") && typeof body.type === "string" && body.type.trim()
@@ -64,7 +82,11 @@ export async function PUT(
       ...(hasField("isDefault") ? { isDefault: Boolean(body.isDefault) } : {}),
     });
 
-    return NextResponse.json({ success: true, message: "Address updated successfully" });
+    return NextResponse.json({
+      success: true,
+      message: "Address updated successfully",
+      address: updated.address,
+    });
   } catch (error: any) {
     console.error("Address PUT error:", error);
     return NextResponse.json({ success: false, error: "Failed to update address" }, { status: 500 });
@@ -83,8 +105,16 @@ export async function PATCH(
 
     const { id } = await params;
 
+    const existing = await sql`
+      SELECT id FROM addresses WHERE id = ${id} AND user_id = ${auth.userId} LIMIT 1
+    `;
+    if (!existing || existing.length === 0) {
+      return NextResponse.json({ success: false, error: "Address not found" }, { status: 404 });
+    }
+
+    const now = new Date().toISOString();
     await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${auth.userId}`;
-    await sql`UPDATE addresses SET is_default = 1 WHERE id = ${id} AND user_id = ${auth.userId}`;
+    await sql`UPDATE addresses SET is_default = 1, updated_at = ${now} WHERE id = ${id} AND user_id = ${auth.userId}`;
 
     return NextResponse.json({ success: true, message: "Default address updated" });
   } catch (error: any) {
@@ -107,13 +137,30 @@ export async function DELETE(
     const deleted = await sql`
       DELETE FROM addresses
       WHERE id = ${id} AND user_id = ${auth.userId}
-      RETURNING id
+      RETURNING id, is_default
     `;
     if (deleted.length === 0) {
       return NextResponse.json(
         { success: false, error: "Address not found" },
         { status: 404 }
       );
+    }
+
+    if (Boolean(deleted[0].is_default)) {
+      const nextDefault = await sql`
+        SELECT id
+        FROM addresses
+        WHERE user_id = ${auth.userId}
+        ORDER BY updated_at DESC, created_at DESC
+        LIMIT 1
+      `;
+      if (nextDefault.length > 0) {
+        await sql`
+          UPDATE addresses
+          SET is_default = 1
+          WHERE id = ${nextDefault[0].id} AND user_id = ${auth.userId}
+        `;
+      }
     }
 
     return NextResponse.json({ success: true, message: "Address deleted successfully" });

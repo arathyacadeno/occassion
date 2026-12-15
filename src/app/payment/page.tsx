@@ -37,6 +37,8 @@ import {
   Calendar,
   MapPin,
   Home,
+  Briefcase,
+  Tag,
   Plus,
   ExternalLink,
   X,
@@ -1394,7 +1396,18 @@ export default function SinglePageCheckoutPayment() {
                       >
                         <div className={styles.savedAddressCardTop}>
                           <span className={styles.savedAddressBadge}>
-                            {addr.type || "Home"} {addr.isDefault ? "• Default" : ""}
+                            {addr.type === "Work" ? (
+                              <Briefcase size={11} />
+                            ) : addr.type === "Office" ? (
+                              <Building2 size={11} />
+                            ) : !addr.type || addr.type === "Home" ? (
+                              <Home size={11} />
+                            ) : (
+                              <Tag size={11} />
+                            )}
+                            <span>
+                              {addr.type || "Home"} {addr.isDefault ? "• Default" : ""}
+                            </span>
                           </span>
                           <input
                             type="radio"

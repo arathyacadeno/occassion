@@ -14,6 +14,9 @@ import {
   CheckCircle,
   Home,
   Briefcase,
+  Building2,
+  Tag,
+  Pencil,
   AlertCircle,
   Sparkles,
 } from "lucide-react";
@@ -46,6 +49,8 @@ export default function ProfilePage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loadingAddresses, setLoadingAddresses] = useState(false);
   const [showAddAddress, setShowAddAddress] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [customAddressType, setCustomAddressType] = useState("");
   const [addressForm, setAddressForm] = useState({
     fullName: "",
     phone: "",
@@ -113,33 +118,127 @@ export default function ProfilePage() {
     }
   };
 
-  const handleAddAddressSubmit = async (e: React.FormEvent) => {
+  const resetAddressForm = () => {
+    setEditingAddressId(null);
+    setCustomAddressType("");
+    setAddressForm({
+      fullName: "",
+      phone: "",
+      house: "",
+      street: "",
+      area: "",
+      city: "Kozhikode (Calicut)",
+      state: "Kerala",
+      pinCode: "673001",
+      type: "Home",
+      isDefault: false,
+    });
+  };
+
+  const handleOpenAddAddress = () => {
+    setAddressStatus(null);
+    resetAddressForm();
+    setShowAddAddress(true);
+  };
+
+  const handleStartEditAddress = (addr: Address) => {
+    setAddressStatus(null);
+    const presetTypes = ["Home", "Work", "Office"];
+    const addrType = (addr.type || "Home").trim();
+    const isPreset = presetTypes.includes(addrType);
+    setEditingAddressId(addr.id);
+    setCustomAddressType(isPreset ? "" : addrType);
+    setAddressForm({
+      fullName: addr.fullName || "",
+      phone: addr.phone || "",
+      house: addr.house || "",
+      street: addr.street || "",
+      area: addr.area || "",
+      city: addr.city || "Kozhikode (Calicut)",
+      state: addr.state || "Kerala",
+      pinCode: addr.pinCode || "",
+      type: isPreset ? addrType : "Other",
+      isDefault: Boolean(addr.isDefault),
+    });
+    setShowAddAddress(true);
+  };
+
+  const handleSaveAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddressStatus(null);
+
+    const cleanName = addressForm.fullName.trim();
+    const phoneDigits = addressForm.phone.replace(/\D/g, "");
+    const normalizedPhone =
+      phoneDigits.length === 12 && phoneDigits.startsWith("91")
+        ? phoneDigits.slice(2)
+        : phoneDigits;
+    const cleanHouse = addressForm.house.trim();
+    const cleanCity = addressForm.city.trim();
+    const cleanState = addressForm.state.trim();
+    const cleanPin = addressForm.pinCode.trim();
+    const resolvedType =
+      addressForm.type === "Other"
+        ? customAddressType.trim()
+        : addressForm.type.trim();
+
+    if (!cleanName) {
+      setAddressStatus({ type: "error", msg: "Recipient full name is required." });
+      return;
+    }
+    if (!/^\d{10}$/.test(normalizedPhone)) {
+      setAddressStatus({ type: "error", msg: "Please enter a valid 10-digit mobile number." });
+      return;
+    }
+    if (!cleanHouse) {
+      setAddressStatus({ type: "error", msg: "House / Flat / Building is required." });
+      return;
+    }
+    if (!cleanCity || !cleanState) {
+      setAddressStatus({ type: "error", msg: "City and State are required." });
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanPin)) {
+      setAddressStatus({ type: "error", msg: "Please enter a valid 6-digit PIN code." });
+      return;
+    }
+    if (addressForm.type === "Other" && !resolvedType) {
+      setAddressStatus({ type: "error", msg: "Please enter a custom label for Other address type." });
+      return;
+    }
+
     setSavingAddress(true);
     try {
-      const res = await fetch("/api/addresses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body: JSON.stringify(addressForm),
-        credentials: "include",
-      });
+      const payload = {
+        ...addressForm,
+        fullName: cleanName,
+        phone: addressForm.phone.trim(),
+        house: cleanHouse,
+        street: addressForm.street.trim(),
+        area: addressForm.area.trim(),
+        city: cleanCity,
+        state: cleanState,
+        pinCode: cleanPin,
+        type: resolvedType || "Home",
+      };
+      const isEditing = Boolean(editingAddressId);
+      const res = await fetch(
+        isEditing ? `/api/addresses/${editingAddressId}` : "/api/addresses",
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+          credentials: "include",
+        }
+      );
       const data = await res.json();
       if (data.success) {
-        setAddressStatus({ type: "success", msg: "Address saved successfully!" });
-        setShowAddAddress(false);
-        setAddressForm({
-          fullName: "",
-          phone: "",
-          house: "",
-          street: "",
-          area: "",
-          city: "Kozhikode (Calicut)",
-          state: "Kerala",
-          pinCode: "673001",
-          type: "Home",
-          isDefault: false,
+        setAddressStatus({
+          type: "success",
+          msg: isEditing ? "Address updated successfully!" : "Address saved successfully!",
         });
+        setShowAddAddress(false);
+        resetAddressForm();
         fetchAddresses();
       } else {
         setAddressStatus({ type: "error", msg: data.error || "Failed to save address" });
@@ -345,7 +444,7 @@ export default function ProfilePage() {
             {/* TAB 2: Saved Addresses */}
             {activeTab === "addresses" && (
               <div>
-                <div className={styles.sectionHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div className={`${styles.sectionHeader} ${styles.addressSectionHeader}`}>
                   <div>
                     <h2 className={styles.sectionTitle}>Delivery Addresses</h2>
                     <p className={styles.sectionDesc}>Save addresses for express Calicut flower and cake deliveries</p>
@@ -354,7 +453,7 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       className={styles.outlineBtn}
-                      onClick={() => setShowAddAddress(true)}
+                      onClick={handleOpenAddAddress}
                     >
                       <Plus size={16} />
                       <span>Add New</span>
@@ -368,20 +467,55 @@ export default function ProfilePage() {
                   </div>
                 )}
 
-                {/* Add Address Form */}
+                {/* Add / Edit Address Form */}
                 {showAddAddress && (
                   <div className={styles.addAddressBox}>
                     <h3 style={{ margin: "0 0 16px", color: "#831843", fontSize: "1.1rem" }}>
-                      Add New Delivery Address
+                      {editingAddressId ? "Edit Delivery Address" : "Add New Delivery Address"}
                     </h3>
-                    <form onSubmit={handleAddAddressSubmit}>
+                    <form onSubmit={handleSaveAddressSubmit}>
+                      <div className={styles.formGroup} style={{ marginBottom: 18 }}>
+                        <label className={styles.formLabel}>Address Type *</label>
+                        <div className={styles.addressTypePills}>
+                          {(["Home", "Work", "Office", "Other"] as const).map((typeOption) => {
+                            const isSelected = addressForm.type === typeOption;
+                            return (
+                              <button
+                                key={typeOption}
+                                type="button"
+                                className={`${styles.typePillBtn} ${isSelected ? styles.typePillBtnActive : ""}`}
+                                onClick={() => setAddressForm({ ...addressForm, type: typeOption })}
+                              >
+                                {typeOption === "Home" && <Home size={14} />}
+                                {typeOption === "Work" && <Briefcase size={14} />}
+                                {typeOption === "Office" && <Building2 size={14} />}
+                                {typeOption === "Other" && <Tag size={14} />}
+                                <span>{typeOption}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {addressForm.type === "Other" && (
+                          <input
+                            type="text"
+                            className={styles.formInput}
+                            style={{ marginTop: 10 }}
+                            placeholder="Custom label (e.g. Parents, Friend, Hostel)"
+                            maxLength={40}
+                            required
+                            value={customAddressType}
+                            onChange={(e) => setCustomAddressType(e.target.value)}
+                          />
+                        )}
+                      </div>
+
                       <div className={styles.formGrid}>
                         <div className={styles.formGroup}>
                           <label className={styles.formLabel}>Recipient Full Name *</label>
                           <input
                             type="text"
                             className={styles.formInput}
-                            placeholder="e.g. Jone "
+                            placeholder="e.g. Jone"
                             required
                             value={addressForm.fullName}
                             onChange={(e) => setAddressForm({ ...addressForm, fullName: e.target.value })}
@@ -438,11 +572,42 @@ export default function ProfilePage() {
                           <label className={styles.formLabel}>Delivery PIN Code *</label>
                           <input
                             type="text"
+                            inputMode="numeric"
+                            maxLength={6}
                             className={styles.formInput}
                             placeholder="e.g. 673001"
                             required
                             value={addressForm.pinCode}
-                            onChange={(e) => setAddressForm({ ...addressForm, pinCode: e.target.value })}
+                            onChange={(e) =>
+                              setAddressForm({
+                                ...addressForm,
+                                pinCode: e.target.value.replace(/\D/g, "").slice(0, 6),
+                              })
+                            }
+                          />
+                        </div>
+
+                        <div className={styles.formGroup}>
+                          <label className={styles.formLabel}>City *</label>
+                          <input
+                            type="text"
+                            className={styles.formInput}
+                            placeholder="e.g. Kozhikode (Calicut)"
+                            required
+                            value={addressForm.city}
+                            onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                          />
+                        </div>
+
+                        <div className={styles.formGroup}>
+                          <label className={styles.formLabel}>State *</label>
+                          <input
+                            type="text"
+                            className={styles.formInput}
+                            placeholder="e.g. Kerala"
+                            required
+                            value={addressForm.state}
+                            onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
                           />
                         </div>
                       </div>
@@ -460,12 +625,19 @@ export default function ProfilePage() {
 
                       <div className={styles.formActions}>
                         <button type="submit" className={styles.saveBtn} disabled={savingAddress}>
-                          {savingAddress ? "Saving..." : "Save Address"}
+                          {savingAddress
+                            ? "Saving..."
+                            : editingAddressId
+                            ? "Update Address"
+                            : "Save Address"}
                         </button>
                         <button
                           type="button"
                           className={styles.cancelBtn}
-                          onClick={() => setShowAddAddress(false)}
+                          onClick={() => {
+                            setShowAddAddress(false);
+                            resetAddressForm();
+                          }}
                         >
                           Cancel
                         </button>
@@ -485,7 +657,7 @@ export default function ProfilePage() {
                       <button
                         type="button"
                         className={styles.saveBtn}
-                        onClick={() => setShowAddAddress(true)}
+                        onClick={handleOpenAddAddress}
                         style={{ marginTop: 10 }}
                       >
                         Add Your First Address
@@ -499,8 +671,16 @@ export default function ProfilePage() {
                       >
                         <div className={styles.addressHeader}>
                           <span className={styles.addressTypeBadge}>
-                            {addr.type === "Work" ? <Briefcase size={13} /> : <Home size={13} />}
-                            {addr.type}
+                            {addr.type === "Work" ? (
+                              <Briefcase size={13} />
+                            ) : addr.type === "Office" ? (
+                              <Building2 size={13} />
+                            ) : !addr.type || addr.type === "Home" ? (
+                              <Home size={13} />
+                            ) : (
+                              <Tag size={13} />
+                            )}
+                            {addr.type || "Home"}
                           </span>
                           {addr.isDefault && <span className={styles.defaultBadge}>Default Address</span>}
                         </div>
@@ -514,6 +694,14 @@ export default function ProfilePage() {
                         </div>
 
                         <div className={styles.addressActions}>
+                          <button
+                            type="button"
+                            className={styles.addressActionBtn}
+                            onClick={() => handleStartEditAddress(addr)}
+                          >
+                            <Pencil size={13} style={{ display: "inline", verticalAlign: "middle", marginRight: 4 }} />
+                            Edit
+                          </button>
                           {!addr.isDefault && (
                             <button
                               type="button"
