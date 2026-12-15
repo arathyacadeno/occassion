@@ -20,14 +20,7 @@ export default function WishlistPage() {
         {/* Header Banner */}
         <div className={styles.headerRow}>
           <div className={styles.headerTextContainer}>
-            <h1 className={styles.pageTitle}>
-              My Wishlist
-              {wishlistCount > 0 && (
-                <span className={styles.countBadge}>
-                  ({wishlistCount} {wishlistCount === 1 ? "item" : "items"})
-                </span>
-              )}
-            </h1>
+            <h1 className={styles.pageTitle}>My Wishlist</h1>
             <p className={styles.pageSubtitle}>
               Handpicked flowers and gifts you&apos;ve saved for your special moments.
             </p>
@@ -66,18 +59,23 @@ export default function WishlistPage() {
             </div>
           </div>
         ) : (
-          <div className={styles.gridContainer}>
-            {items.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                size="wishlist"
-                showDelete={true}
-                showAddToCart={true}
-                onDelete={() => removeItem(product.id)}
-              />
-            ))}
-          </div>
+          <section className={styles.productsSection}>
+            <p className={styles.itemsCount}>
+              {items.length} {items.length === 1 ? "Item" : "Items"}
+            </p>
+            <div className={styles.gridContainer}>
+              {items.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  size="wishlist"
+                  showDelete={true}
+                  showAddToCart={true}
+                  onDelete={() => removeItem(product.id)}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </main>
 

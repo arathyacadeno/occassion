@@ -199,17 +199,42 @@
   color: #0f172a;
 }
 
-/* Grid Layout */
+/* Products Section & Grid Layout */
+.productsSection {
+  margin-top: 100px;
+}
+
+.itemsCount {
+  margin: 0 0 14px 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #475569;
+  text-align: left;
+}
+
 .gridContainer {
   display: grid;
   grid-template-columns: repeat(auto-fill, 240px);
   gap: 20px;
   justify-content: flex-start;
-  margin-top: 100px;
 }
 
 @media (max-width: 640px) {
+  .productsSection {
+    margin-top: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .itemsCount {
+    width: 100%;
+    max-width: 260px;
+    margin-bottom: 12px;
+  }
+
   .gridContainer {
+    width: 100%;
     grid-template-columns: minmax(0, 260px);
     justify-content: center;
     gap: 16px;
