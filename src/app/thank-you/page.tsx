@@ -280,8 +280,6 @@ export default function ThankYouPage() {
     resolveOrderItemRole(item) === "addon";
   const mainItems = orderItems.filter((item) => !isAddonItem(item));
   const addonItems = orderItems.filter(isAddonItem);
-  const pendingHeroImage =
-    mainItems[0]?.image || addonItems[0]?.image || displayImage;
 
   const methodLabel = activeOrder.paymentMethod ? activeOrder.paymentMethod.toUpperCase() : "UPI";
   const isCOD = methodLabel.trim() === "COD";
@@ -341,13 +339,6 @@ export default function ThankYouPage() {
             <div className={styles.headerSection}>
               {isPaymentPending ? (
                 <div className={styles.pendingHeader}>
-                  {pendingHeroImage && (
-                    <img
-                      src={pendingHeroImage}
-                      alt={mainItems[0]?.name || activeOrder.productName}
-                      className={styles.pendingHeroImage}
-                    />
-                  )}
                   <div className={styles.pendingHeaderContent}>
                     <h1 className={styles.pageTitle}>Payment Pending</h1>
                     <p className={styles.pendingOrderSummary}>
