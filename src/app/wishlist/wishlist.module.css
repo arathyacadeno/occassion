@@ -204,12 +204,22 @@
   margin-top: 100px;
 }
 
-.itemsCount {
-  margin: 0 0 14px 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #475569;
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.015em;
   text-align: left;
+}
+
+.sectionHeartIcon {
+  color: #E40345;
+  fill: #E40345;
+  flex-shrink: 0;
 }
 
 .gridContainer {
@@ -227,10 +237,11 @@
     align-items: center;
   }
 
-  .itemsCount {
+  .sectionHeading {
     width: 100%;
     max-width: 260px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
+    gap: 8px;
   }
 
   .gridContainer {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useWishlist } from "@/context/WishlistContext";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Heart } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import styles from "./wishlist.module.css";
 
@@ -60,9 +60,14 @@ export default function WishlistPage() {
           </div>
         ) : (
           <section className={styles.productsSection}>
-            <p className={styles.itemsCount}>
-              {items.length} {items.length === 1 ? "Item" : "Items"}
-            </p>
+            <h2 className={styles.sectionHeading}>
+              <Heart
+                size={22}
+                className={styles.sectionHeartIcon}
+                aria-hidden="true"
+              />
+              <span>My Wishlist ({items.length})</span>
+            </h2>
             <div className={styles.gridContainer}>
               {items.map((product) => (
                 <ProductCard
