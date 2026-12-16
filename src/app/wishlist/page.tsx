@@ -61,11 +61,6 @@ export default function WishlistPage() {
         ) : (
           <section className={styles.productsSection}>
             <h2 className={styles.sectionHeading}>
-              <Heart
-                size={22}
-                className={styles.sectionHeartIcon}
-                aria-hidden="true"
-              />
               <span>My Wishlist ({items.length})</span>
             </h2>
             <div className={styles.gridContainer}>
