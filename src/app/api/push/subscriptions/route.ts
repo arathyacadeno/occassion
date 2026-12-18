@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { ensurePushSchema, isAllowedPushEndpoint, PushSubscriptionPayload } from "@/lib/push/server";
-import { sql } from "@/lib/db/neon";
+import { execute } from "@/lib/db/mysql";
 
 export const dynamic = "force-dynamic";
 
@@ -33,26 +33,29 @@ export async function POST(request: Request) {
 
     await ensurePushSchema();
     const user = getAuthenticatedUser(request);
-    await sql`
-      INSERT INTO push_subscriptions (
-        id, user_id, endpoint, subscription, active, created_at, updated_at, last_seen_at
+    const endpointHash = createHash("sha256").update(subscription.endpoint).digest("hex");
+
+    await execute(
+      `INSERT INTO push_subscriptions (
+        id, user_id, endpoint, endpoint_hash, subscription, active, created_at, updated_at, last_seen_at
       ) VALUES (
-        ${randomUUID()},
-        ${user?.userId || null},
-        ${subscription.endpoint},
-        CAST(${JSON.stringify(subscription)} AS JSONB),
-        TRUE,
-        NOW(),
-        NOW(),
-        NOW()
+        ?, ?, ?, ?, ?, 1, NOW(3), NOW(3), NOW(3)
       )
-      ON CONFLICT (endpoint) DO UPDATE SET
-        user_id = COALESCE(EXCLUDED.user_id, push_subscriptions.user_id),
-        subscription = EXCLUDED.subscription,
-        active = TRUE,
-        updated_at = NOW(),
-        last_seen_at = NOW()
-    `;
+      ON DUPLICATE KEY UPDATE
+        user_id = COALESCE(VALUES(user_id), user_id),
+        endpoint = VALUES(endpoint),
+        subscription = VALUES(subscription),
+        active = 1,
+        updated_at = NOW(3),
+        last_seen_at = NOW(3)`,
+      [
+        randomUUID(),
+        user?.userId || null,
+        subscription.endpoint,
+        endpointHash,
+        JSON.stringify(subscription),
+      ]
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -76,7 +79,11 @@ export async function DELETE(request: Request) {
     }
 
     await ensurePushSchema();
-    await sql`DELETE FROM push_subscriptions WHERE endpoint = ${endpoint}`;
+    const endpointHash = createHash("sha256").update(endpoint).digest("hex");
+    await execute(
+      `DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND endpoint = ?`,
+      [endpointHash, endpoint]
+    );
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Push subscription removal failed:", error);

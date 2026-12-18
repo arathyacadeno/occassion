@@ -1,5 +1,3 @@
-import { sql } from "@/lib/db/neon";
-
 export interface PushSubscriptionPayload {
   endpoint: string;
   expirationTime?: number | null;
@@ -21,8 +19,6 @@ const allowedPushHosts = [
   "push.apple.com",
   "notify.windows.com",
 ];
-
-let schemaReady: Promise<void> | null = null;
 
 export function isAllowedPushEndpoint(endpoint: string): boolean {
   try {
@@ -47,59 +43,8 @@ export function getPushEnvironment(): PushEnvironment | null {
 }
 
 export async function ensurePushSchema(): Promise<void> {
-  if (!schemaReady) {
-    schemaReady = (async () => {
-      await sql`
-        CREATE TABLE IF NOT EXISTS push_subscriptions (
-          id TEXT PRIMARY KEY,
-          user_id TEXT,
-          endpoint TEXT NOT NULL UNIQUE,
-          subscription JSONB NOT NULL,
-          active BOOLEAN NOT NULL DEFAULT TRUE,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
-      await sql`
-        CREATE INDEX IF NOT EXISTS idx_push_subscriptions_active
-        ON push_subscriptions (active)
-      `;
-      await sql`
-        CREATE TABLE IF NOT EXISTS push_notification_history (
-          id TEXT PRIMARY KEY,
-          title TEXT NOT NULL,
-          message TEXT NOT NULL,
-          image_url TEXT,
-          click_url TEXT NOT NULL DEFAULT '/',
-          category TEXT NOT NULL,
-          emergency BOOLEAN NOT NULL DEFAULT FALSE,
-          emergency_reason TEXT,
-          sent_count INTEGER NOT NULL DEFAULT 0,
-          success_count INTEGER NOT NULL DEFAULT 0,
-          failure_count INTEGER NOT NULL DEFAULT 0,
-          status TEXT NOT NULL,
-          created_by TEXT,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
-      await sql`
-        CREATE INDEX IF NOT EXISTS idx_push_notification_history_created
-        ON push_notification_history (created_at DESC)
-      `;
-      await sql`
-        CREATE TABLE IF NOT EXISTS push_broadcast_guard (
-          guard_key TEXT PRIMARY KEY,
-          claim_id TEXT NOT NULL,
-          reserved_until TIMESTAMPTZ NOT NULL
-        )
-      `;
-    })().catch((error) => {
-      schemaReady = null;
-      throw error;
-    });
-  }
-  await schemaReady;
+  // Push tables are pre-created in Hostinger MariaDB; no runtime DDL required.
+  return;
 }
 
 export function resolveSameOriginUrl(

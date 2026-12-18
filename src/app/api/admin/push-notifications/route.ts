@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { sendNotification, setVapidDetails } from "web-push";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { ensurePushSchema, getPushEnvironment, resolveSameOriginUrl } from "@/lib/push/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 export const dynamic = "force-dynamic";
 
@@ -36,34 +37,39 @@ export async function GET(request: NextRequest) {
     }
 
     await ensurePushSchema();
-    const [subscriberCount, history, latestStandardSend, standardReservation] = await Promise.all([
-      sql`
-        SELECT COUNT(*)::int AS count
-        FROM push_subscriptions
-        WHERE active = TRUE
-      `,
-      sql`
-        SELECT
-          id, title, message, image_url, click_url, category, emergency,
-          emergency_reason, sent_count, success_count, failure_count, status,
-          created_by, created_at
-        FROM push_notification_history
-        ORDER BY created_at DESC
-        LIMIT 50
-      `,
-      sql`
-        SELECT created_at
-        FROM push_notification_history
-        WHERE emergency = FALSE AND success_count > 0
-        ORDER BY created_at DESC
-        LIMIT 1
-      `,
-      sql`
-        SELECT reserved_until
-        FROM push_broadcast_guard
-        WHERE guard_key = 'standard'
-      `,
+    const [subscriberCount, rawHistory, latestStandardSend, standardReservation] = await Promise.all([
+      query<RowDataPacket[]>(
+        `SELECT COUNT(*) AS count
+         FROM push_subscriptions
+         WHERE active = 1`
+      ),
+      query<RowDataPacket[]>(
+        `SELECT
+           id, title, message, image_url, click_url, category, emergency,
+           emergency_reason, sent_count, success_count, failure_count, status,
+           created_by, created_at
+         FROM push_notification_history
+         ORDER BY created_at DESC
+         LIMIT 50`
+      ),
+      query<RowDataPacket[]>(
+        `SELECT created_at
+         FROM push_notification_history
+         WHERE emergency = 0 AND success_count > 0
+         ORDER BY created_at DESC
+         LIMIT 1`
+      ),
+      query<RowDataPacket[]>(
+        `SELECT reserved_until
+         FROM push_broadcast_guard
+         WHERE guard_key = 'standard'`
+      ),
     ]);
+
+    const history = rawHistory.map((row) => ({
+      ...row,
+      emergency: Boolean(row.emergency),
+    }));
 
     const lastStandardSendAt = latestStandardSend[0]?.created_at || null;
     const historyCooldown = lastStandardSendAt
@@ -173,13 +179,13 @@ export async function POST(request: NextRequest) {
 
     await ensurePushSchema();
     if (!isEmergency) {
-      const recentStandardSends = await sql`
-        SELECT created_at
-        FROM push_notification_history
-        WHERE emergency = FALSE AND success_count > 0
-        ORDER BY created_at DESC
-        LIMIT 1
-      `;
+      const recentStandardSends = await query<RowDataPacket[]>(
+        `SELECT created_at
+         FROM push_notification_history
+         WHERE emergency = 0 AND success_count > 0
+         ORDER BY created_at DESC
+         LIMIT 1`
+      );
       const lastSentAt = recentStandardSends[0]?.created_at;
       if (lastSentAt) {
         const nextAllowedAt = new Date(
@@ -198,11 +204,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const recipients = await sql`
-      SELECT id, subscription
-      FROM push_subscriptions
-      WHERE active = TRUE
-    `;
+    const recipients = await query<RowDataPacket[]>(
+      `SELECT id, subscription
+       FROM push_subscriptions
+       WHERE active = 1`
+    );
     if (recipients.length === 0) {
       return NextResponse.json(
         { success: false, error: "There are no active push subscribers yet." },
@@ -213,23 +219,47 @@ export async function POST(request: NextRequest) {
     setVapidDetails(config.subject, config.publicKey, config.privateKey);
     const standardClaimId = randomUUID();
     if (!isEmergency) {
-      const reservation = await sql`
-        INSERT INTO push_broadcast_guard (guard_key, claim_id, reserved_until)
-        VALUES ('standard', ${standardClaimId}, NOW() + INTERVAL '24 hours')
-        ON CONFLICT (guard_key) DO UPDATE SET
-          claim_id = EXCLUDED.claim_id,
-          reserved_until = EXCLUDED.reserved_until
-        WHERE push_broadcast_guard.reserved_until <= NOW()
-        RETURNING claim_id
-      `;
-      if (reservation.length === 0) {
-        const activeReservation = await sql`
-          SELECT reserved_until
-          FROM push_broadcast_guard
-          WHERE guard_key = 'standard'
-        `;
-        const nextAllowedAt = activeReservation[0]?.reserved_until
-          ? new Date(activeReservation[0].reserved_until).toISOString()
+      const guardResult = await withTransaction(async (conn) => {
+        await conn.execute(
+          `INSERT INTO push_broadcast_guard (guard_key, claim_id, reserved_until)
+           VALUES ('standard', '', '1970-01-01 00:00:00.000')
+           ON DUPLICATE KEY UPDATE guard_key = VALUES(guard_key)`
+        );
+
+        const [guardRows] = await conn.query<RowDataPacket[]>(
+          `SELECT claim_id, reserved_until, (reserved_until <= NOW(3)) AS is_expired
+           FROM push_broadcast_guard
+           WHERE guard_key = 'standard'
+           LIMIT 1
+           FOR UPDATE`
+        );
+        const guardRow = guardRows[0];
+
+        if (!guardRow || !Boolean(guardRow.is_expired)) {
+          return {
+            claimed: false as const,
+            reservedUntil: guardRow?.reserved_until || null,
+          };
+        }
+
+        const [updateRes] = await conn.execute<ResultSetHeader>(
+          `UPDATE push_broadcast_guard
+           SET claim_id = ?,
+               reserved_until = DATE_ADD(NOW(3), INTERVAL 24 HOUR)
+           WHERE guard_key = 'standard'
+             AND reserved_until <= NOW(3)`,
+          [standardClaimId]
+        );
+
+        return {
+          claimed: updateRes.affectedRows > 0,
+          reservedUntil: guardRow.reserved_until || null,
+        };
+      });
+
+      if (!guardResult.claimed) {
+        const nextAllowedAt = guardResult.reservedUntil
+          ? new Date(guardResult.reservedUntil).toISOString()
           : new Date(Date.now() + STANDARD_SEND_INTERVAL_MS).toISOString();
         return NextResponse.json(
           {
@@ -293,10 +323,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (invalidSubscriptionIds.length > 0) {
-      await sql`
-        DELETE FROM push_subscriptions
-        WHERE id = ANY(${invalidSubscriptionIds})
-      `;
+      const placeholders = invalidSubscriptionIds.map(() => "?").join(", ");
+      await execute(
+        `DELETE FROM push_subscriptions
+         WHERE id IN (${placeholders})`,
+        invalidSubscriptionIds
+      );
     }
 
     const status =
@@ -306,34 +338,37 @@ export async function POST(request: NextRequest) {
           ? "partial"
           : "failed";
     if (!isEmergency && successCount === 0) {
-      await sql`
-        UPDATE push_broadcast_guard
-        SET reserved_until = NOW()
-        WHERE guard_key = 'standard' AND claim_id = ${standardClaimId}
-      `;
+      await execute(
+        `UPDATE push_broadcast_guard
+         SET reserved_until = NOW(3)
+         WHERE guard_key = 'standard' AND claim_id = ?`,
+        [standardClaimId]
+      );
     }
-    await sql`
-      INSERT INTO push_notification_history (
+    await execute(
+      `INSERT INTO push_notification_history (
         id, title, message, image_url, click_url, category, emergency,
         emergency_reason, sent_count, success_count, failure_count, status,
         created_by, created_at
       ) VALUES (
-        ${randomUUID()},
-        ${title},
-        ${message},
-        ${imageUrl},
-        ${clickUrl},
-        ${category},
-        ${isEmergency},
-        ${isEmergency ? emergencyReason : null},
-        ${recipients.length},
-        ${successCount},
-        ${failureCount},
-        ${status},
-        ${auth.userId},
-        NOW()
-      )
-    `;
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3)
+      )`,
+      [
+        randomUUID(),
+        title,
+        message,
+        imageUrl,
+        clickUrl,
+        category,
+        isEmergency ? 1 : 0,
+        isEmergency ? emergencyReason : null,
+        recipients.length,
+        successCount,
+        failureCount,
+        status,
+        auth.userId,
+      ]
+    );
 
     return NextResponse.json({
       success: successCount > 0,
