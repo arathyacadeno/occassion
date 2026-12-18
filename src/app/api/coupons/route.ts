@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2/promise";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function GET(request: Request) {
@@ -7,20 +8,22 @@ export async function GET(request: Request) {
     const auth = getAuthenticatedUser(request);
 
     if (auth && auth.role === "admin") {
-      const coupons = await sql`SELECT * FROM coupons ORDER BY active DESC, code ASC`;
+      const coupons = await query<RowDataPacket[]>(
+        `SELECT * FROM coupons ORDER BY active DESC, code ASC`
+      );
       return NextResponse.json({ success: true, coupons });
     }
 
     // Public active coupons (respecting validity window and active linked campaign)
-    const coupons = await sql`
-      SELECT code, discount_type, discount_value, min_order_value, max_discount, start_date, expiry_date
-      FROM coupons
-      WHERE active = 1
-        AND (start_date IS NULL OR start_date <= NOW())
-        AND (expiry_date IS NULL OR expiry_date >= NOW())
-        AND (campaign_id IS NULL OR EXISTS (SELECT 1 FROM festive_campaigns fc WHERE fc.id = coupons.campaign_id))
-      ORDER BY min_order_value ASC
-    `;
+    const coupons = await query<RowDataPacket[]>(
+      `SELECT code, discount_type, discount_value, min_order_value, max_discount, start_date, expiry_date
+       FROM coupons
+       WHERE active = 1
+         AND (start_date IS NULL OR start_date <= NOW())
+         AND (expiry_date IS NULL OR expiry_date >= NOW())
+         AND (campaign_id IS NULL OR EXISTS (SELECT 1 FROM festive_campaigns fc WHERE fc.id = coupons.campaign_id))
+       ORDER BY min_order_value ASC`
+    );
 
     return NextResponse.json({ success: true, coupons });
   } catch (error: any) {
@@ -46,24 +49,32 @@ export async function POST(request: Request) {
     const cleanCode = code.trim().toUpperCase();
     const id = "cpn-" + cleanCode.toLowerCase();
 
-    await sql`
-      INSERT INTO coupons (
+    await execute(
+      `INSERT INTO coupons (
         id, code, discount_type, discount_value, min_order_value, max_discount, expiry_date, usage_limit, active
       ) VALUES (
-        ${id}, ${cleanCode}, ${discountType}, ${Number(discountValue)}, 
-        ${minOrderValue ? Number(minOrderValue) : 0}, ${maxDiscount ? Number(maxDiscount) : null}, 
-        ${expiryDate || null}, ${usageLimit ? Number(usageLimit) : 1000}, 1
+        ?, ?, ?, ?, ?, ?, ?, ?, 1
       )
-      ON CONFLICT (id) DO UPDATE SET
-        code = EXCLUDED.code,
-        discount_type = EXCLUDED.discount_type,
-        discount_value = EXCLUDED.discount_value,
-        min_order_value = EXCLUDED.min_order_value,
-        max_discount = EXCLUDED.max_discount,
-        expiry_date = EXCLUDED.expiry_date,
-        usage_limit = EXCLUDED.usage_limit,
-        active = EXCLUDED.active;
-    `;
+      ON DUPLICATE KEY UPDATE
+        code = VALUES(code),
+        discount_type = VALUES(discount_type),
+        discount_value = VALUES(discount_value),
+        min_order_value = VALUES(min_order_value),
+        max_discount = VALUES(max_discount),
+        expiry_date = VALUES(expiry_date),
+        usage_limit = VALUES(usage_limit),
+        active = VALUES(active)`,
+      [
+        id,
+        cleanCode,
+        discountType,
+        Number(discountValue),
+        minOrderValue ? Number(minOrderValue) : 0,
+        maxDiscount ? Number(maxDiscount) : null,
+        expiryDate || null,
+        usageLimit ? Number(usageLimit) : 1000,
+      ]
+    );
 
     return NextResponse.json({ success: true, message: `Coupon ${cleanCode} created successfully` });
   } catch (error: any) {
@@ -100,11 +111,12 @@ export async function DELETE(request: Request) {
     const cleanCode = code ? code.trim().toUpperCase() : "";
     const cleanId = id ? id.trim() : "";
 
-    await sql`
-      DELETE FROM coupons 
-      WHERE (id = ${cleanId} AND ${cleanId} != '') 
-         OR (code = ${cleanCode} AND ${cleanCode} != '')
-    `;
+    await execute(
+      `DELETE FROM coupons
+       WHERE (id = ? AND ? != '')
+          OR (code = ? AND ? != '')`,
+      [cleanId, cleanId, cleanCode, cleanCode]
+    );
 
     return NextResponse.json({ success: true, message: "Coupon deleted successfully" });
   } catch (error: any) {

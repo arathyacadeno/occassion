@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2/promise";
 
 export async function POST(request: Request) {
   try {
@@ -13,7 +14,10 @@ export async function POST(request: Request) {
     const cleanCode = code.trim().toUpperCase();
     const amount = Number(subtotal) || 0;
 
-    const rows = await sql`SELECT * FROM coupons WHERE UPPER(code) = ${cleanCode} LIMIT 1`;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1`,
+      [cleanCode]
+    );
     const coupon = rows[0];
 
     if (!coupon) {
@@ -25,9 +29,12 @@ export async function POST(request: Request) {
     }
 
     if (coupon.campaign_id) {
-      const campCheck = await sql`SELECT id FROM festive_campaigns WHERE id = ${coupon.campaign_id} LIMIT 1`;
+      const campCheck = await query<RowDataPacket[]>(
+        `SELECT id FROM festive_campaigns WHERE id = ? LIMIT 1`,
+        [coupon.campaign_id]
+      );
       if (campCheck.length === 0) {
-        await sql`DELETE FROM coupons WHERE id = ${coupon.id}`.catch(() => null);
+        await execute(`DELETE FROM coupons WHERE id = ?`, [coupon.id]).catch(() => null);
         return NextResponse.json(
           { success: false, error: "This campaign coupon is no longer valid" },
           { status: 404 }
