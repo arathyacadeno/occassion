@@ -118,26 +118,27 @@ export async function POST(req: NextRequest) {
                 `[WhatsApp Webhook Status] Message ${msgId} -> ${recipientId}: status="${messageStatus}" at ${timestamp}`
               );
 
-              // Update order delivery status in Neon PostgreSQL
+              // Update order delivery status in MariaDB
               try {
-                const { sql } = await import("@/lib/db/neon");
+                const { execute } = await import("@/lib/db/mysql");
                 const statusDate = timestamp
-                  ? new Date(Number(timestamp) * 1000).toISOString()
-                  : new Date().toISOString();
+                  ? new Date(Number(timestamp) * 1000)
+                  : new Date();
 
                 const errorMsg =
                   status.errors && status.errors.length > 0
                     ? JSON.stringify(status.errors[0])
                     : null;
 
-                await sql`
-                  UPDATE orders
-                  SET 
-                    whatsapp_status = ${messageStatus},
-                    whatsapp_last_status_at = ${statusDate},
-                    whatsapp_last_error = COALESCE(${errorMsg}, whatsapp_last_error)
-                  WHERE whatsapp_message_id = ${msgId}
-                `;
+                await execute(
+                  `UPDATE orders
+                   SET
+                     whatsapp_status = ?,
+                     whatsapp_last_status_at = ?,
+                     whatsapp_last_error = COALESCE(?, whatsapp_last_error)
+                   WHERE whatsapp_message_id = ?`,
+                  [messageStatus, statusDate, errorMsg, msgId]
+                );
               } catch (dbErr) {
                 console.warn("[WhatsApp Webhook] DB update status notice:", dbErr);
               }
