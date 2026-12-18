@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db/neon";
+import { execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 
 export interface SavedAddressInput {
   userId: string;
@@ -153,11 +154,14 @@ export async function deduplicateUserAddressRows(
   if (duplicateIds.length > 0) {
     try {
       for (const dupId of duplicateIds) {
-        await sql`DELETE FROM addresses WHERE id = ${dupId} AND user_id = ${userId}`;
+        await execute(`DELETE FROM addresses WHERE id = ? AND user_id = ?`, [dupId, userId]);
       }
       for (const { kept, hasDefault } of seen.values()) {
         if (hasDefault && !kept.is_default) {
-          await sql`UPDATE addresses SET is_default = 1 WHERE id = ${kept.id} AND user_id = ${userId}`;
+          await execute(
+            `UPDATE addresses SET is_default = 1 WHERE id = ? AND user_id = ?`,
+            [kept.id, userId]
+          );
           kept.is_default = 1;
         }
       }
@@ -188,100 +192,197 @@ export async function upsertUserSavedAddress(
   const cleanState = (input.state || "Kerala").trim();
   const cleanPin = input.pinCode.trim();
   const cleanType = sanitizeAddressType(input.type);
-  const now = new Date().toISOString();
 
-  const existingRows = await sql`
-    SELECT
-      id, full_name, phone, house, street, area, city, state, pin_code,
-      latitude, longitude, type, is_default, created_at, updated_at
-    FROM addresses
-    WHERE user_id = ${input.userId}
-    ORDER BY is_default DESC, updated_at DESC
-  `;
+  return withTransaction(async (conn) => {
+    const [existingRows] = await conn.query<RowDataPacket[]>(
+      `SELECT
+        id, full_name, phone, house, street, area, city, state, pin_code,
+        latitude, longitude, type, is_default, created_at, updated_at
+       FROM addresses
+       WHERE user_id = ?
+       ORDER BY is_default DESC, updated_at DESC`,
+      [input.userId]
+    );
 
-  const incomingKey = buildAddressDedupeKey({
-    fullName: cleanName,
-    phone: cleanPhone,
-    house: cleanHouse,
-    street: cleanStreet,
-    area: cleanArea,
-    pinCode: cleanPin,
-    type: cleanType,
-  });
-
-  const matchingRow = input.addressId
-    ? existingRows.find((row: any) => String(row.id) === input.addressId)
-    : existingRows.find((row: any) => buildAddressDedupeKey(row) === incomingKey);
-
-  if (input.addressId && !matchingRow) {
-    throw new Error("Saved address not found for this customer.");
-  }
-
-  if (matchingRow) {
-    const resolvedType =
-      input.addressId && input.type === undefined
-        ? sanitizeAddressType(matchingRow.type)
-        : cleanType;
-    const resolvedKey = buildAddressDedupeKey({
+    const incomingKey = buildAddressDedupeKey({
       fullName: cleanName,
       phone: cleanPhone,
       house: cleanHouse,
       street: cleanStreet,
       area: cleanArea,
       pinCode: cleanPin,
-      type: resolvedType,
+      type: cleanType,
     });
-    const duplicateRows = input.addressId
-      ? existingRows.filter(
-          (row: any) =>
-            String(row.id) !== String(matchingRow.id) &&
-            buildAddressDedupeKey(row) === resolvedKey
-        )
-      : [];
-    const shouldMakeDefault = input.addressId
-      ? input.isDefault === undefined
-        ? Boolean(matchingRow.is_default || duplicateRows.some((row: any) => row.is_default))
-        : Boolean(input.isDefault)
-      : Boolean(input.isDefault || matchingRow.is_default);
 
-    if (shouldMakeDefault) {
-      await sql`
-        UPDATE addresses
-        SET is_default = 0
-        WHERE user_id = ${input.userId} AND id != ${matchingRow.id}
-      `;
+    const matchingRow = input.addressId
+      ? existingRows.find((row: any) => String(row.id) === input.addressId)
+      : existingRows.find((row: any) => buildAddressDedupeKey(row) === incomingKey);
+
+    if (input.addressId && !matchingRow) {
+      throw new Error("Saved address not found for this customer.");
     }
 
-    await sql`
-      UPDATE addresses
-      SET full_name = ${cleanName},
-          phone = ${cleanPhone},
-          house = ${cleanHouse},
-          street = ${cleanStreet},
-          area = ${cleanArea},
-          city = ${cleanCity},
-          state = ${cleanState},
-          pin_code = ${cleanPin},
-          latitude = ${input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : matchingRow.latitude},
-          longitude = ${input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : matchingRow.longitude},
-          type = ${resolvedType},
-          is_default = ${shouldMakeDefault ? 1 : 0},
-          updated_at = ${now}
-      WHERE id = ${matchingRow.id} AND user_id = ${input.userId}
-    `;
+    if (matchingRow) {
+      const resolvedType =
+        input.addressId && input.type === undefined
+          ? sanitizeAddressType(matchingRow.type)
+          : cleanType;
+      const resolvedKey = buildAddressDedupeKey({
+        fullName: cleanName,
+        phone: cleanPhone,
+        house: cleanHouse,
+        street: cleanStreet,
+        area: cleanArea,
+        pinCode: cleanPin,
+        type: resolvedType,
+      });
+      const duplicateRows = input.addressId
+        ? existingRows.filter(
+            (row: any) =>
+              String(row.id) !== String(matchingRow.id) &&
+              buildAddressDedupeKey(row) === resolvedKey
+          )
+        : [];
+      const shouldMakeDefault = input.addressId
+        ? input.isDefault === undefined
+          ? Boolean(matchingRow.is_default || duplicateRows.some((row: any) => row.is_default))
+          : Boolean(input.isDefault)
+        : Boolean(input.isDefault || matchingRow.is_default);
 
-    for (const duplicate of duplicateRows) {
-      await sql`
-        DELETE FROM addresses
-        WHERE id = ${duplicate.id} AND user_id = ${input.userId}
-      `;
+      if (shouldMakeDefault) {
+        await conn.execute(
+          `UPDATE addresses
+           SET is_default = 0
+           WHERE user_id = ? AND id != ?`,
+          [input.userId, matchingRow.id]
+        );
+      }
+
+      const resolvedLat =
+        input.latitude !== undefined && input.latitude !== null
+          ? Number(input.latitude)
+          : matchingRow.latitude;
+      const resolvedLng =
+        input.longitude !== undefined && input.longitude !== null
+          ? Number(input.longitude)
+          : matchingRow.longitude;
+
+      await conn.execute(
+        `UPDATE addresses
+         SET full_name = ?,
+             phone = ?,
+             house = ?,
+             street = ?,
+             area = ?,
+             city = ?,
+             state = ?,
+             pin_code = ?,
+             latitude = ?,
+             longitude = ?,
+             type = ?,
+             is_default = ?,
+             updated_at = NOW(3)
+         WHERE id = ? AND user_id = ?`,
+        [
+          cleanName,
+          cleanPhone,
+          cleanHouse,
+          cleanStreet,
+          cleanArea,
+          cleanCity,
+          cleanState,
+          cleanPin,
+          resolvedLat,
+          resolvedLng,
+          resolvedType,
+          shouldMakeDefault ? 1 : 0,
+          matchingRow.id,
+          input.userId,
+        ]
+      );
+
+      for (const duplicate of duplicateRows) {
+        await conn.execute(
+          `DELETE FROM addresses
+           WHERE id = ? AND user_id = ?`,
+          [duplicate.id, input.userId]
+        );
+      }
+
+      return {
+        addressId: matchingRow.id,
+        deduplicated: true,
+        address: {
+          id: matchingRow.id,
+          fullName: cleanName,
+          phone: cleanPhone,
+          house: cleanHouse,
+          street: cleanStreet,
+          area: cleanArea,
+          city: cleanCity,
+          state: cleanState,
+          pinCode: cleanPin,
+          latitude:
+            input.latitude !== undefined && input.latitude !== null
+              ? Number(input.latitude)
+              : matchingRow.latitude === null || matchingRow.latitude === undefined
+              ? null
+              : Number(matchingRow.latitude),
+          longitude:
+            input.longitude !== undefined && input.longitude !== null
+              ? Number(input.longitude)
+              : matchingRow.longitude === null || matchingRow.longitude === undefined
+              ? null
+              : Number(matchingRow.longitude),
+          type: resolvedType,
+          isDefault: shouldMakeDefault,
+          createdAt: matchingRow.created_at,
+        },
+      };
     }
+
+    const addressId = "addr-" + Math.random().toString(36).substring(2, 10);
+    const shouldBeDefault = Boolean(input.isDefault || existingRows.length === 0);
+
+    if (shouldBeDefault) {
+      await conn.execute(`UPDATE addresses SET is_default = 0 WHERE user_id = ?`, [input.userId]);
+    }
+
+    const insertLat =
+      input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : null;
+    const insertLng =
+      input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : null;
+
+    await conn.execute(
+      `INSERT INTO addresses (
+        id, user_id, full_name, phone, house, street, area, city, state, pin_code,
+        latitude, longitude, type, is_default, created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3)
+      )`,
+      [
+        addressId,
+        input.userId,
+        cleanName,
+        cleanPhone,
+        cleanHouse,
+        cleanStreet,
+        cleanArea,
+        cleanCity,
+        cleanState,
+        cleanPin,
+        insertLat,
+        insertLng,
+        cleanType,
+        shouldBeDefault ? 1 : 0,
+      ]
+    );
 
     return {
-      addressId: matchingRow.id,
-      deduplicated: true,
+      addressId,
+      deduplicated: false,
       address: {
-        id: matchingRow.id,
+        id: addressId,
         fullName: cleanName,
         phone: cleanPhone,
         house: cleanHouse,
@@ -290,61 +391,12 @@ export async function upsertUserSavedAddress(
         city: cleanCity,
         state: cleanState,
         pinCode: cleanPin,
-        latitude: input.latitude !== undefined && input.latitude !== null
-          ? Number(input.latitude)
-          : matchingRow.latitude === null || matchingRow.latitude === undefined
-          ? null
-          : Number(matchingRow.latitude),
-        longitude: input.longitude !== undefined && input.longitude !== null
-          ? Number(input.longitude)
-          : matchingRow.longitude === null || matchingRow.longitude === undefined
-          ? null
-          : Number(matchingRow.longitude),
-        type: resolvedType,
-        isDefault: shouldMakeDefault,
-        createdAt: matchingRow.created_at,
+        latitude: insertLat,
+        longitude: insertLng,
+        type: cleanType,
+        isDefault: shouldBeDefault,
+        createdAt: new Date().toISOString(),
       },
     };
-  }
-
-  const addressId = "addr-" + Math.random().toString(36).substring(2, 10);
-  const shouldBeDefault = Boolean(input.isDefault || existingRows.length === 0);
-
-  if (shouldBeDefault) {
-    await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${input.userId}`;
-  }
-
-  await sql`
-    INSERT INTO addresses (
-      id, user_id, full_name, phone, house, street, area, city, state, pin_code,
-      latitude, longitude, type, is_default, created_at, updated_at
-    ) VALUES (
-      ${addressId}, ${input.userId}, ${cleanName}, ${cleanPhone}, ${cleanHouse},
-      ${cleanStreet}, ${cleanArea}, ${cleanCity}, ${cleanState}, ${cleanPin},
-      ${input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : null},
-      ${input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : null},
-      ${cleanType}, ${shouldBeDefault ? 1 : 0}, ${now}, ${now}
-    )
-  `;
-
-  return {
-    addressId,
-    deduplicated: false,
-    address: {
-      id: addressId,
-      fullName: cleanName,
-      phone: cleanPhone,
-      house: cleanHouse,
-      street: cleanStreet,
-      area: cleanArea,
-      city: cleanCity,
-      state: cleanState,
-      pinCode: cleanPin,
-      latitude: input.latitude !== undefined && input.latitude !== null ? Number(input.latitude) : null,
-      longitude: input.longitude !== undefined && input.longitude !== null ? Number(input.longitude) : null,
-      type: cleanType,
-      isDefault: shouldBeDefault,
-      createdAt: now,
-    },
-  };
+  });
 }
