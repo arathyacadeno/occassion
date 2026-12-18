@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRazorpayClient, verifyPaymentSignature } from "@/lib/payment/razorpay";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import {
   cleanOrderIdValue,
   isRazorpayLiveModeConfigured,
@@ -48,11 +49,12 @@ export async function POST(request: Request) {
     let cleanOrderId = "";
     if (app_order_id) {
       cleanOrderId = cleanOrderIdValue(app_order_id);
-      const existingRows = await sql`
-        SELECT * FROM orders
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
-        LIMIT 1
-      `;
+      const existingRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE id = ? OR id = ?
+         LIMIT 1`,
+        [cleanOrderId, `#${cleanOrderId}`]
+      );
       existingOrder = existingRows[0];
       if (!existingOrder) {
         return NextResponse.json(

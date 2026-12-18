@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { sendWhatsAppToOwner } from "@/lib/whatsapp/service";
 import { dispatchOrderEmailsFromDb } from "@/lib/email";
 import { isSpecificOrCustomSlot } from "@/lib/delivery/schedule";
@@ -106,11 +107,12 @@ export async function markOrderPaymentPaid(
   }
 
   const hashId = `#${cleanId}`;
-  const existingRows = await sql`
-    SELECT * FROM orders
-    WHERE id = ${cleanId} OR id = ${hashId}
-    LIMIT 1
-  `;
+  const existingRows = await query<RowDataPacket[]>(
+    `SELECT * FROM orders
+     WHERE id = ? OR id = ?
+     LIMIT 1`,
+    [cleanId, hashId]
+  );
 
   const existingOrder = existingRows[0];
   if (!existingOrder) {
@@ -206,18 +208,20 @@ export async function markOrderPaymentPaid(
         existingOrder.final_amount
       );
     if (!metadataMatches) {
-      await sql`
-        UPDATE orders
-        SET payment_method = ${updatedPaymentMethodJson},
-            notes = CASE
-              WHEN notes IS NULL OR notes = '' THEN ${noteTag}
-              WHEN notes LIKE ${"%" + (input.razorpayPaymentId || "Razorpay") + "%"} THEN notes
-              ELSE notes || ' | ' || ${noteTag}
-            END,
-            updated_at = NOW()
-        WHERE id = ${existingOrder.id}
-          AND LOWER(COALESCE(payment_status, '')) = 'paid'
-      `;
+      const noteLike = `%${input.razorpayPaymentId || "Razorpay"}%`;
+      await execute(
+        `UPDATE orders
+         SET payment_method = ?,
+             notes = CASE
+               WHEN notes IS NULL OR notes = '' THEN ?
+               WHEN notes LIKE ? THEN notes
+               ELSE CONCAT(notes, ' | ', ?)
+             END,
+             updated_at = NOW(3)
+         WHERE id = ?
+           AND LOWER(COALESCE(payment_status, '')) = 'paid'`,
+        [updatedPaymentMethodJson, noteTag, noteLike, noteTag, existingOrder.id]
+      );
     }
 
     return {
@@ -261,27 +265,60 @@ export async function markOrderPaymentPaid(
     updatedTimelineJson = null;
   }
 
-  const transitionedRows = await sql`
-    UPDATE orders
-    SET payment_status = 'paid',
-        order_status = CASE
-          WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'confirmed'
-          ELSE order_status
-        END,
-        payment_method = ${updatedPaymentMethodJson},
-        tracking_timeline = COALESCE(${updatedTimelineJson}, tracking_timeline),
-        notes = CASE
-          WHEN notes IS NULL OR notes = '' THEN ${noteTag}
-          WHEN notes LIKE ${"%" + (input.razorpayPaymentId || "Razorpay") + "%"} THEN notes
-          ELSE notes || ' | ' || ${noteTag}
-        END,
-        updated_at = NOW()
-    WHERE id = ${existingOrder.id}
-      AND COALESCE(payment_status, '') != 'paid'
-    RETURNING *
-  `;
+  const noteLike = `%${input.razorpayPaymentId || "Razorpay"}%`;
+  const transitionData = await withTransaction(async (conn) => {
+    const [updateResult] = await conn.execute<ResultSetHeader>(
+      `UPDATE orders
+       SET payment_status = 'paid',
+           order_status = CASE
+             WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'confirmed'
+             ELSE order_status
+           END,
+           payment_method = ?,
+           tracking_timeline = COALESCE(?, tracking_timeline),
+           notes = CASE
+             WHEN notes IS NULL OR notes = '' THEN ?
+             WHEN notes LIKE ? THEN notes
+             ELSE CONCAT(notes, ' | ', ?)
+           END,
+           updated_at = NOW(3)
+       WHERE id = ?
+         AND COALESCE(payment_status, '') != 'paid'`,
+      [
+        updatedPaymentMethodJson,
+        updatedTimelineJson,
+        noteTag,
+        noteLike,
+        noteTag,
+        existingOrder.id,
+      ]
+    );
 
-  if (!transitionedRows || transitionedRows.length === 0) {
+    if (updateResult.affectedRows === 0) {
+      return null;
+    }
+
+    const [orderRows] = await conn.query<RowDataPacket[]>(
+      `SELECT * FROM orders WHERE id = ? LIMIT 1`,
+      [existingOrder.id]
+    );
+    const transitionedOrder = orderRows[0];
+    if (!transitionedOrder) {
+      return null;
+    }
+
+    const [itemRows] = await conn.query<RowDataPacket[]>(
+      `SELECT * FROM order_items WHERE order_id = ?`,
+      [transitionedOrder.id]
+    );
+
+    return {
+      order: transitionedOrder,
+      orderItems: itemRows,
+    };
+  });
+
+  if (!transitionData) {
     return {
       found: true,
       alreadyPaid: true,
@@ -291,8 +328,7 @@ export async function markOrderPaymentPaid(
     };
   }
 
-  const order = transitionedRows[0];
-  const orderItems = await sql`SELECT * FROM order_items WHERE order_id = ${order.id}`;
+  const { order, orderItems } = transitionData;
 
   let deliveryAddr: any = {};
   try {
@@ -384,33 +420,34 @@ export async function markOrderPaymentFailed(params: {
   const cleanId = cleanOrderIdValue(params.orderId);
   if (!cleanId) return false;
 
-  const existingRows = await sql`
-    SELECT id, payment_status FROM orders
-    WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-    LIMIT 1
-  `;
+  const existingRows = await query<RowDataPacket[]>(
+    `SELECT id, payment_status FROM orders
+     WHERE id = ? OR id = ?
+     LIMIT 1`,
+    [cleanId, `#${cleanId}`]
+  );
   const existing = existingRows[0];
   if (!existing || existing.payment_status === "paid") {
     return false;
   }
 
-  const updatedRows = await sql`
-    UPDATE orders
-    SET payment_status = 'failed',
-        order_status = CASE
-          WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
-          ELSE order_status
-        END,
-        notes = CASE
-          WHEN notes IS NULL OR notes = '' THEN ${params.reason}
-          WHEN notes LIKE ${"%" + params.reason + "%"} THEN notes
-          ELSE notes || ' | ' || ${params.reason}
-        END,
-        updated_at = NOW()
-    WHERE id = ${existing.id}
-      AND COALESCE(payment_status, '') != 'paid'
-    RETURNING id
-  `;
+  const updateResult = await execute(
+    `UPDATE orders
+     SET payment_status = 'failed',
+         order_status = CASE
+           WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
+           ELSE order_status
+         END,
+         notes = CASE
+           WHEN notes IS NULL OR notes = '' THEN ?
+           WHEN notes LIKE ? THEN notes
+           ELSE CONCAT(notes, ' | ', ?)
+         END,
+         updated_at = NOW(3)
+     WHERE id = ?
+       AND COALESCE(payment_status, '') != 'paid'`,
+    [params.reason, `%${params.reason}%`, params.reason, existing.id]
+  );
 
-  return updatedRows.length > 0;
+  return updateResult.affectedRows > 0;
 }
