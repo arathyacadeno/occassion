@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { execute } from "@/lib/db/mysql";
 import { sendFast2SmsOtp } from "@/lib/sms/fast2sms";
 
 export async function POST(request: Request) {
@@ -28,15 +28,16 @@ export async function POST(request: Request) {
     const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
     const now = new Date().toISOString();
 
-    // Store in Neon PostgreSQL phone_otps table
-    await sql`
-      INSERT INTO phone_otps (phone, otp, expires_at, created_at)
-      VALUES (${cleanPhone}, ${otp}, ${expiresAt}, ${now})
-      ON CONFLICT (phone) DO UPDATE
-      SET otp = EXCLUDED.otp,
-          expires_at = EXCLUDED.expires_at,
-          created_at = EXCLUDED.created_at
-    `;
+    // Store in MariaDB phone_otps table
+    await execute(
+      `INSERT INTO phone_otps (phone, otp, expires_at, created_at)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         otp = VALUES(otp),
+         expires_at = VALUES(expires_at),
+         created_at = VALUES(created_at)`,
+      [cleanPhone, otp, expiresAt, now]
+    );
 
     // Send SMS via Fast2SMS
     const smsResult = await sendFast2SmsOtp(cleanPhone, otp);

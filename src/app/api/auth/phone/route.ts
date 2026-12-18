@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { signUserToken, isSecureRequest } from "@/lib/auth/jwt";
 
 export async function POST(request: Request) {
@@ -53,37 +54,45 @@ export async function POST(request: Request) {
     const cleanPhone = verifiedPhone.trim();
     const phoneDigits = cleanPhone.replace(/\D/g, "");
     const generatedEmail = `${phoneDigits}@phone.occasions.in`;
-    const now = new Date().toISOString();
 
-    // Check if user exists by phone or generated phone email in Neon PostgreSQL
-    const existing = await sql`
-      SELECT * FROM users 
-      WHERE phone = ${cleanPhone} OR phone = ${`+${phoneDigits}`} OR email = ${generatedEmail}
-      LIMIT 1
-    `;
+    // Check if user exists by phone or generated phone email in MariaDB
+    const existing = await query<RowDataPacket[]>(
+      `SELECT * FROM users
+       WHERE phone = ? OR phone = ? OR email = ?
+       LIMIT 1`,
+      [cleanPhone, `+${phoneDigits}`, generatedEmail]
+    );
 
     let user: any;
     if (existing && existing.length > 0) {
       user = existing[0];
       // Existing user: ensure phone is formatted and updated
-      await sql`
-        UPDATE users
-        SET phone = COALESCE(phone, ${cleanPhone}),
-            updated_at = ${now}
-        WHERE id = ${user.id}
-      `;
-      const updated = await sql`SELECT * FROM users WHERE id = ${user.id} LIMIT 1`;
+      await execute(
+        `UPDATE users
+         SET phone = COALESCE(phone, ?),
+             updated_at = NOW(3)
+         WHERE id = ?`,
+        [cleanPhone, user.id]
+      );
+      const updated = await query<RowDataPacket[]>(
+        `SELECT * FROM users WHERE id = ? LIMIT 1`,
+        [user.id]
+      );
       user = updated[0];
     } else {
-      // Create new user for this mobile number in Neon PostgreSQL
+      // Create new user for this mobile number in MariaDB
       const userId = "usr-p-" + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
       const displayName = `Customer (+${phoneDigits.slice(-10)})`;
 
-      await sql`
-        INSERT INTO users (id, name, email, phone, role, created_at, updated_at)
-        VALUES (${userId}, ${displayName}, ${generatedEmail}, ${cleanPhone}, 'customer', ${now}, ${now})
-      `;
-      const created = await sql`SELECT * FROM users WHERE id = ${userId} LIMIT 1`;
+      await execute(
+        `INSERT INTO users (id, name, email, phone, role, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'customer', NOW(3), NOW(3))`,
+        [userId, displayName, generatedEmail, cleanPhone]
+      );
+      const created = await query<RowDataPacket[]>(
+        `SELECT * FROM users WHERE id = ? LIMIT 1`,
+        [userId]
+      );
       user = created[0];
     }
 
