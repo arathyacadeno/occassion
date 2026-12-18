@@ -56,6 +56,16 @@ function loadMysqlConfig(): MysqlConfig {
   };
 }
 
+function isDatabaseError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const anyErr = err as { code?: unknown; errno?: unknown; sqlState?: unknown };
+  return (
+    typeof anyErr.errno === "number" ||
+    typeof anyErr.sqlState === "string" ||
+    typeof anyErr.code === "string"
+  );
+}
+
 function sanitizeDbError(err: unknown, context: string): Error {
   const anyErr = err as { code?: string } | null;
   const codePart =
@@ -63,6 +73,14 @@ function sanitizeDbError(err: unknown, context: string): Error {
       ? ` (${anyErr.code.trim()})`
       : "";
   return new Error(`${context}${codePart}`);
+}
+
+export class AdvisoryLockTimeoutError extends Error {
+  status = 409;
+  constructor(message = "Concurrent operation in progress. Please try again.") {
+    super(message);
+    this.name = "AdvisoryLockTimeoutError";
+  }
 }
 
 export function getMysqlPool(): Pool {
@@ -118,6 +136,28 @@ export async function execute(
   }
 }
 
+async function runTransactionOnConnection<T>(
+  conn: PoolConnection,
+  fn: (conn: PoolConnection) => Promise<T>
+): Promise<T> {
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch {
+      // Ignore rollback errors so original failure surfaces
+    }
+    if (isDatabaseError(err)) {
+      throw sanitizeDbError(err, "MySQL transaction failed");
+    }
+    throw err;
+  }
+}
+
 export async function withTransaction<T>(
   fn: (conn: PoolConnection) => Promise<T>
 ): Promise<T> {
@@ -131,18 +171,57 @@ export async function withTransaction<T>(
   }
 
   try {
-    await conn.beginTransaction();
-    const result = await fn(conn);
-    await conn.commit();
-    return result;
-  } catch (err) {
-    try {
-      await conn.rollback();
-    } catch {
-      // Ignore rollback errors so original failure surfaces
-    }
-    throw sanitizeDbError(err, "MySQL transaction failed");
+    return await runTransactionOnConnection(conn, fn);
   } finally {
+    conn.release();
+  }
+}
+
+export async function withAdvisoryLockTransaction<T>(
+  lockName: string,
+  timeoutSeconds: number,
+  fn: (conn: PoolConnection) => Promise<T>
+): Promise<T> {
+  const safeLockName = lockName.slice(0, 64);
+  const safeTimeout = Math.max(1, Math.floor(timeoutSeconds));
+  const pool = getMysqlPool();
+  let conn: PoolConnection;
+
+  try {
+    conn = await pool.getConnection();
+  } catch (err) {
+    throw sanitizeDbError(err, "Failed to acquire MySQL connection");
+  }
+
+  let lockAcquired = false;
+  try {
+    try {
+      const [lockRows] = await conn.query<RowDataPacket[]>(
+        `SELECT GET_LOCK(?, ?) AS acquired`,
+        [safeLockName, safeTimeout]
+      );
+      if (Number(lockRows[0]?.acquired) !== 1) {
+        throw new AdvisoryLockTimeoutError(
+          "Another order request is currently being processed. Please try again."
+        );
+      }
+      lockAcquired = true;
+    } catch (err) {
+      if (err instanceof AdvisoryLockTimeoutError) {
+        throw err;
+      }
+      throw sanitizeDbError(err, "Failed to acquire MySQL advisory lock");
+    }
+
+    return await runTransactionOnConnection(conn, fn);
+  } finally {
+    if (lockAcquired) {
+      try {
+        await conn.query(`SELECT RELEASE_LOCK(?)`, [safeLockName]);
+      } catch {
+        // Ignore release errors so connection still returns cleanly to pool
+      }
+    }
     conn.release();
   }
 }

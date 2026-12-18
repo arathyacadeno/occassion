@@ -28,18 +28,19 @@ export {
   calculateDeliveryChargeFromDistance as calculateDeliveryCharge,
 };
 import { PIN_COORDS, resolveIndianPinCentroid, getPinCoords, type PinCoords } from "./pins";
-import { sql } from "../db/neon";
+import { query } from "../db/mysql";
+import type { RowDataPacket } from "mysql2";
 
 let inMemoryTiersCache: DeliveryTierEval[] = [];
 
 export async function fetchActiveDeliveryTiers(): Promise<DeliveryTierEval[]> {
   try {
-    const rows = await sql`
-      SELECT id, min_km, max_km, charge, label, active, display_order
-      FROM delivery_tiers
-      WHERE active = 1
-      ORDER BY display_order ASC, min_km ASC
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT id, min_km, max_km, charge, label, active, display_order
+       FROM delivery_tiers
+       WHERE active = 1
+       ORDER BY display_order ASC, min_km ASC`
+    );
     if (rows && rows.length > 0) {
       inMemoryTiersCache = (rows as any[]).map((r) => ({
         id: String(r.id),

@@ -1,5 +1,13 @@
+import { createHash } from "crypto";
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import {
+  AdvisoryLockTimeoutError,
+  query,
+  execute,
+  withAdvisoryLockTransaction,
+  withTransaction,
+} from "@/lib/db/mysql";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { checkDeliveryAsync } from "@/lib/delivery/service";
 import {
@@ -25,12 +33,12 @@ import {
 } from "@/lib/customOptions";
 import { resolveOrderItemRole } from "@/lib/orderItemRole";
 
-let orderItemCustomizationColumnReady = false;
-
-async function ensureOrderItemCustomizationColumn() {
-  if (orderItemCustomizationColumnReady) return;
-  await sql`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS customization_data TEXT`;
-  orderItemCustomizationColumnReady = true;
+class OrderTransactionError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export async function GET(request: Request) {
@@ -46,36 +54,39 @@ export async function GET(request: Request) {
       const cleanOrderId = rawOrderId.trim().replace(/^#+/, "");
       const hashOrderId = `#${cleanOrderId}`;
 
-      const neonOrders = completedOnly
-        ? await sql`
-            SELECT * FROM orders
-            WHERE (id = ${cleanOrderId} OR id = ${hashOrderId} OR id = ${rawOrderId})
-              AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
-            LIMIT 1
-          `
-        : await sql`
-            SELECT * FROM orders
-            WHERE id = ${cleanOrderId} OR id = ${hashOrderId} OR id = ${rawOrderId}
-            LIMIT 1
-          `;
+      const orderRows = completedOnly
+        ? await query<RowDataPacket[]>(
+            `SELECT * FROM orders
+             WHERE (id = ? OR id = ? OR id = ?)
+               AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+             LIMIT 1`,
+            [cleanOrderId, hashOrderId, rawOrderId]
+          )
+        : await query<RowDataPacket[]>(
+            `SELECT * FROM orders
+             WHERE id = ? OR id = ? OR id = ?
+             LIMIT 1`,
+            [cleanOrderId, hashOrderId, rawOrderId]
+          );
 
-      if (!neonOrders || neonOrders.length === 0) {
+      if (!orderRows || orderRows.length === 0) {
         return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
       }
 
-      const foundOrder = neonOrders[0];
-      const orderItems = await sql`
-        SELECT
+      const foundOrder = orderRows[0];
+      const orderItems = await query<RowDataPacket[]>(
+        `SELECT
           oi.*,
           p.images AS catalog_images,
           COALESCE(c.name, p.category_id, 'Catalog Product') AS category,
           ft.name AS subcategory
-        FROM order_items oi
-        LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
-        WHERE oi.order_id = ${foundOrder.id}
-      `;
+         FROM order_items oi
+         LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
+         WHERE oi.order_id = ?`,
+        [foundOrder.id]
+      );
 
       // Security / Ownership validation
       if (foundOrder.user_id) {
@@ -126,45 +137,51 @@ export async function GET(request: Request) {
       );
     }
 
-    let neonOrders: any[];
+    let orderRows: RowDataPacket[];
     if (customerOnly) {
-      neonOrders = await sql`
-        SELECT * FROM orders
-        WHERE user_id = ${auth.userId}
-        ORDER BY created_at DESC
-      `;
+      orderRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE user_id = ?
+         ORDER BY created_at DESC`,
+        [auth.userId]
+      );
     } else if (completedOnly && auth.role === "admin") {
-      neonOrders = await sql`
-        SELECT * FROM orders
-        WHERE LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
-        ORDER BY created_at DESC
-      `;
+      orderRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+         ORDER BY created_at DESC`
+      );
     } else if (completedOnly) {
-      neonOrders = await sql`
-        SELECT * FROM orders
-        WHERE user_id = ${auth.userId}
-          AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
-        ORDER BY created_at DESC
-      `;
+      orderRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE user_id = ?
+           AND LOWER(TRIM(COALESCE(order_status, ''))) = 'completed'
+         ORDER BY created_at DESC`,
+        [auth.userId]
+      );
     } else if (auth.role === "admin") {
-      neonOrders = await sql`SELECT * FROM orders ORDER BY created_at DESC`;
+      orderRows = await query<RowDataPacket[]>(`SELECT * FROM orders ORDER BY created_at DESC`);
     } else {
-      neonOrders = await sql`SELECT * FROM orders WHERE user_id = ${auth.userId} ORDER BY created_at DESC`;
+      orderRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC`,
+        [auth.userId]
+      );
     }
 
     const ordersWithItems = [];
-    for (const o of neonOrders || []) {
-      const items = await sql`
-        SELECT
+    for (const o of orderRows || []) {
+      const items = await query<RowDataPacket[]>(
+        `SELECT
           oi.*,
           COALESCE(c.name, p.category_id, 'Catalog Product') AS category,
           ft.name AS subcategory
-        FROM order_items oi
-        LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
-        WHERE oi.order_id = ${o.id}
-      `;
+         FROM order_items oi
+         LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
+         WHERE oi.order_id = ?`,
+        [o.id]
+      );
       ordersWithItems.push({
         ...o,
         deliveryAddress:
@@ -221,12 +238,13 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const selectedAddress = await sql`
-        SELECT id
-        FROM addresses
-        WHERE id = ${selectedSavedAddressId} AND user_id = ${auth.userId}
-        LIMIT 1
-      `;
+      const selectedAddress = await query<RowDataPacket[]>(
+        `SELECT id
+         FROM addresses
+         WHERE id = ? AND user_id = ?
+         LIMIT 1`,
+        [selectedSavedAddressId, auth.userId]
+      );
       if (selectedAddress.length === 0) {
         return NextResponse.json(
           { success: false, error: "The selected saved address is no longer available. Please choose another address." },
@@ -325,14 +343,20 @@ export async function POST(request: Request) {
       });
       const requestedQty = Math.max(1, Number(it.quantity) || 1);
 
-      const dbProducts = await sql`SELECT * FROM products WHERE id = ${pId} OR slug = ${pId} OR slug = ${slugLookup} LIMIT 1`;
+      const dbProducts = await query<RowDataPacket[]>(
+        `SELECT * FROM products WHERE id = ? OR slug = ? OR slug = ? LIMIT 1`,
+        [pId, pId, slugLookup]
+      );
       let product: any = dbProducts[0];
 
       if (!product) {
         // 1. If ID starts with addon-, try matching with prefix stripped
         if (typeof pId === "string" && pId.startsWith("addon-")) {
           const stripped = pId.replace(/^addon-/, "");
-          const strippedProducts = await sql`SELECT * FROM products WHERE id = ${stripped} OR slug = ${stripped} LIMIT 1`;
+          const strippedProducts = await query<RowDataPacket[]>(
+            `SELECT * FROM products WHERE id = ? OR slug = ? LIMIT 1`,
+            [stripped, stripped]
+          );
           product = strippedProducts[0];
         }
 
@@ -342,8 +366,11 @@ export async function POST(request: Request) {
             (a) => a.id === pId || a.name.toLowerCase() === (it.name || "").toLowerCase()
           );
           if (addon) {
-            const slugFromHref = addon.href ? addon.href.split("/").pop() : "";
-            const matchProducts = await sql`SELECT * FROM products WHERE slug = ${slugFromHref} OR name = ${addon.name} OR id = ${slugFromHref} LIMIT 1`;
+            const slugFromHref = (addon.href ? addon.href.split("/").pop() : "") || "";
+            const matchProducts = await query<RowDataPacket[]>(
+              `SELECT * FROM products WHERE slug = ? OR name = ? OR id = ? LIMIT 1`,
+              [slugFromHref, addon.name, slugFromHref]
+            );
             if (matchProducts.length > 0) {
               product = matchProducts[0];
             } else {
@@ -627,29 +654,37 @@ export async function POST(request: Request) {
 
     if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
       const cleanCoupon = couponCode.trim().toUpperCase();
-      const coupons = await sql`SELECT * FROM coupons WHERE UPPER(code) = ${cleanCoupon} LIMIT 1`;
+      const coupons = await query<RowDataPacket[]>(
+        `SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1`,
+        [cleanCoupon]
+      );
       const coupon = coupons[0];
 
       if (coupon && coupon.active) {
         let campaignStillValid = true;
         if (coupon.campaign_id) {
-          const campRows = await sql`SELECT id FROM festive_campaigns WHERE id = ${coupon.campaign_id} LIMIT 1`;
+          const campRows = await query<RowDataPacket[]>(
+            `SELECT id FROM festive_campaigns WHERE id = ? LIMIT 1`,
+            [coupon.campaign_id]
+          );
           campaignStillValid = campRows.length > 0;
         }
         const now = new Date();
         const started = !coupon.start_date || new Date(coupon.start_date) <= now;
         const notExpired = !coupon.expiry_date || new Date(coupon.expiry_date) >= now;
-        const withinLimit = !coupon.usage_limit || coupon.times_used < coupon.usage_limit;
-        const meetsMin = verifiedSubtotal >= coupon.min_order_value;
+        const withinLimit = !coupon.usage_limit || Number(coupon.times_used) < Number(coupon.usage_limit);
+        const meetsMin = verifiedSubtotal >= Number(coupon.min_order_value);
 
         if (campaignStillValid && started && notExpired && withinLimit && meetsMin) {
+          const discVal = Number(coupon.discount_value) || 0;
+          const maxDisc = coupon.max_discount ? Number(coupon.max_discount) : null;
           if (coupon.discount_type === "percentage") {
-            verifiedDiscount = Math.round((verifiedSubtotal * coupon.discount_value) / 100);
-            if (coupon.max_discount && verifiedDiscount > coupon.max_discount) {
-              verifiedDiscount = coupon.max_discount;
+            verifiedDiscount = Math.round((verifiedSubtotal * discVal) / 100);
+            if (maxDisc && verifiedDiscount > maxDisc) {
+              verifiedDiscount = maxDisc;
             }
           } else {
-            verifiedDiscount = coupon.discount_value;
+            verifiedDiscount = discVal;
           }
           verifiedDiscount = Math.min(verifiedDiscount, verifiedSubtotal);
           appliedCouponCode = coupon.code;
@@ -744,11 +779,12 @@ export async function POST(request: Request) {
     // 6a. Duplicate Order Prevention (reuse pending/failed order or dedup within last 60 seconds)
     if (reuseOrderId) {
       const cleanReuseId = String(reuseOrderId).trim().replace(/^#+/, "");
-      const reuseRows = await sql`
-        SELECT * FROM orders
-        WHERE id = ${cleanReuseId} OR id = ${"#" + cleanReuseId}
-        LIMIT 1
-      `;
+      const reuseRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE id = ? OR id = ?
+         LIMIT 1`,
+        [cleanReuseId, `#${cleanReuseId}`]
+      );
       const reusable = reuseRows[0];
       if (reusable) {
         const ownsReusable = auth?.userId
@@ -788,22 +824,30 @@ export async function POST(request: Request) {
               ...(paymentMethod || {}),
             };
 
-            await sql`
-              UPDATE orders
-              SET customer_name = ${customerName},
-                  customer_email = ${customerEmail},
-                  customer_phone = ${customerPhone},
-                  delivery_address = ${JSON.stringify(deliveryAddressSnapshot)},
-                  payment_method = ${JSON.stringify(mergedPaymentMethod)},
-                  payment_status = 'pending',
-                  order_status = CASE
-                    WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'pending_payment'
-                    ELSE order_status
-                  END,
-                  updated_at = ${now}
-              WHERE id = ${reusable.id}
-                AND COALESCE(payment_status, '') != 'paid'
-            `;
+            await execute(
+              `UPDATE orders
+               SET customer_name = ?,
+                   customer_email = ?,
+                   customer_phone = ?,
+                   delivery_address = ?,
+                   payment_method = ?,
+                   payment_status = 'pending',
+                   order_status = CASE
+                     WHEN order_status IS NULL OR order_status = '' OR order_status IN ('pending', 'pending_payment') THEN 'pending_payment'
+                     ELSE order_status
+                   END,
+                   updated_at = NOW(3)
+               WHERE id = ?
+                 AND COALESCE(payment_status, '') != 'paid'`,
+              [
+                customerName,
+                customerEmail,
+                customerPhone,
+                JSON.stringify(deliveryAddressSnapshot),
+                JSON.stringify(mergedPaymentMethod),
+                reusable.id,
+              ]
+            );
 
             await saveReceiverAddress();
             return NextResponse.json({
@@ -822,60 +866,6 @@ export async function POST(request: Request) {
           }
         }
       }
-    }
-
-    const sixtySecsAgo = new Date(Date.now() - 60000).toISOString();
-    let existingRecentOrder: any = null;
-
-    if (auth?.userId) {
-      const orders = await sql`
-        SELECT id, final_amount, created_at FROM orders 
-        WHERE user_id = ${auth.userId}
-          AND final_amount = ${finalAmount}
-          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
-          AND created_at >= ${sixtySecsAgo}
-        ORDER BY created_at DESC LIMIT 1
-      `;
-      existingRecentOrder = orders[0];
-    } else {
-      const orders = await sql`
-        SELECT id, final_amount, created_at FROM orders 
-        WHERE user_id IS NULL
-          AND customer_phone = ${customerPhone}
-          AND customer_email = ${customerEmail}
-          AND final_amount = ${finalAmount}
-          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
-          AND created_at >= ${sixtySecsAgo}
-        ORDER BY created_at DESC LIMIT 1
-      `;
-      existingRecentOrder = orders[0];
-    }
-
-    if (existingRecentOrder) {
-      console.log(`[Order Dedup] Returning existing order #${existingRecentOrder.id} to prevent duplicate submission`);
-      await sql`
-        UPDATE orders
-        SET customer_name = ${customerName},
-            customer_email = ${customerEmail},
-            customer_phone = ${customerPhone},
-            delivery_address = ${JSON.stringify(deliveryAddressSnapshot)},
-            updated_at = ${now}
-        WHERE id = ${existingRecentOrder.id}
-          AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
-      `;
-      await saveReceiverAddress();
-      return NextResponse.json({
-        success: true,
-        orderId: existingRecentOrder.id,
-        reused: true,
-        message: "Order placed successfully",
-        status: "pending_payment",
-        subtotal: verifiedSubtotal,
-        deliveryCharge: verifiedDeliveryCharge,
-        discount: verifiedDiscount,
-        finalAmount,
-        createdAt: existingRecentOrder.created_at,
-      });
     }
 
     const isCOD = paymentMethod?.type === "COD" || paymentMethod?.type === "cod";
@@ -918,75 +908,209 @@ export async function POST(request: Request) {
       },
     ];
 
-    // 7. Atomic Neon PostgreSQL Transaction: Order creation, items insertion & stock deduction
-    const txQueries: any[] = [
-      sql`
-        INSERT INTO orders (
+    // 7. Atomic MariaDB Transaction: 60s dedup, stock locking, coupon usage, order + items insert, cart clear
+    const runOrderTransaction = async (conn: PoolConnection) => {
+      let existingRecentOrder: any = null;
+      if (auth?.userId) {
+        // Lock user's primary-key row to serialize concurrent authenticated checkouts
+        await conn.query<RowDataPacket[]>(
+          `SELECT id FROM users WHERE id = ? LIMIT 1 FOR UPDATE`,
+          [auth.userId]
+        );
+
+        const [recentRows] = await conn.query<RowDataPacket[]>(
+          `SELECT id, final_amount, created_at FROM orders
+           WHERE user_id = ?
+             AND final_amount = ?
+             AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
+             AND created_at >= DATE_SUB(NOW(3), INTERVAL 60 SECOND)
+           ORDER BY created_at DESC LIMIT 1
+           FOR UPDATE`,
+          [auth.userId, finalAmount]
+        );
+        existingRecentOrder = recentRows[0];
+      } else {
+        const [recentRows] = await conn.query<RowDataPacket[]>(
+          `SELECT id, final_amount, created_at FROM orders
+           WHERE user_id IS NULL
+             AND customer_phone = ?
+             AND customer_email = ?
+             AND final_amount = ?
+             AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')
+             AND created_at >= DATE_SUB(NOW(3), INTERVAL 60 SECOND)
+           ORDER BY created_at DESC LIMIT 1
+           FOR UPDATE`,
+          [customerPhone, customerEmail, finalAmount]
+        );
+        existingRecentOrder = recentRows[0];
+      }
+
+      if (existingRecentOrder) {
+        console.log(`[Order Dedup] Returning existing order #${existingRecentOrder.id} to prevent duplicate submission`);
+        await conn.execute(
+          `UPDATE orders
+           SET customer_name = ?,
+               customer_email = ?,
+               customer_phone = ?,
+               delivery_address = ?,
+               updated_at = NOW(3)
+           WHERE id = ?
+             AND COALESCE(payment_status, 'pending') IN ('pending', 'failed')`,
+          [
+            customerName,
+            customerEmail,
+            customerPhone,
+            JSON.stringify(deliveryAddressSnapshot),
+            existingRecentOrder.id,
+          ]
+        );
+        return { deduplicated: true as const, existingRecentOrder };
+      }
+
+      // Lock product rows in deterministic productId order to prevent cross-order deadlocks
+      const itemsSortedForLock = [...validatedOrderItems].sort((a, b) =>
+        a.productId.localeCompare(b.productId)
+      );
+      for (const it of itemsSortedForLock) {
+        const [prodRows] = await conn.query<RowDataPacket[]>(
+          `SELECT id, name, stock FROM products WHERE id = ? LIMIT 1 FOR UPDATE`,
+          [it.productId]
+        );
+        if (prodRows.length > 0) {
+          const dbStock = Number(prodRows[0].stock) || 0;
+          if (dbStock < it.quantity) {
+            throw new OrderTransactionError(
+              400,
+              dbStock <= 0
+                ? `${prodRows[0].name || it.productName} is currently out of stock.`
+                : `Only ${dbStock} unit(s) of ${prodRows[0].name || it.productName} remaining in stock.`
+            );
+          }
+          await conn.execute(
+            `UPDATE products
+             SET stock = GREATEST(0, stock - ?)
+             WHERE id = ?`,
+            [it.quantity, it.productId]
+          );
+        }
+      }
+
+      if (appliedCouponId) {
+        const [couponRes] = await conn.execute<ResultSetHeader>(
+          `UPDATE coupons
+           SET times_used = times_used + 1
+           WHERE id = ?
+             AND (usage_limit IS NULL OR times_used < usage_limit)`,
+          [appliedCouponId]
+        );
+        if (couponRes.affectedRows === 0) {
+          throw new OrderTransactionError(400, "Coupon usage limit reached.");
+        }
+      }
+
+      await conn.execute(
+        `INSERT INTO orders (
           id, user_id, customer_name, customer_email, customer_phone,
           subtotal, delivery_charge, discount, final_amount, coupon_code,
           delivery_address, payment_method, payment_status, order_status,
           tracking_timeline, notes, created_at, updated_at
         ) VALUES (
-          ${orderId},
-          ${auth?.userId || null},
-          ${customerName},
-          ${customerEmail},
-          ${customerPhone},
-          ${verifiedSubtotal},
-          ${verifiedDeliveryCharge},
-          ${verifiedDiscount},
-          ${finalAmount},
-          ${appliedCouponCode},
-          ${JSON.stringify(deliveryAddressSnapshot)},
-          ${JSON.stringify(paymentMethod || { type: "COD", label: "Cash on Delivery" })},
-          ${initialPaymentStatus},
-          ${initialOrderStatus},
-          ${JSON.stringify(trackingTimeline)},
-          ${notes || ""},
-          ${now},
-          ${now}
-        )
-      `,
-    ];
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3)
+        )`,
+        [
+          orderId,
+          auth?.userId || null,
+          customerName,
+          customerEmail,
+          customerPhone,
+          verifiedSubtotal,
+          verifiedDeliveryCharge,
+          verifiedDiscount,
+          finalAmount,
+          appliedCouponCode,
+          JSON.stringify(deliveryAddressSnapshot),
+          JSON.stringify(paymentMethod || { type: "COD", label: "Cash on Delivery" }),
+          initialPaymentStatus,
+          initialOrderStatus,
+          JSON.stringify(trackingTimeline),
+          notes || "",
+        ]
+      );
 
-    for (let i = 0; i < validatedOrderItems.length; i++) {
-      const it = validatedOrderItems[i];
-      const orderItemId = `oi-${orderId}-${i + 1}`;
-      txQueries.push(sql`
-        INSERT INTO order_items (
-          id, order_id, product_id, product_name, product_price,
-          quantity, product_image, subtotal, customization_data
-        ) VALUES (
-          ${orderItemId},
-          ${orderId},
-          ${it.productId},
-          ${it.productName},
-          ${it.productPrice},
-          ${it.quantity},
-          ${it.productImage || null},
-          ${it.subtotal},
-          ${JSON.stringify(it.customizationData)}
-        )
-      `);
-      txQueries.push(sql`
-        UPDATE products 
-        SET stock = GREATEST(0, stock - ${it.quantity}) 
-        WHERE id = ${it.productId}
-      `);
+      for (let i = 0; i < validatedOrderItems.length; i++) {
+        const it = validatedOrderItems[i];
+        const orderItemId = `oi-${orderId}-${i + 1}`;
+        await conn.execute(
+          `INSERT INTO order_items (
+            id, order_id, product_id, product_name, product_price,
+            quantity, product_image, subtotal, customization_data
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?
+          )`,
+          [
+            orderItemId,
+            orderId,
+            it.productId,
+            it.productName,
+            it.productPrice,
+            it.quantity,
+            it.productImage || null,
+            it.subtotal,
+            JSON.stringify(it.customizationData),
+          ]
+        );
+      }
+
+      if (auth?.userId) {
+        await conn.execute(`DELETE FROM cart_items WHERE user_id = ?`, [auth.userId]);
+      }
+
+      return { deduplicated: false as const };
+    };
+
+    let txOutcome: { deduplicated: true; existingRecentOrder: any } | { deduplicated: false };
+    try {
+      if (auth?.userId) {
+        txOutcome = await withTransaction(runOrderTransaction);
+      } else {
+        const guestLockHash = createHash("sha256")
+          .update(`${customerPhone}|${customerEmail}|${finalAmount}`)
+          .digest("hex");
+        const guestLockName = `ord_guest_${guestLockHash.slice(0, 50)}`;
+        txOutcome = await withAdvisoryLockTransaction(guestLockName, 5, runOrderTransaction);
+      }
+    } catch (txErr: any) {
+      if (txErr instanceof OrderTransactionError) {
+        return NextResponse.json(
+          { success: false, error: txErr.message },
+          { status: txErr.status }
+        );
+      }
+      if (txErr instanceof AdvisoryLockTimeoutError) {
+        return NextResponse.json(
+          { success: false, error: txErr.message },
+          { status: txErr.status }
+        );
+      }
+      throw txErr;
     }
 
-    await ensureOrderItemCustomizationColumn();
-
-    if (appliedCouponId) {
-      txQueries.push(sql`UPDATE coupons SET times_used = times_used + 1 WHERE id = ${appliedCouponId}`);
+    if (txOutcome.deduplicated) {
+      const existingRecentOrder = txOutcome.existingRecentOrder;
+      await saveReceiverAddress();
+      return NextResponse.json({
+        success: true,
+        orderId: existingRecentOrder.id,
+        reused: true,
+        message: "Order placed successfully",
+        status: "pending_payment",
+        subtotal: verifiedSubtotal,
+        deliveryCharge: verifiedDeliveryCharge,
+        discount: verifiedDiscount,
+        finalAmount,
+        createdAt: existingRecentOrder.created_at,
+      });
     }
-
-    if (auth?.userId) {
-      txQueries.push(sql`DELETE FROM cart_items WHERE user_id = ${auth.userId}`);
-    }
-
-    // Execute atomic transaction
-    await sql.transaction(txQueries);
 
     // Save new addresses automatically; only update an existing saved address when opted in.
     await saveReceiverAddress();

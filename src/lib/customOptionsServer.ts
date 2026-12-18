@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import {
   AllCustomOptionsConfig,
   CakeCategoryCustomConfig,
@@ -46,16 +47,11 @@ let tableReady = false;
 
 export async function ensureCategoryCustomOptionsSchema() {
   if (tableReady) return;
-  await sql`
-    CREATE TABLE IF NOT EXISTS category_custom_options (
-      category_key TEXT PRIMARY KEY,
-      config_json TEXT NOT NULL,
-      updated_at TEXT
-    );
-  `;
 
   // Seed initial defaults once per category only if missing
-  const existingRows = await sql`SELECT category_key FROM category_custom_options`;
+  const existingRows = await query<RowDataPacket[]>(
+    `SELECT category_key FROM category_custom_options`
+  );
   const existingKeys = new Set((existingRows || []).map((r: any) => String(r.category_key)));
 
   const now = new Date().toISOString();
@@ -64,7 +60,7 @@ export async function ensureCategoryCustomOptionsSchema() {
     // Merge any custom prices already stored in legacy stem_prices if present
     let mergedFlowers = [...SEED_BOUQUET_FLOWERS];
     try {
-      const spRows = await sql`SELECT * FROM stem_prices`;
+      const spRows = await query<RowDataPacket[]>(`SELECT * FROM stem_prices`);
       if (Array.isArray(spRows) && spRows.length > 0) {
         const seedBySlug = new Map(mergedFlowers.map((f) => [f.slug, f]));
         for (const sp of spRows) {
@@ -95,11 +91,11 @@ export async function ensureCategoryCustomOptionsSchema() {
         defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
         defaultMaxQty: 100,
       };
-      await sql`
-        INSERT INTO category_custom_options (category_key, config_json, updated_at)
-        VALUES ('flower-bouquet', ${JSON.stringify(bouquetConfig)}, ${now})
-        ON CONFLICT (category_key) DO NOTHING;
-      `;
+      await execute(
+        `INSERT IGNORE INTO category_custom_options (category_key, config_json, updated_at)
+         VALUES ('flower-bouquet', ?, ?)`,
+        [JSON.stringify(bouquetConfig), now]
+      );
     }
 
     if (!existingKeys.has("flower-basket")) {
@@ -112,28 +108,28 @@ export async function ensureCategoryCustomOptionsSchema() {
         defaultMinQty: MIN_CUSTOMIZE_FLOWERS,
         defaultMaxQty: 100,
       };
-      await sql`
-        INSERT INTO category_custom_options (category_key, config_json, updated_at)
-        VALUES ('flower-basket', ${JSON.stringify(basketConfig)}, ${now})
-        ON CONFLICT (category_key) DO NOTHING;
-      `;
+      await execute(
+        `INSERT IGNORE INTO category_custom_options (category_key, config_json, updated_at)
+         VALUES ('flower-basket', ?, ?)`,
+        [JSON.stringify(basketConfig), now]
+      );
     }
   }
 
   if (!existingKeys.has("table-decor")) {
-    await sql`
-      INSERT INTO category_custom_options (category_key, config_json, updated_at)
-      VALUES ('table-decor', ${JSON.stringify(SEED_TABLE_DECOR_CONFIG)}, ${now})
-      ON CONFLICT (category_key) DO NOTHING;
-    `;
+    await execute(
+      `INSERT IGNORE INTO category_custom_options (category_key, config_json, updated_at)
+       VALUES ('table-decor', ?, ?)`,
+      [JSON.stringify(SEED_TABLE_DECOR_CONFIG), now]
+    );
   }
 
   if (!existingKeys.has("cakes")) {
-    await sql`
-      INSERT INTO category_custom_options (category_key, config_json, updated_at)
-      VALUES ('cakes', ${JSON.stringify(SEED_CAKE_CONFIG)}, ${now})
-      ON CONFLICT (category_key) DO NOTHING;
-    `;
+    await execute(
+      `INSERT IGNORE INTO category_custom_options (category_key, config_json, updated_at)
+       VALUES ('cakes', ?, ?)`,
+      [JSON.stringify(SEED_CAKE_CONFIG), now]
+    );
   }
 
   tableReady = true;
@@ -278,7 +274,9 @@ export async function getAllCustomOptions(
   includeInactive = false
 ): Promise<AllCustomOptionsConfig> {
   await ensureCategoryCustomOptionsSchema();
-  const rows = await sql`SELECT category_key, config_json FROM category_custom_options`;
+  const rows = await query<RowDataPacket[]>(
+    `SELECT category_key, config_json FROM category_custom_options`
+  );
 
   const result: AllCustomOptionsConfig = {
     "flower-bouquet": {
@@ -337,13 +335,14 @@ export async function saveCategoryCustomOptions(
   const sanitized = sanitizeCategoryConfig(categoryKey, rawConfig);
   const now = new Date().toISOString();
 
-  await sql`
-    INSERT INTO category_custom_options (category_key, config_json, updated_at)
-    VALUES (${categoryKey}, ${JSON.stringify(sanitized)}, ${now})
-    ON CONFLICT (category_key) DO UPDATE SET
-      config_json = EXCLUDED.config_json,
-      updated_at = EXCLUDED.updated_at;
-  `;
+  await execute(
+    `INSERT INTO category_custom_options (category_key, config_json, updated_at)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       config_json = VALUES(config_json),
+       updated_at = VALUES(updated_at)`,
+    [categoryKey, JSON.stringify(sanitized), now]
+  );
 
   return sanitized;
 }
