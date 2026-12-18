@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -12,25 +13,25 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
-    const banners = await sql`
-      SELECT * FROM homepage_banners 
-      ORDER BY display_order ASC, created_at DESC
-    `;
+    const banners = await query<RowDataPacket[]>(
+      `SELECT * FROM homepage_banners
+       ORDER BY display_order ASC, created_at DESC`
+    );
 
-    const sections = await sql`
-      SELECT * FROM homepage_sections 
-      ORDER BY display_order ASC
-    `;
+    const sections = await query<RowDataPacket[]>(
+      `SELECT * FROM homepage_sections
+       ORDER BY display_order ASC`
+    );
 
-    const categories = await sql`
-      SELECT id, name, slug, image FROM categories ORDER BY display_order ASC, name ASC
-    `;
+    const categories = await query<RowDataPacket[]>(
+      `SELECT id, name, slug, image FROM categories ORDER BY display_order ASC, name ASC`
+    );
 
-    const products = await sql`
-      SELECT id, name, slug, price, images, category_id, active FROM products 
-      WHERE active = 1 
-      ORDER BY name ASC
-    `;
+    const products = await query<RowDataPacket[]>(
+      `SELECT id, name, slug, price, images, category_id, active FROM products
+       WHERE active = 1
+       ORDER BY name ASC`
+    );
 
     return NextResponse.json({
       success: true,
@@ -80,14 +81,28 @@ export async function POST(req: NextRequest) {
     const id = `banner-${Date.now()}`;
     const now = new Date().toISOString();
 
-    await sql`
-      INSERT INTO homepage_banners (
+    await execute(
+      `INSERT INTO homepage_banners (
         id, type, title, subtitle, button_text, button_link, desktop_image, mobile_image, badge, active, display_order, created_at, updated_at
       ) VALUES (
-        ${id}, ${type}, ${title}, ${subtitle}, ${button_text}, ${button_link}, ${desktop_image}, 
-        ${mobile_image || desktop_image}, ${badge}, ${active ? 1 : 0}, ${Number(display_order) || 0}, ${now}, ${now}
-      )
-    `;
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      )`,
+      [
+        id,
+        type,
+        title,
+        subtitle,
+        button_text,
+        button_link,
+        desktop_image,
+        mobile_image || desktop_image,
+        badge,
+        active ? 1 : 0,
+        Number(display_order) || 0,
+        now,
+        now,
+      ]
+    );
 
     return NextResponse.json({
       success: true,
@@ -116,21 +131,35 @@ export async function PUT(req: NextRequest) {
     const now = new Date().toISOString();
 
     if (action === "update_banner" && banner) {
-      await sql`
-        UPDATE homepage_banners SET
-          type = ${banner.type},
-          title = ${banner.title},
-          subtitle = ${banner.subtitle},
-          button_text = ${banner.button_text},
-          button_link = ${banner.button_link},
-          desktop_image = ${banner.desktop_image},
-          mobile_image = ${banner.mobile_image || banner.desktop_image},
-          badge = ${banner.badge || ""},
-          active = ${banner.active ? 1 : 0},
-          display_order = ${Number(banner.display_order) || 0},
-          updated_at = ${now}
-        WHERE id = ${banner.id}
-      `;
+      await execute(
+        `UPDATE homepage_banners SET
+           type = ?,
+           title = ?,
+           subtitle = ?,
+           button_text = ?,
+           button_link = ?,
+           desktop_image = ?,
+           mobile_image = ?,
+           badge = ?,
+           active = ?,
+           display_order = ?,
+           updated_at = ?
+         WHERE id = ?`,
+        [
+          banner.type,
+          banner.title,
+          banner.subtitle,
+          banner.button_text,
+          banner.button_link,
+          banner.desktop_image,
+          banner.mobile_image || banner.desktop_image,
+          banner.badge || "",
+          banner.active ? 1 : 0,
+          Number(banner.display_order) || 0,
+          now,
+          banner.id,
+        ]
+      );
 
       return NextResponse.json({ success: true, message: "Banner updated successfully" });
     }
@@ -140,17 +169,26 @@ export async function PUT(req: NextRequest) {
         ? section.product_ids 
         : JSON.stringify(section.product_ids || []);
 
-      await sql`
-        INSERT INTO homepage_sections (key, title, subtitle, product_ids, active, display_order, updated_at)
-        VALUES (${section.key}, ${section.title}, ${section.subtitle}, ${productIdsJson}, ${section.active ? 1 : 0}, ${Number(section.display_order) || 0}, ${now})
-        ON CONFLICT (key) DO UPDATE SET
-          title = EXCLUDED.title,
-          subtitle = EXCLUDED.subtitle,
-          product_ids = EXCLUDED.product_ids,
-          active = EXCLUDED.active,
-          display_order = EXCLUDED.display_order,
-          updated_at = EXCLUDED.updated_at
-      `;
+      await execute(
+        `INSERT INTO homepage_sections (\`key\`, title, subtitle, product_ids, active, display_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           title = VALUES(title),
+           subtitle = VALUES(subtitle),
+           product_ids = VALUES(product_ids),
+           active = VALUES(active),
+           display_order = VALUES(display_order),
+           updated_at = VALUES(updated_at)`,
+        [
+          section.key,
+          section.title,
+          section.subtitle,
+          productIdsJson,
+          section.active ? 1 : 0,
+          Number(section.display_order) || 0,
+          now,
+        ]
+      );
 
       return NextResponse.json({ success: true, message: "Homepage section updated successfully" });
     }
@@ -186,7 +224,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await sql`DELETE FROM homepage_banners WHERE id = ${id}`;
+    await execute(`DELETE FROM homepage_banners WHERE id = ?`, [id]);
 
     return NextResponse.json({
       success: true,

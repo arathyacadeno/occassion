@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import {
   DEFAULT_SIZES,
@@ -10,7 +11,9 @@ import {
 
 export async function GET(request: Request) {
   try {
-    const rows = await sql`SELECT config_json FROM product_customizations WHERE id = 'global_settings' LIMIT 1`;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT config_json FROM product_customizations WHERE id = 'global_settings' LIMIT 1`
+    );
     const row = rows[0];
 
     let config = {
@@ -53,13 +56,14 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const configJson = JSON.stringify(body);
 
-    await sql`
-      INSERT INTO product_customizations (id, enabled, config_json, updated_at)
-      VALUES ('global_settings', 1, ${configJson}, ${now})
-      ON CONFLICT(id) DO UPDATE SET
-        config_json = EXCLUDED.config_json,
-        updated_at = EXCLUDED.updated_at
-    `;
+    await execute(
+      `INSERT INTO product_customizations (id, enabled, config_json, updated_at)
+       VALUES ('global_settings', 1, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         config_json = VALUES(config_json),
+         updated_at = VALUES(updated_at)`,
+      [configJson, now]
+    );
 
     return NextResponse.json({ success: true, message: "Customization settings saved successfully" });
   } catch (error: any) {
