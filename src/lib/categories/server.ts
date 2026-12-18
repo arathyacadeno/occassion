@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query, execute } from "@/lib/db/mysql";
 
 export function normalizeCategorySlugForTabs(rawSlug: string): string {
   const s = (rawSlug || "").toLowerCase().trim().replace(/^cat-/, "");
@@ -94,13 +95,14 @@ export async function ensureCategoryRecord(params: {
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(" ");
 
-  const existing = await sql`
-    SELECT id FROM categories
-    WHERE id = ${targetId}
-       OR slug = ${cleanSlug}
-       OR LOWER(TRIM(name)) = LOWER(TRIM(${displayName}))
-    LIMIT 1
-  `;
+  const existing = await query<(RowDataPacket & { id: string })[]>(
+    `SELECT id FROM categories
+     WHERE id = ?
+        OR slug = ?
+        OR LOWER(TRIM(name)) = LOWER(TRIM(?))
+     LIMIT 1`,
+    [targetId, cleanSlug, displayName]
+  );
 
   if (existing && existing.length > 0) {
     return existing[0].id;
@@ -110,11 +112,11 @@ export async function ensureCategoryRecord(params: {
     params.image ||
     "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647361/occasions/categories/categories-flower-bouquet.jpg";
 
-  await sql`
-    INSERT INTO categories (id, name, slug, description, image, display_order, active)
-    VALUES (${targetId}, ${displayName}, ${cleanSlug}, ${`${displayName} collection`}, ${fallbackImg}, 99, 1)
-    ON CONFLICT (id) DO NOTHING
-  `;
+  await execute(
+    `INSERT IGNORE INTO categories (id, name, slug, description, image, display_order, active)
+     VALUES (?, ?, ?, ?, ?, 99, 1)`,
+    [targetId, displayName, cleanSlug, `${displayName} collection`, fallbackImg]
+  );
 
   return targetId;
 }

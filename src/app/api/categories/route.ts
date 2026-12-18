@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
 import { requireAdminAuth } from "@/lib/auth/jwt";
 import { revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
@@ -10,19 +11,19 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const activeOnly = searchParams.get("activeOnly") === "true";
 
-    let query = `
-      SELECT c.*, count(p.id)::int as product_count
+    let sqlText = `
+      SELECT c.*, COUNT(p.id) AS product_count
       FROM categories c
       LEFT JOIN products p ON (p.category_id = c.id OR p.category_id = c.slug)
     `;
 
     if (activeOnly) {
-      query += ` WHERE c.active = 1`;
+      sqlText += ` WHERE c.active = 1`;
     }
 
-    query += ` GROUP BY c.id ORDER BY c.display_order ASC, c.name ASC`;
+    sqlText += ` GROUP BY c.id ORDER BY c.display_order ASC, c.name ASC`;
 
-    const rawCategories = await sql.query(query);
+    const rawCategories = await query<RowDataPacket[]>(sqlText);
     const categories = (rawCategories || []).map((c: any) => {
       let img = c.image;
       if (!img || img.includes("lily-6-stems") || img.includes("flower-basket-pink-lilies") || img.includes("cake-chocolate") || img.includes("table-arrangement") || img.includes("wreath-white-lilies")) {
@@ -74,14 +75,15 @@ export async function POST(request: Request) {
     const cleanActive = active !== undefined ? (active ? 1 : 0) : 1;
     const cleanImage = image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647383/occasions/products/flower-bouquet/flower-bouquet-sunshine-and-peach-orchids.jpg";
 
-    // Prevent duplicate category names, slugs, or IDs in Neon
-    const existing = await sql`
-      SELECT id, name FROM categories
-      WHERE LOWER(TRIM(name)) = LOWER(TRIM(${cleanName}))
-         OR slug = ${cleanSlug}
-         OR id = ${id}
-      LIMIT 1
-    `;
+    // Prevent duplicate category names, slugs, or IDs in MariaDB
+    const existing = await query<(RowDataPacket & { id: string; name: string })[]>(
+      `SELECT id, name FROM categories
+       WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
+          OR slug = ?
+          OR id = ?
+       LIMIT 1`,
+      [cleanName, cleanSlug, id]
+    );
     if (existing && existing.length > 0) {
       return NextResponse.json(
         { success: false, error: `Category "${existing[0].name}" already exists.` },
@@ -89,10 +91,14 @@ export async function POST(request: Request) {
       );
     }
 
-    await sql`
-      INSERT INTO categories (id, name, slug, description, image, display_order, active)
-      VALUES (${id}, ${cleanName}, ${cleanSlug}, ${description || ""}, ${cleanImage}, ${cleanOrder}, ${cleanActive})
-    `;
+    const insertResult = await execute(
+      `INSERT INTO categories (id, name, slug, description, image, display_order, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, cleanName, cleanSlug, description || "", cleanImage, cleanOrder, cleanActive]
+    );
+    if (insertResult.affectedRows === 0) {
+      return NextResponse.json({ success: false, error: "Failed to create category" }, { status: 500 });
+    }
 
     revalidateStorefrontCategoryPaths([cleanSlug]);
 
@@ -145,14 +151,15 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, error: "No category display orders provided" }, { status: 400 });
     }
 
-    // Persist new display order to Neon PostgreSQL
-    for (const item of orders) {
-      await sql`
-        UPDATE categories
-        SET display_order = ${item.display_order}
-        WHERE id = ${item.id} OR slug = ${item.id}
-      `;
-    }
+    // Persist new display order atomically to MariaDB
+    await withTransaction(async (conn) => {
+      for (const item of orders) {
+        await conn.execute(
+          "UPDATE categories SET display_order = ? WHERE id = ? OR slug = ?",
+          [item.display_order, item.id, item.id]
+        );
+      }
+    });
 
     return NextResponse.json({
       success: true,

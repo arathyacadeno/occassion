@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { withTransaction } from "@/lib/db/mysql";
 import { requireAdminAuth } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -29,20 +29,24 @@ async function handleReorder(request: Request) {
       return NextResponse.json({ success: false, error: "Missing or invalid orders array" }, { status: 400 });
     }
 
-    const now = new Date().toISOString();
-
+    const updates: { targetId: string; orderNum: number }[] = [];
     for (const item of orders) {
       if (!item) continue;
       const targetId = item.id || item.productId || item.slug;
       const orderNum = item.display_order ?? item.displayOrder ?? item.order;
       if (targetId && orderNum !== undefined && !isNaN(Number(orderNum))) {
-        await sql`
-          UPDATE products
-          SET display_order = ${Number(orderNum)}, updated_at = ${now}
-          WHERE id = ${String(targetId)} OR slug = ${String(targetId)}
-        `;
+        updates.push({ targetId: String(targetId), orderNum: Number(orderNum) });
       }
     }
+
+    await withTransaction(async (conn) => {
+      for (const u of updates) {
+        await conn.execute(
+          "UPDATE products SET display_order = ?, updated_at = NOW(3) WHERE id = ? OR slug = ?",
+          [u.orderNum, u.targetId, u.targetId]
+        );
+      }
+    });
 
     return NextResponse.json({
       success: true,
