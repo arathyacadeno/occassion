@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { execute } from "@/lib/db/mysql";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function DELETE(
@@ -14,11 +14,12 @@ export async function DELETE(
 
     const { id } = await params;
 
-    // Delete by wishlist ID or product ID in Neon
-    await sql`
-      DELETE FROM wishlist_items
-      WHERE user_id = ${auth.userId} AND (id = ${id} OR product_id = ${id})
-    `;
+    // Delete by wishlist ID or product ID in MariaDB
+    await execute(
+      `DELETE FROM wishlist_items
+       WHERE user_id = ? AND (id = ? OR product_id = ?)`,
+      [auth.userId, id, id]
+    );
 
     return NextResponse.json({ success: true, message: "Removed from wishlist" });
   } catch (error: any) {
