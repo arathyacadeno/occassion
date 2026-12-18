@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { resolveContactSettings } from "@/lib/contactSettings";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const rows = await sql`SELECT key, value FROM store_settings`;
-    const settingsRows = (rows || []) as { key: string; value: string }[];
+    const rows = await query<RowDataPacket[]>(`SELECT \`key\`, value FROM store_settings`);
+    const settingsRows = (rows || []) as unknown as { key: string; value: string }[];
 
     const settings: Record<string, string> = {
       store_name: "Occasions",

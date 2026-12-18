@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,20 @@ export async function GET(request: NextRequest) {
     // Single highlight lookup by ID or slug
     if (highlightId || highlightSlug) {
       const target = (highlightId || highlightSlug || "").trim();
-      const rows = await sql`
-        SELECT * FROM highlights 
-        WHERE (id = ${target} OR slug = ${target})
-        ${activeOnly ? sql`AND active = 1` : sql``}
-        LIMIT 1
-      `;
+      const rows = activeOnly
+        ? await query<RowDataPacket[]>(
+            `SELECT * FROM highlights
+             WHERE (id = ? OR slug = ?)
+               AND active = 1
+             LIMIT 1`,
+            [target, target]
+          )
+        : await query<RowDataPacket[]>(
+            `SELECT * FROM highlights
+             WHERE (id = ? OR slug = ?)
+             LIMIT 1`,
+            [target, target]
+          );
 
       if (!rows || rows.length === 0) {
         return NextResponse.json(
@@ -35,11 +44,12 @@ export async function GET(request: NextRequest) {
       }
 
       const h = rows[0];
-      const gallery = await sql`
-        SELECT * FROM highlight_gallery_images
-        WHERE highlight_id = ${h.id}
-        ORDER BY display_order ASC, created_at ASC
-      `;
+      const gallery = await query<RowDataPacket[]>(
+        `SELECT * FROM highlight_gallery_images
+         WHERE highlight_id = ?
+         ORDER BY display_order ASC, created_at ASC`,
+        [h.id]
+      );
 
       let parsedFeatures = [];
       try {
@@ -71,14 +81,18 @@ export async function GET(request: NextRequest) {
 
     // List all active highlights
     const highlights = activeOnly
-      ? await sql`SELECT * FROM highlights WHERE active = 1 ORDER BY display_order ASC, created_at ASC`
-      : await sql`SELECT * FROM highlights ORDER BY display_order ASC, created_at ASC`;
+      ? await query<RowDataPacket[]>(
+          `SELECT * FROM highlights WHERE active = 1 ORDER BY display_order ASC, created_at ASC`
+        )
+      : await query<RowDataPacket[]>(
+          `SELECT * FROM highlights ORDER BY display_order ASC, created_at ASC`
+        );
 
     // Fetch all gallery images for these highlights
-    const allGalleryImages = await sql`
-      SELECT * FROM highlight_gallery_images 
-      ORDER BY display_order ASC, created_at ASC
-    `;
+    const allGalleryImages = await query<RowDataPacket[]>(
+      `SELECT * FROM highlight_gallery_images
+       ORDER BY display_order ASC, created_at ASC`
+    );
 
     // Group gallery images by highlight_id
     const galleryMap: Record<string, any[]> = {};
