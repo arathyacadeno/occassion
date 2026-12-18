@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { sendTestCampaignEmail } from "@/lib/campaignEmail";
 import { getStoreBrandingSettings } from "@/lib/storeSettingsServer";
@@ -32,9 +33,10 @@ export async function POST(
       );
     }
 
-    const campaignRows = await sql`
-      SELECT * FROM festive_campaigns WHERE id = ${campaignId} LIMIT 1;
-    `;
+    const campaignRows = await query<RowDataPacket[]>(
+      `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+      [campaignId]
+    );
 
     if (campaignRows.length === 0) {
       return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });

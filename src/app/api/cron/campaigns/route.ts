@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { dispatchFestiveCampaign } from "@/lib/campaignEmail";
 
 export const dynamic = "force-dynamic";
@@ -21,14 +22,14 @@ export async function GET(req: NextRequest) {
     }
 
     // Query all scheduled campaigns whose trigger time has arrived
-    const scheduled = await sql`
-      SELECT id, campaign_name, scheduled_at 
-      FROM festive_campaigns 
-      WHERE status = 'Scheduled' 
-        AND scheduled_at IS NOT NULL 
-        AND scheduled_at <= NOW()
-      ORDER BY scheduled_at ASC;
-    `;
+    const scheduled = await query<RowDataPacket[]>(
+      `SELECT id, campaign_name, scheduled_at
+       FROM festive_campaigns
+       WHERE status = 'Scheduled'
+         AND scheduled_at IS NOT NULL
+         AND scheduled_at <= NOW(3)
+       ORDER BY scheduled_at ASC`
+    );
 
     if (scheduled.length === 0) {
       return NextResponse.json({

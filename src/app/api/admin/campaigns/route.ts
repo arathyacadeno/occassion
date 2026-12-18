@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, withTransaction } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { syncCampaignCoupon } from "@/lib/campaignEmail";
 
@@ -13,10 +14,10 @@ export async function GET(req: NextRequest) {
     }
 
     // 1. Fetch campaigns
-    const campaigns = await sql`
-      SELECT * FROM festive_campaigns 
-      ORDER BY created_at DESC;
-    `;
+    const campaigns = await query<RowDataPacket[]>(
+      `SELECT * FROM festive_campaigns
+       ORDER BY created_at DESC`
+    );
 
     const mappedCampaigns = (campaigns as any[]).map((c) => ({
       ...c,
@@ -39,38 +40,38 @@ export async function GET(req: NextRequest) {
     }));
 
     // 2. Fetch stats
-    const activeSubscribersCount = await sql`
-      SELECT COUNT(*)::int AS count 
-      FROM newsletter_subscribers 
-      WHERE is_active = TRUE AND unsubscribed_at IS NULL;
-    `;
+    const activeSubscribersCount = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS count
+       FROM newsletter_subscribers
+       WHERE is_active = 1 AND unsubscribed_at IS NULL`
+    );
 
-    const totalSubscribersCount = await sql`
-      SELECT COUNT(*)::int AS count 
-      FROM newsletter_subscribers;
-    `;
+    const totalSubscribersCount = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS count
+       FROM newsletter_subscribers`
+    );
 
-    const scheduledCount = await sql`
-      SELECT COUNT(*)::int AS count 
-      FROM festive_campaigns 
-      WHERE status = 'Scheduled';
-    `;
+    const scheduledCount = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS count
+       FROM festive_campaigns
+       WHERE status = 'Scheduled'`
+    );
 
-    const sentCount = await sql`
-      SELECT COUNT(*)::int AS count 
-      FROM festive_campaigns 
-      WHERE status = 'Sent';
-    `;
+    const sentCount = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) AS count
+       FROM festive_campaigns
+       WHERE status = 'Sent'`
+    );
 
     return NextResponse.json({
       success: true,
       campaigns: mappedCampaigns,
       stats: {
-        activeSubscribers: activeSubscribersCount[0]?.count || 0,
-        totalSubscribers: totalSubscribersCount[0]?.count || 0,
+        activeSubscribers: Number(activeSubscribersCount[0]?.count) || 0,
+        totalSubscribers: Number(totalSubscribersCount[0]?.count) || 0,
         totalCampaigns: mappedCampaigns.length,
-        scheduledCampaigns: scheduledCount[0]?.count || 0,
-        sentCampaigns: sentCount[0]?.count || 0,
+        scheduledCampaigns: Number(scheduledCount[0]?.count) || 0,
+        sentCampaigns: Number(sentCount[0]?.count) || 0,
       },
     });
   } catch (err: any) {
@@ -155,52 +156,58 @@ export async function POST(req: NextRequest) {
     const finalHeading = rawHeading || `${rawFestival} Celebration`;
     const finalContent = rawContent || "";
 
-    const inserted = await sql`
-      INSERT INTO festive_campaigns (
-        campaign_name,
-        festival_type,
-        email_subject,
-        email_heading,
-        email_content,
-        banner_image,
-        discount_percentage,
-        coupon_code,
-        cta_text,
-        cta_url,
-        email_theme,
-        banner_bg,
-        footer_address,
-        offer_start_date,
-        offer_end_date,
-        scheduled_at,
-        status,
-        created_at,
-        updated_at
-      ) VALUES (
-        ${finalName},
-        ${rawFestival},
-        ${finalSubject},
-        ${finalHeading},
-        ${finalContent},
-        ${banner_image || null},
-        ${discount_percentage ? parseInt(discount_percentage, 10) : null},
-        ${coupon_code ? coupon_code.trim().toUpperCase() : null},
-        ${cta_text || 'Shop Festive Collection'},
-        ${cta_url || 'https://occasionswithflowers.com'},
-        ${email_theme},
-        ${banner_bg},
-        ${footer_address},
-        ${offer_start_date},
-        ${offer_end_date},
-        ${scheduled_at ? new Date(scheduled_at).toISOString() : null},
-        ${campaignStatus},
-        NOW(),
-        NOW()
-      )
-      RETURNING *;
-    `;
+    const saved = await withTransaction(async (conn) => {
+      const [insertRes] = await conn.execute<ResultSetHeader>(
+        `INSERT INTO festive_campaigns (
+          campaign_name,
+          festival_type,
+          email_subject,
+          email_heading,
+          email_content,
+          banner_image,
+          discount_percentage,
+          coupon_code,
+          cta_text,
+          cta_url,
+          email_theme,
+          banner_bg,
+          footer_address,
+          offer_start_date,
+          offer_end_date,
+          scheduled_at,
+          status,
+          created_at,
+          updated_at
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3)
+        )`,
+        [
+          finalName,
+          rawFestival,
+          finalSubject,
+          finalHeading,
+          finalContent,
+          banner_image || null,
+          discount_percentage ? parseInt(discount_percentage, 10) : null,
+          coupon_code ? coupon_code.trim().toUpperCase() : null,
+          cta_text || "Shop Festive Collection",
+          cta_url || "https://occasionswithflowers.com",
+          email_theme,
+          banner_bg,
+          footer_address,
+          offer_start_date,
+          offer_end_date,
+          scheduled_at ? new Date(scheduled_at) : null,
+          campaignStatus,
+        ]
+      );
 
-    const saved = inserted[0];
+      const [rows] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+        [insertRes.insertId]
+      );
+      return rows[0];
+    });
     await syncCampaignCoupon({
       campaignId: Number(saved.id),
       couponCode: saved.coupon_code,

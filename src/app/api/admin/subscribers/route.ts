@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +17,11 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status") || "all";
     const exportCsv = searchParams.get("export") === "csv";
 
-    let subscribers = await sql`
-      SELECT id, email, is_active, subscribed_at, consent_at, unsubscribed_at, source
-      FROM newsletter_subscribers
-      ORDER BY subscribed_at DESC;
-    `;
+    let subscribers = (await query<RowDataPacket[]>(
+      `SELECT id, email, is_active, subscribed_at, consent_at, unsubscribed_at, source
+       FROM newsletter_subscribers
+       ORDER BY subscribed_at DESC`
+    )) as any[];
 
     // Filter in-memory or by query
     if (search) {
@@ -76,17 +77,31 @@ export async function POST(req: NextRequest) {
     // Toggle active status
     if (action === "toggle-status") {
       const id = parseInt(body.id, 10);
-      const sub = await sql`SELECT is_active FROM newsletter_subscribers WHERE id = ${id}`;
+      const sub = await query<RowDataPacket[]>(
+        `SELECT is_active FROM newsletter_subscribers WHERE id = ? LIMIT 1`,
+        [id]
+      );
       if (sub.length === 0) {
         return NextResponse.json({ success: false, error: "Subscriber not found" }, { status: 404 });
       }
       const newStatus = !sub[0].is_active;
-      await sql`
-        UPDATE newsletter_subscribers 
-        SET is_active = ${newStatus}, 
-            unsubscribed_at = ${newStatus ? null : sql`NOW()`}
-        WHERE id = ${id};
-      `;
+      if (newStatus) {
+        await execute(
+          `UPDATE newsletter_subscribers
+           SET is_active = 1,
+               unsubscribed_at = NULL
+           WHERE id = ?`,
+          [id]
+        );
+      } else {
+        await execute(
+          `UPDATE newsletter_subscribers
+           SET is_active = 0,
+               unsubscribed_at = NOW(3)
+           WHERE id = ?`,
+          [id]
+        );
+      }
       return NextResponse.json({
         success: true,
         message: `Subscriber marked as ${newStatus ? "Active" : "Unsubscribed"}`,
@@ -99,12 +114,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid email format" }, { status: 400 });
     }
 
-    await sql`
-      INSERT INTO newsletter_subscribers (email, is_active, subscribed_at, consent_at, source)
-      VALUES (${email}, TRUE, NOW(), NOW(), 'admin-import')
-      ON CONFLICT (email) DO UPDATE 
-      SET is_active = TRUE, unsubscribed_at = NULL, consent_at = NOW();
-    `;
+    await execute(
+      `INSERT INTO newsletter_subscribers (email, is_active, subscribed_at, consent_at, source)
+       VALUES (?, 1, NOW(3), NOW(3), 'admin-import')
+       ON DUPLICATE KEY UPDATE
+         is_active = 1, unsubscribed_at = NULL, consent_at = NOW(3)`,
+      [email]
+    );
 
     return NextResponse.json({
       success: true,

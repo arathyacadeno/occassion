@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { sendEmail, getSenderEmail } from "@/lib/email";
 import { generateFestiveEmailHtml, FestiveEmailData } from "@/lib/festiveEmailTemplate";
 import { getStoreBrandingSettings } from "@/lib/storeSettingsServer";
@@ -87,41 +88,46 @@ export async function syncCampaignCoupon(params: {
 
   try {
     if (prevCode && prevCode !== cleanCode) {
-      await sql`DELETE FROM coupons WHERE UPPER(code) = ${prevCode}`;
+      await execute(`DELETE FROM coupons WHERE UPPER(code) = ?`, [prevCode]);
     }
 
     if (!cleanCode || pct <= 0) {
       if (campaignId) {
-        await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId}`;
+        await execute(`DELETE FROM coupons WHERE campaign_id = ?`, [campaignId]);
       }
       return;
     }
 
     if (campaignId) {
-      await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId} AND UPPER(code) != ${cleanCode}`;
+      await execute(
+        `DELETE FROM coupons WHERE campaign_id = ? AND UPPER(code) != ?`,
+        [campaignId, cleanCode]
+      );
     }
 
     const startIso = parseOfferBoundary(params.offerStartDate, "start");
     const endIso = parseOfferBoundary(params.offerEndDate, "end");
+    const startDateVal = startIso ? new Date(startIso) : null;
     const id = "cpn-" + cleanCode.toLowerCase();
 
-    await sql`
-      INSERT INTO coupons (
+    await execute(
+      `INSERT INTO coupons (
         id, code, discount_type, discount_value, min_order_value, max_discount, start_date, expiry_date, campaign_id, usage_limit, active
       ) VALUES (
-        ${id}, ${cleanCode}, 'percentage', ${pct}, 0, NULL, ${startIso}, ${endIso}, ${campaignId}, 10000, 1
+        ?, ?, 'percentage', ?, 0, NULL, ?, ?, ?, 10000, 1
       )
-      ON CONFLICT (id) DO UPDATE SET
-        code = EXCLUDED.code,
+      ON DUPLICATE KEY UPDATE
+        code = VALUES(code),
         discount_type = 'percentage',
-        discount_value = EXCLUDED.discount_value,
+        discount_value = VALUES(discount_value),
         min_order_value = 0,
         max_discount = NULL,
-        start_date = EXCLUDED.start_date,
-        expiry_date = EXCLUDED.expiry_date,
-        campaign_id = EXCLUDED.campaign_id,
-        active = 1;
-    `;
+        start_date = VALUES(start_date),
+        expiry_date = VALUES(expiry_date),
+        campaign_id = VALUES(campaign_id),
+        active = 1`,
+      [id, cleanCode, pct, startDateVal, endIso, campaignId]
+    );
   } catch (err) {
     console.error(`[Campaign Coupon Sync] Failed syncing coupon ${cleanCode}:`, err);
   }
@@ -129,16 +135,17 @@ export async function syncCampaignCoupon(params: {
 
 export async function removeCampaignCoupon(campaignId: number, couponCode?: string | null) {
   try {
-    await sql`DELETE FROM coupons WHERE campaign_id = ${campaignId}`;
+    await execute(`DELETE FROM coupons WHERE campaign_id = ?`, [campaignId]);
     const cleanCode = (couponCode || "").trim().toUpperCase();
     if (cleanCode) {
-      const other = await sql`
-        SELECT id FROM festive_campaigns
-        WHERE id != ${campaignId} AND UPPER(COALESCE(coupon_code, '')) = ${cleanCode}
-        LIMIT 1
-      `;
+      const other = await query<RowDataPacket[]>(
+        `SELECT id FROM festive_campaigns
+         WHERE id != ? AND UPPER(COALESCE(coupon_code, '')) = ?
+         LIMIT 1`,
+        [campaignId, cleanCode]
+      );
       if (other.length === 0) {
-        await sql`DELETE FROM coupons WHERE UPPER(code) = ${cleanCode}`;
+        await execute(`DELETE FROM coupons WHERE UPPER(code) = ?`, [cleanCode]);
       }
     }
   } catch (err) {
@@ -157,77 +164,110 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
   error?: string;
 }> {
 
-  // 1. Fetch Campaign
-  const campaignRows = await sql`SELECT * FROM festive_campaigns WHERE id = ${campaignId}`;
-  if (!campaignRows || campaignRows.length === 0) {
+  // 1 & 2. Atomically lock campaign, verify status, fetch eligible subscribers, and mark Processing
+  const prep = await withTransaction(async (conn) => {
+    const [campaignRows] = await conn.query<RowDataPacket[]>(
+      `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1 FOR UPDATE`,
+      [campaignId]
+    );
+    if (!campaignRows || campaignRows.length === 0) {
+      return {
+        proceed: false as const,
+        result: {
+          success: false,
+          totalRecipients: 0,
+          sentCount: 0,
+          failedCount: 0,
+          error: "Campaign record not found",
+        },
+      };
+    }
+
+    const campaign = campaignRows[0];
+
+    // Prevent multiple or duplicate dispatches of the same campaign
+    if (campaign.status === "Processing") {
+      return {
+        proceed: false as const,
+        result: {
+          success: false,
+          totalRecipients: 0,
+          sentCount: 0,
+          failedCount: 0,
+          error: "This campaign is already currently being dispatched.",
+        },
+      };
+    }
+
+    if (campaign.status === "Sent") {
+      return {
+        proceed: false as const,
+        result: {
+          success: false,
+          totalRecipients: 0,
+          sentCount: 0,
+          failedCount: 0,
+          error:
+            "This campaign has already been sent to all subscribers. To send again, please duplicate the campaign.",
+        },
+      };
+    }
+
+    // Fetch Active, Consented Subscribers who have not received this campaign yet
+    const [subs] = await conn.query<RowDataPacket[]>(
+      `SELECT s.id, s.email
+       FROM newsletter_subscribers s
+       WHERE s.is_active = 1
+         AND s.unsubscribed_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM campaign_email_logs l
+           WHERE l.campaign_id = ?
+             AND l.subscriber_id = s.id
+             AND l.delivery_status = 'sent'
+         )
+       ORDER BY s.id ASC`,
+      [campaignId]
+    );
+
+    const totalCount = subs.length;
+    if (totalCount === 0) {
+      await conn.execute(
+        `UPDATE festive_campaigns
+         SET status = 'Sent', total_recipients = 0, sent_count = 0, failed_count = 0, updated_at = NOW(3)
+         WHERE id = ?`,
+        [campaignId]
+      );
+      return {
+        proceed: false as const,
+        result: {
+          success: true,
+          totalRecipients: 0,
+          sentCount: 0,
+          failedCount: 0,
+        },
+      };
+    }
+
+    await conn.execute(
+      `UPDATE festive_campaigns
+       SET status = 'Processing', total_recipients = ?, updated_at = NOW(3)
+       WHERE id = ?`,
+      [totalCount, campaignId]
+    );
+
     return {
-      success: false,
-      totalRecipients: 0,
-      sentCount: 0,
-      failedCount: 0,
-      error: "Campaign record not found",
+      proceed: true as const,
+      c: campaign,
+      subscribers: subs,
+      total: totalCount,
     };
+  });
+
+  if (!prep.proceed) {
+    return prep.result;
   }
 
-  const c = campaignRows[0];
-
-  // Prevent multiple or duplicate dispatches of the same campaign
-  if (c.status === "Processing") {
-    return {
-      success: false,
-      totalRecipients: 0,
-      sentCount: 0,
-      failedCount: 0,
-      error: "This campaign is already currently being dispatched.",
-    };
-  }
-
-  if (c.status === "Sent") {
-    return {
-      success: false,
-      totalRecipients: 0,
-      sentCount: 0,
-      failedCount: 0,
-      error: "This campaign has already been sent to all subscribers. To send again, please duplicate the campaign.",
-    };
-  }
-
-  // 2. Fetch Active, Consented Subscribers who have not received this campaign yet
-  const subscribers = await sql`
-    SELECT s.id, s.email 
-    FROM newsletter_subscribers s
-    WHERE s.is_active = TRUE 
-      AND s.unsubscribed_at IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM campaign_email_logs l 
-        WHERE l.campaign_id = ${campaignId} 
-          AND l.subscriber_id = s.id 
-          AND l.delivery_status = 'sent'
-      )
-    ORDER BY s.id ASC;
-  `;
-
-  const total = subscribers.length;
-  if (total === 0) {
-    await sql`
-      UPDATE festive_campaigns 
-      SET status = 'Sent', total_recipients = 0, sent_count = 0, failed_count = 0, updated_at = NOW()
-      WHERE id = ${campaignId}
-    `;
-    return {
-      success: true,
-      totalRecipients: 0,
-      sentCount: 0,
-      failedCount: 0,
-    };
-  }
-
-  // Set status to Processing
-  await sql`
-    UPDATE festive_campaigns 
-    SET status = 'Processing', total_recipients = ${total}, updated_at = NOW()
-    WHERE id = ${campaignId}
-  `;
+  const { c, subscribers, total } = prep;
 
   const senderUser = getSenderEmail();
   let sentCount = 0;
@@ -287,23 +327,25 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
 
         if (sendResult.success) {
           sentCount++;
-          await sql`
-            INSERT INTO campaign_email_logs (
+          await execute(
+            `INSERT INTO campaign_email_logs (
               campaign_id, subscriber_id, email, delivery_status, sent_at, provider_message_id
             ) VALUES (
-              ${campaignId}, ${sub.id}, ${sub.email}, 'sent', NOW(), ${sendResult.messageId || null}
-            );
-          `;
+              ?, ?, ?, 'sent', NOW(3), ?
+            )`,
+            [campaignId, sub.id, sub.email, sendResult.messageId || null]
+          );
         } else {
           failedCount++;
           console.error(`[Festive Campaign] Failed sending to ${sub.email}:`, sendResult.error);
-          await sql`
-            INSERT INTO campaign_email_logs (
+          await execute(
+            `INSERT INTO campaign_email_logs (
               campaign_id, subscriber_id, email, delivery_status, sent_at, error_message
             ) VALUES (
-              ${campaignId}, ${sub.id}, ${sub.email}, 'failed', NOW(), ${sendResult.error || 'Send error'}
-            );
-          `;
+              ?, ?, ?, 'failed', NOW(3), ?
+            )`,
+            [campaignId, sub.id, sub.email, sendResult.error || "Send error"]
+          );
         }
       })
     );
@@ -321,15 +363,16 @@ export async function dispatchFestiveCampaign(campaignId: number): Promise<{
       ? "Partially Failed"
       : "Sent";
 
-  await sql`
-    UPDATE festive_campaigns 
-    SET status = ${finalStatus}, 
-        sent_count = ${sentCount}, 
-        failed_count = ${failedCount}, 
-        total_recipients = ${total},
-        updated_at = NOW()
-    WHERE id = ${campaignId}
-  `;
+  await execute(
+    `UPDATE festive_campaigns
+     SET status = ?,
+         sent_count = ?,
+         failed_count = ?,
+         total_recipients = ?,
+         updated_at = NOW(3)
+     WHERE id = ?`,
+    [finalStatus, sentCount, failedCount, total, campaignId]
+  );
 
   return {
     success: true,

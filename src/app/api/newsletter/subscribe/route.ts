@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { sendNewsletterWelcomeEmail } from "@/lib/email";
 import { generateUnsubscribeUrl } from "@/lib/campaignEmail";
 
@@ -31,12 +32,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if email already exists
-    const existing = await sql`
-      SELECT id, email, is_active, unsubscribed_at 
-      FROM newsletter_subscribers 
-      WHERE email = ${email}
-      LIMIT 1;
-    `;
+    const existing = await query<RowDataPacket[]>(
+      `SELECT id, email, is_active, unsubscribed_at
+       FROM newsletter_subscribers
+       WHERE email = ?
+       LIMIT 1`,
+      [email]
+    );
 
     if (existing.length > 0) {
       const sub = existing[0];
@@ -53,14 +55,15 @@ export async function POST(req: NextRequest) {
       }
 
       // Reactivate previously unsubscribed user without sending a duplicate welcome email
-      await sql`
-        UPDATE newsletter_subscribers 
-        SET is_active = TRUE, 
-            consent_at = NOW(), 
-            unsubscribed_at = NULL, 
-            source = ${source}
-        WHERE id = ${sub.id};
-      `;
+      await execute(
+        `UPDATE newsletter_subscribers
+         SET is_active = 1,
+             consent_at = NOW(3),
+             unsubscribed_at = NULL,
+             source = ?
+         WHERE id = ?`,
+        [source, sub.id]
+      );
 
       return NextResponse.json({
         success: true,
@@ -70,18 +73,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Insert new subscriber atomically (ON CONFLICT prevents race-condition duplicate rows or emails)
-    const inserted = await sql`
-      INSERT INTO newsletter_subscribers (
+    // Insert new subscriber atomically (INSERT IGNORE prevents race-condition duplicate rows or emails)
+    const insertResult = await execute(
+      `INSERT IGNORE INTO newsletter_subscribers (
         email, is_active, subscribed_at, consent_at, source
       ) VALUES (
-        ${email}, TRUE, NOW(), NOW(), ${source}
-      )
-      ON CONFLICT (email) DO NOTHING
-      RETURNING id;
-    `;
+        ?, 1, NOW(3), NOW(3), ?
+      )`,
+      [email, source]
+    );
 
-    if (inserted.length === 0) {
+    if (insertResult.affectedRows === 0) {
       return NextResponse.json(
         {
           success: true,
