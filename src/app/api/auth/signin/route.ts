@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { comparePassword, signUserToken, isSecureRequest } from "@/lib/auth/jwt";
 
 export async function POST(request: Request) {
@@ -16,12 +17,13 @@ export async function POST(request: Request) {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    const users = await sql`
-      SELECT id, name, email, phone, password_hash, role, image
-      FROM users
-      WHERE LOWER(email) = ${cleanEmail}
-      LIMIT 1
-    `;
+    const users = await query<RowDataPacket[]>(
+      `SELECT id, name, email, phone, password_hash, role, image
+       FROM users
+       WHERE LOWER(email) = ?
+       LIMIT 1`,
+      [cleanEmail]
+    );
     const user = users[0];
 
     if (!user) {

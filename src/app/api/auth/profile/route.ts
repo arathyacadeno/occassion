@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser, comparePassword, hashPassword } from "@/lib/auth/jwt";
 
 export async function GET(request: Request) {
@@ -9,23 +10,30 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    const users = await sql`
-      SELECT id, name, email, phone, role, image, google_id, created_at
-      FROM users
-      WHERE id = ${auth.userId}
-      LIMIT 1
-    `;
+    const users = await query<RowDataPacket[]>(
+      `SELECT id, name, email, phone, role, image, google_id, created_at
+       FROM users
+       WHERE id = ?
+       LIMIT 1`,
+      [auth.userId]
+    );
     const user = users[0];
 
     if (!user) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }
 
-    // Get order count and saved addresses count from Neon
-    const orderCountRes = await sql`SELECT count(*) as count FROM orders WHERE user_id = ${user.id}`;
+    // Get order count and saved addresses count from MariaDB
+    const orderCountRes = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) as count FROM orders WHERE user_id = ?`,
+      [user.id]
+    );
     const ordersCount = Number(orderCountRes[0]?.count) || 0;
 
-    const addressCountRes = await sql`SELECT count(*) as count FROM addresses WHERE user_id = ${user.id}`;
+    const addressCountRes = await query<RowDataPacket[]>(
+      `SELECT COUNT(*) as count FROM addresses WHERE user_id = ?`,
+      [user.id]
+    );
     const addressCount = Number(addressCountRes[0]?.count) || 0;
 
     return NextResponse.json({
@@ -60,9 +68,11 @@ export async function PUT(request: Request) {
 
     const body = await request.json();
     const { name, phone, email, image, currentPassword, newPassword } = body;
-    const now = new Date().toISOString();
 
-    const users = await sql`SELECT * FROM users WHERE id = ${auth.userId} LIMIT 1`;
+    const users = await query<RowDataPacket[]>(
+      `SELECT * FROM users WHERE id = ? LIMIT 1`,
+      [auth.userId]
+    );
     const user = users[0];
     if (!user) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
@@ -83,13 +93,14 @@ export async function PUT(request: Request) {
         return NextResponse.json({ success: false, error: "Enter a valid email address." }, { status: 400 });
       }
       if (updatedEmail !== String(user.email || "").toLowerCase()) {
-        const conflictingUsers = await sql`
-          SELECT id
-          FROM users
-          WHERE LOWER(email) = ${updatedEmail}
-            AND id != ${user.id}
-          LIMIT 1
-        `;
+        const conflictingUsers = await query<RowDataPacket[]>(
+          `SELECT id
+           FROM users
+           WHERE LOWER(email) = ?
+             AND id != ?
+           LIMIT 1`,
+          [updatedEmail, user.id]
+        );
         if (conflictingUsers.length > 0) {
           return NextResponse.json(
             { success: false, error: "That email address is already associated with another account." },
@@ -126,16 +137,17 @@ export async function PUT(request: Request) {
     const updatedPhone = phone !== undefined && typeof phone === "string" ? phone.trim() : user.phone;
     const updatedImage = image !== undefined ? image : user.image;
 
-    await sql`
-      UPDATE users
-      SET name = ${updatedName},
-          phone = ${updatedPhone},
-          email = ${updatedEmail},
-          image = ${updatedImage},
-          password_hash = ${passwordHash},
-          updated_at = ${now}
-      WHERE id = ${user.id}
-    `;
+    await execute(
+      `UPDATE users
+       SET name = ?,
+           phone = ?,
+           email = ?,
+           image = ?,
+           password_hash = ?,
+           updated_at = NOW(3)
+       WHERE id = ?`,
+      [updatedName, updatedPhone, updatedEmail, updatedImage, passwordHash, user.id]
+    );
 
     return NextResponse.json({
       success: true,
@@ -150,6 +162,12 @@ export async function PUT(request: Request) {
       },
     });
   } catch (error: any) {
+    if (error?.code === "ER_DUP_ENTRY" || error?.errno === 1062) {
+      return NextResponse.json(
+        { success: false, error: "That email address is already associated with another account." },
+        { status: 409 }
+      );
+    }
     console.error("Profile update error:", error);
     return NextResponse.json({ success: false, error: error.message || "Failed to update profile" }, { status: 500 });
   }

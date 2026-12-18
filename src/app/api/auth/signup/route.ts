@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { hashPassword, signUserToken, isSecureRequest } from "@/lib/auth/jwt";
 import { sendCustomerRegistrationEmail } from "@/lib/email";
 
@@ -56,10 +57,11 @@ export async function POST(request: Request) {
     const cleanName = name.trim();
     const cleanPhone = (phone || "").trim();
 
-    // 2. Check if user already exists in Neon PostgreSQL
-    const existing = await sql`
-      SELECT id FROM users WHERE LOWER(email) = ${cleanEmail} LIMIT 1
-    `;
+    // 2. Check if user already exists in MariaDB
+    const existing = await query<RowDataPacket[]>(
+      `SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1`,
+      [cleanEmail]
+    );
     if (existing && existing.length > 0) {
       return NextResponse.json(
         { success: false, error: "An account with this email already exists. Please sign in." },
@@ -67,15 +69,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Create user in Neon PostgreSQL
+    // 3. Create user in MariaDB
     const userId = "usr-" + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
     const passwordHash = await hashPassword(password);
-    const now = new Date().toISOString();
 
-    await sql`
-      INSERT INTO users (id, name, email, phone, password_hash, role, created_at, updated_at)
-      VALUES (${userId}, ${cleanName}, ${cleanEmail}, ${cleanPhone}, ${passwordHash}, 'customer', ${now}, ${now})
-    `;
+    await execute(
+      `INSERT INTO users (id, name, email, phone, password_hash, role, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'customer', NOW(3), NOW(3))`,
+      [userId, cleanName, cleanEmail, cleanPhone, passwordHash]
+    );
 
     // Dispatch welcome email asynchronously via Resend
     sendCustomerRegistrationEmail({
@@ -121,6 +123,12 @@ export async function POST(request: Request) {
 
     return response;
   } catch (error: any) {
+    if (error?.code === "ER_DUP_ENTRY" || error?.errno === 1062) {
+      return NextResponse.json(
+        { success: false, error: "An account with this email already exists. Please sign in." },
+        { status: 409 }
+      );
+    }
     console.error("Signup error:", error);
     return NextResponse.json(
       { success: false, error: error.message || "Failed to create account" },

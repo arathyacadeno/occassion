@@ -190,13 +190,14 @@ export async function requireAdminAuth(request: Request): Promise<AdminAuthResul
   }
 
   try {
-    const { sql } = await import("@/lib/db/neon");
-    const rows = await sql`
-      SELECT id, name, email, role
-      FROM users
-      WHERE id = ${user.userId}
-      LIMIT 1
-    `;
+    const { query } = await import("@/lib/db/mysql");
+    const rows = await query<import("mysql2").RowDataPacket[]>(
+      `SELECT id, name, email, role
+       FROM users
+       WHERE id = ?
+       LIMIT 1`,
+      [user.userId]
+    );
 
     if (!rows || rows.length === 0) {
       return {
