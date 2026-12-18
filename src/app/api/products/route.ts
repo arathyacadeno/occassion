@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
 import { getAuthenticatedUser, requireAdminAuth } from "@/lib/auth/jwt";
 import { ensureCategoryRecord, revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
 
     const addParam = (val: any) => {
       params.push(val);
-      return `$${params.length}`;
+      return "?";
     };
 
     // Customer vs Admin visibility rule:
@@ -68,15 +69,8 @@ export async function GET(request: Request) {
       const catWithPrefix = `cat-${cleanCat}`;
       const catWithPrefixSingular = `cat-${cleanSingular}`;
       const catWithPrefixPlural = `cat-${cleanPlural}`;
-      const p1 = addParam(category);
-      const p2 = addParam(cleanCat);
-      const p3 = addParam(catWithPrefix);
-      const p4 = addParam(cleanSingular);
-      const p5 = addParam(cleanPlural);
-      const p6 = addParam(catWithPrefixSingular);
-      const p7 = addParam(catWithPrefixPlural);
       whereClauses.push(
-        `(c.slug = ${p1} OR c.slug = ${p2} OR c.slug = ${p4} OR c.slug = ${p5} OR p.category_id = ${p1} OR p.category_id = ${p2} OR p.category_id = ${p3} OR p.category_id = ${p4} OR p.category_id = ${p5} OR p.category_id = ${p6} OR p.category_id = ${p7})`
+        `(c.slug = ${addParam(category)} OR c.slug = ${addParam(cleanCat)} OR c.slug = ${addParam(cleanSingular)} OR c.slug = ${addParam(cleanPlural)} OR p.category_id = ${addParam(category)} OR p.category_id = ${addParam(cleanCat)} OR p.category_id = ${addParam(catWithPrefix)} OR p.category_id = ${addParam(cleanSingular)} OR p.category_id = ${addParam(cleanPlural)} OR p.category_id = ${addParam(catWithPrefixSingular)} OR p.category_id = ${addParam(catWithPrefixPlural)})`
       );
     }
 
@@ -151,19 +145,19 @@ export async function GET(request: Request) {
 
     // Count total matching items
     const countSql = `
-      SELECT COUNT(*)::int as total
+      SELECT COUNT(*) AS total
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
       LEFT JOIN occasions o ON p.occasion_id = o.id
       ${whereSql}
     `;
-    const countRows = await sql.query(countSql, [...params]);
+    const countRows = await query<(RowDataPacket & { total: number | string })[]>(countSql, [...params]);
     const total = Number(countRows[0]?.total || 0);
 
     // Fetch paginated products
-    const limitPlaceholder = addParam(limit);
-    const offsetPlaceholder = addParam(offset);
+    const limitPlaceholder = addParam(Number(limit));
+    const offsetPlaceholder = addParam(Number(offset));
 
     const querySql = `
       SELECT
@@ -174,9 +168,9 @@ export async function GET(request: Request) {
         p.seo_title, p.seo_description, p.attributes, p.addon_category,
         p.category_id, p.flower_type_id, p.occasion_id,
         p.display_order,
-        c.name as category_name, c.slug as category_slug,
-        ft.name as flower_type_name, ft.slug as flower_type_slug,
-        o.name as occasion_name, o.slug as occasion_slug
+        c.name AS category_name, c.slug AS category_slug,
+        ft.name AS flower_type_name, ft.slug AS flower_type_slug,
+        o.name AS occasion_name, o.slug AS occasion_slug
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
@@ -186,7 +180,7 @@ export async function GET(request: Request) {
       LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
     `;
 
-    const rawRows = await sql.query(querySql, params);
+    const rawRows = await query<RowDataPacket[]>(querySql, params);
 
     const products = (rawRows || []).map((r: any) => {
       let parsedImages: string[] = [];
@@ -351,7 +345,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Valid product price is required" }, { status: 400 });
     }
 
-    const now = new Date().toISOString();
+    const now = new Date().toISOString().slice(0, 23).replace("T", " ");
 
     // Generate unique slug
     let cleanSlug = slug
@@ -360,8 +354,11 @@ export async function POST(request: Request) {
 
     if (!cleanSlug) cleanSlug = "product-" + Date.now();
 
-    // Ensure slug uniqueness in Neon
-    const existingSlug = await sql`SELECT id FROM products WHERE slug = ${cleanSlug} LIMIT 1`;
+    // Ensure slug uniqueness in MariaDB
+    const existingSlug = await query<RowDataPacket[]>(
+      "SELECT id FROM products WHERE slug = ? LIMIT 1",
+      [cleanSlug]
+    );
     if (existingSlug && existingSlug.length > 0) {
       cleanSlug = `${cleanSlug}-${Date.now().toString().slice(-4)}`;
     }
@@ -369,7 +366,10 @@ export async function POST(request: Request) {
     const id = body.id || `prod-${cleanSlug}`;
 
     // Prevent duplicate product records by checking existing ID
-    const existingProductById = await sql`SELECT id, name FROM products WHERE id = ${id} LIMIT 1`;
+    const existingProductById = await query<(RowDataPacket & { id: string; name: string })[]>(
+      "SELECT id, name FROM products WHERE id = ? LIMIT 1",
+      [id]
+    );
     if (existingProductById && existingProductById.length > 0) {
       return NextResponse.json({
         success: false,
@@ -404,30 +404,62 @@ export async function POST(request: Request) {
       image: imageArray[0],
     }) || categoryId || "cat-flower-bouquet";
 
-    await sql`
-      INSERT INTO products (
-        id, name, slug, description, instructions, short_description, images, price, discount_price,
-        stock, low_stock_threshold, sku, category_id, flower_type_id, occasion_id,
-        featured, active, rating, reviews_count, delivery_info,
-        offers, includes, badge, type, status, tags, seo_title, seo_description,
-        attributes, addon_category, created_at, updated_at
-      ) VALUES (
-        ${id}, ${name.trim()}, ${cleanSlug}, ${description || ""}, ${instructions || ""}, ${shortDescription || ""},
-        ${JSON.stringify(imageArray)}, ${numPrice}, ${originalPrice ? Number(originalPrice) : null},
-        ${stock !== undefined ? Number(stock) : 45}, ${lowStockThreshold !== undefined ? Number(lowStockThreshold) : 5},
-        ${sku || `SKU-${id.toUpperCase()}`}, ${resolvedCategoryId}, ${flowerTypeId || "ft-mixed-flowers"},
-        ${occasionId || "occ-birthday"}, ${featured ? 1 : 0}, ${active !== undefined ? (active ? 1 : 0) : 1},
-        5.0, 1, ${deliveryInfo || ""},
-        ${JSON.stringify(Array.isArray(offers) ? offers : [])},
-        ${JSON.stringify(Array.isArray(includes) ? includes : [])},
-        ${badge || null}, ${inferredType}, ${status || "published"},
-        ${JSON.stringify(Array.isArray(tags) ? tags : [])},
-        ${seoTitle || ""}, ${seoDescription || ""},
-        ${JSON.stringify(typeof attributes === "object" && attributes !== null ? attributes : {})},
-        ${finalAddonCategory},
-        ${now}, ${now}
-      )
-    `;
+    await execute(
+      `INSERT INTO products (
+         id, name, slug, description, instructions, short_description, images, price, discount_price,
+         stock, low_stock_threshold, sku, category_id, flower_type_id, occasion_id,
+         featured, active, rating, reviews_count, delivery_info,
+         offers, includes, badge, type, status, tags, seo_title, seo_description,
+         attributes, addon_category, created_at, updated_at
+       ) VALUES (
+         ?, ?, ?, ?, ?, ?,
+         ?, ?, ?,
+         ?, ?,
+         ?, ?, ?,
+         ?, ?, ?,
+         5.0, 1, ?,
+         ?,
+         ?,
+         ?, ?, ?,
+         ?,
+         ?, ?,
+         ?,
+         ?,
+         ?, ?
+       )`,
+      [
+        id,
+        name.trim(),
+        cleanSlug,
+        description || "",
+        instructions || "",
+        shortDescription || "",
+        JSON.stringify(imageArray),
+        numPrice,
+        originalPrice ? Number(originalPrice) : null,
+        stock !== undefined ? Number(stock) : 45,
+        lowStockThreshold !== undefined ? Number(lowStockThreshold) : 5,
+        sku || `SKU-${id.toUpperCase()}`,
+        resolvedCategoryId,
+        flowerTypeId || "ft-mixed-flowers",
+        occasionId || "occ-birthday",
+        featured ? 1 : 0,
+        active !== undefined ? (active ? 1 : 0) : 1,
+        deliveryInfo || "",
+        JSON.stringify(Array.isArray(offers) ? offers : []),
+        JSON.stringify(Array.isArray(includes) ? includes : []),
+        badge || null,
+        inferredType,
+        status || "published",
+        JSON.stringify(Array.isArray(tags) ? tags : []),
+        seoTitle || "",
+        seoDescription || "",
+        JSON.stringify(typeof attributes === "object" && attributes !== null ? attributes : {}),
+        finalAddonCategory,
+        now,
+        now,
+      ]
+    );
 
     try {
       revalidatePath(`/flower/${cleanSlug}`);
@@ -469,20 +501,24 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, error: "Missing or invalid orders array" }, { status: 400 });
     }
 
-    const now = new Date().toISOString();
-
+    const updates: { targetId: string; orderNum: number }[] = [];
     for (const item of orders) {
       if (!item) continue;
       const targetId = item.id || item.productId || item.slug;
       const orderNum = item.display_order ?? item.displayOrder ?? item.order;
       if (targetId && orderNum !== undefined && !isNaN(Number(orderNum))) {
-        await sql`
-          UPDATE products
-          SET display_order = ${Number(orderNum)}, updated_at = ${now}
-          WHERE id = ${String(targetId)} OR slug = ${String(targetId)}
-        `;
+        updates.push({ targetId: String(targetId), orderNum: Number(orderNum) });
       }
     }
+
+    await withTransaction(async (conn) => {
+      for (const u of updates) {
+        await conn.execute(
+          "UPDATE products SET display_order = ?, updated_at = NOW(3) WHERE id = ? OR slug = ?",
+          [u.orderNum, u.targetId, u.targetId]
+        );
+      }
+    });
 
     return NextResponse.json({
       success: true,
