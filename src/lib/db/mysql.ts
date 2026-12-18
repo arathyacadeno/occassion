@@ -67,12 +67,23 @@ function isDatabaseError(err: unknown): boolean {
 }
 
 function sanitizeDbError(err: unknown, context: string): Error {
-  const anyErr = err as { code?: string } | null;
-  const codePart =
+  const anyErr = err as { code?: unknown; errno?: unknown } | null;
+  const code =
     typeof anyErr?.code === "string" && anyErr.code.trim()
-      ? ` (${anyErr.code.trim()})`
-      : "";
-  return new Error(`${context}${codePart}`);
+      ? anyErr.code.trim()
+      : undefined;
+  const errno =
+    typeof anyErr?.errno === "number" && Number.isFinite(anyErr.errno)
+      ? anyErr.errno
+      : undefined;
+  const codePart = code ? ` (${code})` : "";
+  const sanitized = new Error(`${context}${codePart}`) as Error & {
+    code?: string;
+    errno?: number;
+  };
+  if (code !== undefined) sanitized.code = code;
+  if (errno !== undefined) sanitized.errno = errno;
+  return sanitized;
 }
 
 export class AdvisoryLockTimeoutError extends Error {
