@@ -1,8 +1,9 @@
 import React from "react";
 import { redirect, notFound } from "next/navigation";
 import { Metadata } from "next";
+import type { RowDataPacket } from "mysql2/promise";
 import CategoryPage from "@/components/CategoryPage";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
 import { Product } from "@/data/catalog";
 import { SITE_URL, getBreadcrumbSchema } from "@/lib/seo";
 import { getCategoryFilterTabs } from "@/lib/categoryTabs";
@@ -19,7 +20,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const canonicalUrl = `${SITE_URL}/category/${encodeURIComponent(slug)}`;
 
   try {
-    const cats = await sql`SELECT * FROM categories WHERE slug = ${slug} OR id = ${slug} OR id = ${`cat-${slug}`} LIMIT 1`;
+    const cats = await query<RowDataPacket[]>(
+      "SELECT * FROM categories WHERE slug = ? OR id = ? OR id = ? LIMIT 1",
+      [slug, slug, `cat-${slug}`]
+    );
     const category = cats[0];
 
     if (!category) {
@@ -81,32 +85,36 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
 
   let category: any = null;
   try {
-    const cats = await sql`SELECT * FROM categories WHERE slug = ${cleanSlug} OR id = ${cleanSlug} OR id = ${`cat-${cleanSlug}`} LIMIT 1`;
+    const cats = await query<RowDataPacket[]>(
+      "SELECT * FROM categories WHERE slug = ? OR id = ? OR id = ? LIMIT 1",
+      [cleanSlug, cleanSlug, `cat-${cleanSlug}`]
+    );
     category = cats[0];
   } catch (e) {
-    console.error("Neon category page lookup error:", e);
+    console.error("MariaDB category page lookup error:", e);
   }
 
   const catId = category?.id || `cat-${cleanSlug}`;
   const catName = category?.name || cleanSlug.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
   const catDesc = category?.description || `Explore handcrafted ${catName} curated with fresh blooms and boutique designs.`;
 
-  // Query products belonging to this category (primary or additionalCategoryIds) from Neon PostgreSQL
+  // Query products belonging to this category (primary or additionalCategoryIds) from MariaDB
   let rawProducts: any[] = [];
   try {
     const slugPattern = `%${cleanSlug}%`;
-    const candidateRows = await sql`
-      SELECT p.* FROM products p
-      WHERE (
-        p.category_id = ${catId}
-        OR p.category_id = ${cleanSlug}
-        OR p.category_id = ${`cat-${cleanSlug}`}
-        OR (p.attributes IS NOT NULL AND p.attributes ILIKE ${slugPattern})
-      )
-        AND p.active = 1
-        AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-      ORDER BY p.featured DESC, p.created_at DESC
-    `;
+    const candidateRows = await query<RowDataPacket[]>(
+      `SELECT p.* FROM products p
+       WHERE (
+         p.category_id = ?
+         OR p.category_id = ?
+         OR p.category_id = ?
+         OR (p.attributes IS NOT NULL AND LOWER(p.attributes) LIKE LOWER(?))
+       )
+         AND p.active = 1
+         AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+       ORDER BY p.featured DESC, p.created_at DESC`,
+      [catId, cleanSlug, `cat-${cleanSlug}`, slugPattern]
+    );
 
     const matchKeys = new Set([
       catId.toLowerCase(),
@@ -127,7 +135,7 @@ export default async function DynamicCategoryPage({ params }: PageProps) {
       return false;
     });
   } catch (e) {
-    console.error("Neon category products query error:", e);
+    console.error("MariaDB category products query error:", e);
   }
 
   if (!category && (!rawProducts || rawProducts.length === 0)) {

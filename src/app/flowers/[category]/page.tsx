@@ -1,9 +1,10 @@
 import React from "react";
 import { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
+import type { RowDataPacket } from "mysql2/promise";
 import CategoryPage from "@/components/CategoryPage";
 import { getCategoryInfo, CATEGORIES_DATA } from "@/data/flowerProducts";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
 import { mapDbToProduct } from "@/lib/getProduct";
 
 export const dynamic = "force-dynamic";
@@ -185,13 +186,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   let dbName = "";
   let dbDesc = "";
   try {
-    const rows = await sql`
-      SELECT name, description, image, is_active FROM flower_types 
-      WHERE slug = ${flowerConfig.slug} 
-         OR slug = ${category.toLowerCase().trim()} 
-         OR id = ${flowerConfig.id}
-      LIMIT 1
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT name, description, image, is_active FROM flower_types
+       WHERE slug = ?
+          OR slug = ?
+          OR id = ?
+       LIMIT 1`,
+      [flowerConfig.slug, category.toLowerCase().trim(), flowerConfig.id]
+    );
     if (rows && rows.length > 0) {
       if (Number(rows[0].is_active) === 0 || rows[0].is_active === false) {
         return {
@@ -266,14 +268,15 @@ export default async function FlowerTypeCategoryPage({ params, searchParams }: P
   // 1. Check DB for flower type
   let dbFlower: any = null;
   try {
-    const fRows = await sql`
-      SELECT * FROM flower_types 
-      WHERE slug = ${flowerConfig.slug}
-         OR slug = ${normalizedCategory}
-         OR id = ${flowerConfig.id}
-         OR id = ${"ft-" + normalizedCategory}
-      LIMIT 1
-    `;
+    const fRows = await query<RowDataPacket[]>(
+      `SELECT * FROM flower_types
+       WHERE slug = ?
+          OR slug = ?
+          OR id = ?
+          OR id = ?
+       LIMIT 1`,
+      [flowerConfig.slug, normalizedCategory, flowerConfig.id, "ft-" + normalizedCategory]
+    );
     if (fRows && fRows.length > 0) {
       dbFlower = fRows[0];
       if (Number(dbFlower.is_active) === 0 || dbFlower.is_active === false) {
@@ -286,39 +289,39 @@ export default async function FlowerTypeCategoryPage({ params, searchParams }: P
 
   const info = getCategoryInfo(category);
 
-  // 2. Query Neon PostgreSQL for flower bouquets and baskets
+  // 2. Query MariaDB for flower bouquets and baskets
   let dbProducts: any[] = [];
   let isFetchError = false;
   try {
-    const rawRows = await sql`
-      SELECT p.*, c.name as category_name, c.slug as category_slug, ft.slug as flower_slug, ft.name as flower_name
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-      WHERE p.active = 1
-        AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-        -- Must be a flower bouquet or flower basket
-        AND (
-          p.category_id IN ('cat-flower-bouquet', 'cat-flower-basket', 'flower-bouquet', 'flower-basket')
-          OR (p.type IS NOT NULL AND p.type IN ('flower', 'bouquet', 'basket'))
-          OR c.slug IN ('flower-bouquet', 'flower-basket')
-        )
-        -- Strictly exclude non-flower items, cakes, add-ons, table decor, and wreaths
-        AND (p.category_id IS NULL OR p.category_id NOT IN ('cat-cakes', 'cat-addons', 'cat-table-decor', 'cat-wreath'))
-        AND (p.type IS NULL OR p.type NOT IN ('cake', 'addon', 'table-decor', 'wreath'))
-        AND p.name NOT ILIKE '%cake%'
-        AND p.id NOT LIKE 'addon-%'
-        AND p.id NOT LIKE 'occ-%'
-        AND p.id NOT LIKE 'table-%'
-        AND p.id NOT LIKE 'wreath-%'
-        AND p.id NOT IN ('flower-11', 'flower-12')
-        AND p.name NOT ILIKE '%altar%'
-        AND p.name NOT ILIKE '%church%'
-        AND p.name NOT ILIKE '%aisle%'
-        AND p.name NOT ILIKE '%pew%'
-        AND p.name NOT ILIKE '%runner%'
-      ORDER BY p.featured DESC, p.created_at DESC
-    `;
+    const rawRows = await query<RowDataPacket[]>(
+      `SELECT p.*, c.name AS category_name, c.slug AS category_slug, ft.slug AS flower_slug, ft.name AS flower_name
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.id
+       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+       WHERE p.active = 1
+         AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+         -- Must be a flower bouquet or flower basket
+         AND (
+           p.category_id IN ('cat-flower-bouquet', 'cat-flower-basket', 'flower-bouquet', 'flower-basket')
+           OR (p.type IS NOT NULL AND p.type IN ('flower', 'bouquet', 'basket'))
+           OR c.slug IN ('flower-bouquet', 'flower-basket')
+         )
+         -- Strictly exclude non-flower items, cakes, add-ons, table decor, and wreaths
+         AND (p.category_id IS NULL OR p.category_id NOT IN ('cat-cakes', 'cat-addons', 'cat-table-decor', 'cat-wreath'))
+         AND (p.type IS NULL OR p.type NOT IN ('cake', 'addon', 'table-decor', 'wreath'))
+         AND LOWER(p.name) NOT LIKE '%cake%'
+         AND p.id NOT LIKE 'addon-%'
+         AND p.id NOT LIKE 'occ-%'
+         AND p.id NOT LIKE 'table-%'
+         AND p.id NOT LIKE 'wreath-%'
+         AND p.id NOT IN ('flower-11', 'flower-12')
+         AND LOWER(p.name) NOT LIKE '%altar%'
+         AND LOWER(p.name) NOT LIKE '%church%'
+         AND LOWER(p.name) NOT LIKE '%aisle%'
+         AND LOWER(p.name) NOT LIKE '%pew%'
+         AND LOWER(p.name) NOT LIKE '%runner%'
+       ORDER BY p.featured DESC, p.created_at DESC`
+    );
 
     // Filter products strictly matching this flower type (including multi-flower arrangements)
     const matchingRows = (rawRows || []).filter((row: any) => matchesFlower(row, flowerConfig));

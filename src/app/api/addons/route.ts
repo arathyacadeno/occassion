@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 import { ADDON_PRODUCTS, AddonProduct } from "@/data/addons";
 
 export const dynamic = "force-dynamic";
@@ -104,37 +105,37 @@ export async function GET() {
     let mainRows: any[] = [];
     try {
       const [addonRes, mainRes] = await Promise.all([
-        sql`
-          SELECT p.id, p.name, p.slug, p.price, p.discount_price, p.images, p.type,
-                 p.addon_category, p.category_id, p.active, p.status, p.description, p.created_at,
-                 c.name as category_name, c.slug as category_slug
-          FROM products p
-          LEFT JOIN categories c ON p.category_id = c.id
-          WHERE (
-            p.category_id = 'cat-addons'
-            OR p.category_id = 'addons'
-            OR LOWER(COALESCE(c.slug, '')) = 'addons'
-            OR LOWER(COALESCE(c.name, '')) = 'add-ons'
-            OR LOWER(COALESCE(c.name, '')) = 'addons'
-            OR p.id LIKE 'addon-%'
-            OR p.slug LIKE 'addon-%'
-          )
-          AND p.active = 1
-          AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-          ORDER BY p.created_at DESC
-        `,
-        sql`
-          SELECT id, slug, name, price, images, active, status
-          FROM products
-          WHERE id NOT LIKE 'addon-%'
-            AND (slug IS NULL OR slug NOT LIKE 'addon-%')
-            AND (category_id IS NULL OR category_id != 'cat-addons')
-        `,
+        query<RowDataPacket[]>(
+          `SELECT p.id, p.name, p.slug, p.price, p.discount_price, p.images, p.type,
+                  p.addon_category, p.category_id, p.active, p.status, p.description, p.created_at,
+                  c.name AS category_name, c.slug AS category_slug
+           FROM products p
+           LEFT JOIN categories c ON p.category_id = c.id
+           WHERE (
+             p.category_id = 'cat-addons'
+             OR p.category_id = 'addons'
+             OR LOWER(COALESCE(c.slug, '')) = 'addons'
+             OR LOWER(COALESCE(c.name, '')) = 'add-ons'
+             OR LOWER(COALESCE(c.name, '')) = 'addons'
+             OR p.id LIKE 'addon-%'
+             OR p.slug LIKE 'addon-%'
+           )
+           AND p.active = 1
+           AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+           ORDER BY p.created_at DESC`
+        ),
+        query<RowDataPacket[]>(
+          `SELECT id, slug, name, price, images, active, status
+           FROM products
+           WHERE id NOT LIKE 'addon-%'
+             AND (slug IS NULL OR slug NOT LIKE 'addon-%')
+             AND (category_id IS NULL OR category_id != 'cat-addons')`
+        ),
       ]);
       dbRows = addonRes || [];
       mainRows = mainRes || [];
     } catch (dbError) {
-      console.error("Neon addons query error:", dbError);
+      console.error("MariaDB addons query error:", dbError);
     }
 
     const mainById = new Map<string, any>();
