@@ -447,33 +447,36 @@ export async function getOrderEmailDataFromDb(
   const cleanOrderId = String(orderId || "").trim().replace(/^#+/, "");
   if (!cleanOrderId) return null;
 
-  const { sql } = await import("./db/neon");
+  const { query } = await import("./db/mysql");
 
-  const orderRows = await sql`
-    SELECT * FROM orders
-    WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
-    LIMIT 1
-  `;
+  const orderRows = await query<import("mysql2").RowDataPacket[]>(
+    `SELECT * FROM orders
+     WHERE id = ? OR id = ?
+     LIMIT 1`,
+    [cleanOrderId, `#${cleanOrderId}`]
+  );
 
   if (!orderRows || orderRows.length === 0) {
     return null;
   }
 
   const order: any = orderRows[0];
-  const orderItems = await sql`
-    SELECT * FROM order_items
-    WHERE order_id = ${order.id}
-    ORDER BY id ASC
-  `;
+  const orderItems = await query<import("mysql2").RowDataPacket[]>(
+    `SELECT * FROM order_items
+     WHERE order_id = ?
+     ORDER BY id ASC`,
+    [order.id]
+  );
 
   let registeredUser: any = null;
   if (order.user_id) {
     try {
-      const userRows = await sql`
-        SELECT name, email, phone FROM users
-        WHERE id = ${order.user_id}
-        LIMIT 1
-      `;
+      const userRows = await query<import("mysql2").RowDataPacket[]>(
+        `SELECT name, email, phone FROM users
+         WHERE id = ?
+         LIMIT 1`,
+        [order.user_id]
+      );
       registeredUser = userRows?.[0] || null;
     } catch (userErr: any) {
       console.warn(
@@ -761,38 +764,26 @@ async function recordOrderEmailLog(entry: {
   errorMessage?: string;
 }) {
   try {
-    const { sql } = await import("./db/neon");
-    if (!orderEmailLogsTableReady) {
-      await sql`
-        CREATE TABLE IF NOT EXISTS order_email_logs (
-          id SERIAL PRIMARY KEY,
-          order_id TEXT NOT NULL,
-          event_type TEXT NOT NULL,
-          order_status TEXT NOT NULL,
-          recipient_email TEXT,
-          delivery_status TEXT NOT NULL,
-          provider_message_id TEXT,
-          error_message TEXT,
-          created_at TIMESTAMPTZ DEFAULT NOW()
-        )
-      `;
-      orderEmailLogsTableReady = true;
-    }
+    const { execute } = await import("./db/mysql");
+    orderEmailLogsTableReady = true;
 
-    await sql`
-      INSERT INTO order_email_logs (
+    await execute(
+      `INSERT INTO order_email_logs (
         order_id, event_type, order_status, recipient_email,
         delivery_status, provider_message_id, error_message
       ) VALUES (
-        ${entry.orderId},
-        ${entry.eventType},
-        ${entry.orderStatus},
-        ${entry.recipientEmail || ""},
-        ${entry.deliveryStatus},
-        ${entry.messageId || null},
-        ${entry.errorMessage || null}
-      )
-    `;
+        ?, ?, ?, ?, ?, ?, ?
+      )`,
+      [
+        entry.orderId,
+        entry.eventType,
+        entry.orderStatus,
+        entry.recipientEmail || "",
+        entry.deliveryStatus,
+        entry.messageId || null,
+        entry.errorMessage || null,
+      ]
+    );
   } catch (logErr: any) {
     console.warn("[Order Email Log] Could not persist email log row:", logErr?.message || logErr);
   }

@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
+import type { RowDataPacket } from "mysql2/promise";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
 
 export const dynamic = "force-dynamic";
 
@@ -108,15 +109,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Dynamic product routes from Neon DB or catalog
+  // Dynamic product routes from MariaDB or catalog fallback
   const productRoutes: MetadataRoute.Sitemap = [];
   try {
-    const dbProducts = await sql`
-      SELECT p.id, p.slug, p.category_id, c.slug as category_slug, p.updated_at
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-    `;
+    const dbProducts = await query<
+      (RowDataPacket & {
+        id: string;
+        slug: string | null;
+        category_id: string | null;
+        category_slug: string | null;
+        updated_at: Date | string | null;
+      })[]
+    >(
+      `SELECT p.id, p.slug, p.category_id, c.slug AS category_slug, p.updated_at
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.id
+       WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')`
+    );
 
     if (dbProducts && dbProducts.length > 0) {
       for (const p of dbProducts) {

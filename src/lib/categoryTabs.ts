@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 
 export interface CategoryFilterTabItem {
   id: string;
@@ -66,23 +67,24 @@ export async function getCategoryFilterTabs(rawSlug: string) {
   const catIdPlural = `cat-${pluralSlug}`;
 
   try {
-    const rows = await sql`
-      SELECT id, tab_id, label, description, keywords, display_order, active 
-      FROM category_filter_tabs 
-      WHERE (
-        category_slug = ${cleanSlug} OR
-        category_slug = ${singularSlug} OR
-        category_slug = ${pluralSlug} OR
-        category_slug = ${rawSlug} OR
-        category_id = ${cleanSlug} OR
-        category_id = ${catId} OR
-        category_id = ${catIdSingular} OR
-        category_id = ${catIdPlural} OR
-        category_id = ${rawSlug}
-      )
-        AND active = 1
-      ORDER BY display_order ASC, created_at ASC
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT id, tab_id, label, description, keywords, display_order, active
+       FROM category_filter_tabs
+       WHERE (
+         category_slug = ? OR
+         category_slug = ? OR
+         category_slug = ? OR
+         category_slug = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ?
+       )
+         AND active = 1
+       ORDER BY display_order ASC, created_at ASC`,
+      [cleanSlug, singularSlug, pluralSlug, rawSlug, cleanSlug, catId, catIdSingular, catIdPlural, rawSlug]
+    );
 
     if (rows && rows.length > 0) {
       return rows

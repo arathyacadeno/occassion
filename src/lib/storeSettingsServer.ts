@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 
 export interface StoreBrandingSettings {
   store_name: string;
@@ -18,16 +19,16 @@ const DEFAULT_BRANDING: StoreBrandingSettings = {
 };
 
 /**
- * Fetches live store branding & contact details from Neon store_settings (single source of truth).
+ * Fetches live store branding & contact details from MariaDB store_settings (single source of truth).
  */
 export const getStoreBrandingSettings = cache(async (): Promise<StoreBrandingSettings> => {
   try {
-    const rows = await sql`
-      SELECT key, value FROM store_settings
-      WHERE key IN ('store_name', 'store_address', 'store_phone', 'store_email', 'store_favicon')
-    `;
+    const rows = await query<(RowDataPacket & { key: string; value: string })[]>(
+      "SELECT `key`, value FROM store_settings WHERE `key` IN (?, ?, ?, ?, ?)",
+      ["store_name", "store_address", "store_phone", "store_email", "store_favicon"]
+    );
     const result: StoreBrandingSettings = { ...DEFAULT_BRANDING };
-    for (const row of (rows || []) as { key: string; value: string }[]) {
+    for (const row of rows || []) {
       const val = typeof row.value === "string" ? row.value.trim() : "";
       if (!val) continue;
       if (row.key === "store_favicon" && val === "/favicon.ico") continue;
@@ -42,7 +43,7 @@ export const getStoreBrandingSettings = cache(async (): Promise<StoreBrandingSet
 });
 
 /**
- * Fetches the active browser favicon URL from Neon store_settings (single source of truth).
+ * Fetches the active browser favicon URL from MariaDB store_settings (single source of truth).
  */
 export const getStoreFaviconUrl = cache(async (): Promise<string> => {
   const branding = await getStoreBrandingSettings();

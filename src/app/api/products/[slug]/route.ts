@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { sql } from "@/lib/db/neon";
-import { getAuthenticatedUser, requireAdminAuth } from "@/lib/auth/jwt";
+import type { RowDataPacket } from "mysql2/promise";
+import { query, execute } from "@/lib/db/mysql";
+import { requireAdminAuth } from "@/lib/auth/jwt";
 import { ADDON_PRODUCTS } from "@/data/addons";
 import { ensureCategoryRecord, revalidateStorefrontCategoryPaths } from "@/lib/categories/server";
 
@@ -13,44 +14,46 @@ export async function GET(
     const { slug } = await params;
 
     let product: any = null;
-    let rows = await sql`
-      SELECT
-        p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
-        p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
-        p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
-        p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
-        p.category_id, p.flower_type_id, p.occasion_id,
-        p.display_order,
-        c.name as category_name, c.slug as category_slug,
-        ft.name as flower_type_name, ft.slug as flower_type_slug,
-        o.name as occasion_name, o.slug as occasion_slug
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-      LEFT JOIN occasions o ON p.occasion_id = o.id
-      WHERE p.id = ${slug}
-      LIMIT 1
-    `;
+    let rows = await query<RowDataPacket[]>(
+      `SELECT
+         p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
+         p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
+         p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
+         p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
+         p.category_id, p.flower_type_id, p.occasion_id,
+         p.display_order,
+         c.name AS category_name, c.slug AS category_slug,
+         ft.name AS flower_type_name, ft.slug AS flower_type_slug,
+         o.name AS occasion_name, o.slug AS occasion_slug
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.id
+       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+       LEFT JOIN occasions o ON p.occasion_id = o.id
+       WHERE p.id = ?
+       LIMIT 1`,
+      [slug]
+    );
 
     if (!rows || rows.length === 0) {
-      rows = await sql`
-        SELECT
-          p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
-          p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
-          p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
-          p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
-          p.category_id, p.flower_type_id, p.occasion_id,
-          p.display_order,
-          c.name as category_name, c.slug as category_slug,
-          ft.name as flower_type_name, ft.slug as flower_type_slug,
-          o.name as occasion_name, o.slug as occasion_slug
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-        LEFT JOIN occasions o ON p.occasion_id = o.id
-        WHERE p.slug = ${slug}
-        LIMIT 1
-      `;
+      rows = await query<RowDataPacket[]>(
+        `SELECT
+           p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
+           p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
+           p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
+           p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
+           p.category_id, p.flower_type_id, p.occasion_id,
+           p.display_order,
+           c.name AS category_name, c.slug AS category_slug,
+           ft.name AS flower_type_name, ft.slug AS flower_type_slug,
+           o.name AS occasion_name, o.slug AS occasion_slug
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+         LEFT JOIN occasions o ON p.occasion_id = o.id
+         WHERE p.slug = ?
+         LIMIT 1`,
+        [slug]
+      );
     }
 
     if (rows && rows.length > 0) {
@@ -59,23 +62,24 @@ export async function GET(
 
     if (!product && typeof slug === "string" && slug.startsWith("addon-")) {
       const stripped = slug.replace(/^addon-/, "");
-      const strippedRows = await sql`
-        SELECT
-          p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
-          p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
-          p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
-          p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
-          p.category_id, p.flower_type_id, p.occasion_id,
-          c.name as category_name, c.slug as category_slug,
-          ft.name as flower_type_name, ft.slug as flower_type_slug,
-          o.name as occasion_name, o.slug as occasion_slug
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-        LEFT JOIN occasions o ON p.occasion_id = o.id
-        WHERE p.slug = ${stripped} OR p.id = ${stripped}
-        LIMIT 1
-      `;
+      const strippedRows = await query<RowDataPacket[]>(
+        `SELECT
+           p.id, p.name, p.slug, p.description, p.instructions, p.short_description, p.images, p.price, p.discount_price,
+           p.stock, p.low_stock_threshold, p.sku, p.featured, p.active, p.rating, p.reviews_count,
+           p.delivery_info, p.offers, p.includes, p.badge, p.created_at, p.updated_at,
+           p.type, p.status, p.tags, p.seo_title, p.seo_description, p.attributes, p.addon_category,
+           p.category_id, p.flower_type_id, p.occasion_id,
+           c.name AS category_name, c.slug AS category_slug,
+           ft.name AS flower_type_name, ft.slug AS flower_type_slug,
+           o.name AS occasion_name, o.slug AS occasion_slug
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+         LEFT JOIN occasions o ON p.occasion_id = o.id
+         WHERE p.slug = ? OR p.id = ?
+         LIMIT 1`,
+        [stripped, stripped]
+      );
       if (strippedRows && strippedRows.length > 0) {
         product = strippedRows[0];
       }
@@ -244,12 +248,18 @@ export async function PUT(
 
     const { slug } = await params;
     const body = await request.json();
-    const now = new Date().toISOString();
+    const now = new Date().toISOString().slice(0, 23).replace("T", " ");
 
     const targetId = body.id || slug;
-    let existingProducts = await sql`SELECT * FROM products WHERE id = ${targetId} LIMIT 1`;
+    let existingProducts = await query<RowDataPacket[]>(
+      "SELECT * FROM products WHERE id = ? LIMIT 1",
+      [targetId]
+    );
     if (!existingProducts || existingProducts.length === 0) {
-      existingProducts = await sql`SELECT * FROM products WHERE slug = ${slug} LIMIT 1`;
+      existingProducts = await query<RowDataPacket[]>(
+        "SELECT * FROM products WHERE slug = ? LIMIT 1",
+        [slug]
+      );
     }
     if (!existingProducts || existingProducts.length === 0) {
       return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
@@ -257,11 +267,11 @@ export async function PUT(
     const product = existingProducts[0];
 
     const values: any[] = [now];
-    const updates: string[] = ["updated_at = $1"];
+    const updates: string[] = ["updated_at = ?"];
 
     const addParam = (val: any) => {
       values.push(val);
-      return `$${values.length}`;
+      return "?";
     };
 
     if (body.name !== undefined) {
@@ -270,7 +280,10 @@ export async function PUT(
     if (body.slug !== undefined) {
       const newSlug = body.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
       if (newSlug && newSlug !== product.slug) {
-        const existing = await sql`SELECT id FROM products WHERE slug = ${newSlug} AND id != ${product.id} LIMIT 1`;
+        const existing = await query<RowDataPacket[]>(
+          "SELECT id FROM products WHERE slug = ? AND id != ? LIMIT 1",
+          [newSlug, product.id]
+        );
         if (existing && existing.length > 0) {
           return NextResponse.json({ success: false, error: "Product slug already in use" }, { status: 400 });
         }
@@ -377,7 +390,10 @@ export async function PUT(
     }
 
     const idPlaceholder = addParam(product.id);
-    await sql.query(`UPDATE products SET ${updates.join(", ")} WHERE id = ${idPlaceholder}`, values);
+    await execute(
+      `UPDATE products SET ${updates.join(", ")} WHERE id = ${idPlaceholder}`,
+      values
+    );
 
     // Keep any paired addon-* product row synchronized with main product name, price, images & visibility
     if (!String(product.id || "").startsWith("addon-") && product.category_id !== "cat-addons") {
@@ -404,19 +420,31 @@ export async function PUT(
               : product.images;
           const syncedActive = body.active !== undefined ? (body.active ? 1 : 0) : product.active;
           const syncedStatus = body.status !== undefined ? body.status : product.status;
+          const keyPlaceholders = candidateKeys.map(() => "?").join(", ");
 
-          await sql`
-            UPDATE products
-            SET name = ${syncedName},
-                price = ${syncedPrice},
-                discount_price = ${syncedDiscount},
-                images = ${syncedImages},
-                active = ${syncedActive},
-                status = ${syncedStatus},
-                updated_at = ${now}
-            WHERE (id = ANY(${candidateKeys}) OR slug = ANY(${candidateKeys}))
-              AND (id LIKE 'addon-%' OR category_id = 'cat-addons')
-          `;
+          await execute(
+            `UPDATE products
+             SET name = ?,
+                 price = ?,
+                 discount_price = ?,
+                 images = ?,
+                 active = ?,
+                 status = ?,
+                 updated_at = ?
+             WHERE (id IN (${keyPlaceholders}) OR slug IN (${keyPlaceholders}))
+               AND (id LIKE 'addon-%' OR category_id = 'cat-addons')`,
+            [
+              syncedName,
+              syncedPrice,
+              syncedDiscount,
+              syncedImages,
+              syncedActive,
+              syncedStatus,
+              now,
+              ...candidateKeys,
+              ...candidateKeys,
+            ]
+          );
         }
       } catch (syncErr) {
         console.warn("Addon mirror sync warning:", syncErr);
@@ -465,9 +493,15 @@ export async function DELETE(
     }
 
     const { slug } = await params;
-    let existingProducts = await sql`SELECT id, name FROM products WHERE id = ${slug} LIMIT 1`;
+    let existingProducts = await query<(RowDataPacket & { id: string; name: string })[]>(
+      "SELECT id, name FROM products WHERE id = ? LIMIT 1",
+      [slug]
+    );
     if (!existingProducts || existingProducts.length === 0) {
-      existingProducts = await sql`SELECT id, name FROM products WHERE slug = ${slug} LIMIT 1`;
+      existingProducts = await query<(RowDataPacket & { id: string; name: string })[]>(
+        "SELECT id, name FROM products WHERE slug = ? LIMIT 1",
+        [slug]
+      );
     }
     if (!existingProducts || existingProducts.length === 0) {
       return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
@@ -475,16 +509,21 @@ export async function DELETE(
     const product = existingProducts[0];
 
     // Check if product is referenced in any customer orders
-    const orderCountRes = await sql`SELECT count(*)::int as count FROM order_items WHERE product_id = ${product.id}`;
-    const hasOrders = (orderCountRes[0]?.count || 0) > 0;
+    const orderCountRes = await query<(RowDataPacket & { count: number | string })[]>(
+      "SELECT COUNT(*) AS count FROM order_items WHERE product_id = ?",
+      [product.id]
+    );
+    const hasOrders = Number(orderCountRes[0]?.count || 0) > 0;
 
     const { searchParams } = new URL(request.url);
     const forceHardDelete = searchParams.get("force") === "true";
 
     if (hasOrders && !forceHardDelete) {
       // Soft-delete / Archive product to protect order history integrity
-      const now = new Date().toISOString();
-      await sql`UPDATE products SET active = 0, status = 'archived', updated_at = ${now} WHERE id = ${product.id}`;
+      await execute(
+        "UPDATE products SET active = 0, status = 'archived', updated_at = NOW(3) WHERE id = ?",
+        [product.id]
+      );
       return NextResponse.json({
         success: true,
         archived: true,
@@ -493,7 +532,7 @@ export async function DELETE(
     }
 
     // Hard delete if never ordered
-    await sql`DELETE FROM products WHERE id = ${product.id}`;
+    await execute("DELETE FROM products WHERE id = ?", [product.id]);
 
     return NextResponse.json({
       success: true,

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { uploadBufferToCloudinary, getCloudinaryClient } from "@/lib/cloudinary";
 
@@ -51,13 +52,13 @@ export async function GET(request: Request) {
     const folder = searchParams.get("folder") || "all";
     const hideSideViews = searchParams.get("sideViews") === "false";
 
-    let query = "SELECT * FROM media";
+    let sqlText = "SELECT * FROM media";
     const whereClauses: string[] = [];
     const params: any[] = [];
 
     const addParam = (val: any) => {
       params.push(val);
-      return `$${params.length}`;
+      return "?";
     };
 
     if (folder && folder !== "all") {
@@ -94,12 +95,12 @@ export async function GET(request: Request) {
     }
 
     if (whereClauses.length > 0) {
-      query += ` WHERE ${whereClauses.join(" AND ")}`;
+      sqlText += ` WHERE ${whereClauses.join(" AND ")}`;
     }
 
-    query += " ORDER BY created_at DESC LIMIT 200";
+    sqlText += " ORDER BY created_at DESC LIMIT 200";
 
-    const mediaRows = await sql.query(query, params);
+    const mediaRows = await query<RowDataPacket[]>(sqlText, params);
 
     // Filter out any broken local paths that do not exist on disk
     const validMediaRows: any[] = [];
@@ -112,16 +113,16 @@ export async function GET(request: Request) {
       const exists = fs.existsSync(localFile);
       if (!exists) {
         try {
-          await sql`DELETE FROM media WHERE id = ${m.id}`;
+          await execute(`DELETE FROM media WHERE id = ?`, [m.id]);
         } catch {}
       } else {
         validMediaRows.push(m);
       }
     }
 
-    // Check image references in products & categories from Neon PostgreSQL
-    const products = await sql`SELECT id, name, images FROM products`;
-    const categories = await sql`SELECT id, name, image FROM categories`;
+    // Check image references in products & categories from MariaDB
+    const products = await query<RowDataPacket[]>(`SELECT id, name, images FROM products`);
+    const categories = await query<RowDataPacket[]>(`SELECT id, name, image FROM categories`);
 
     const enrichedMedia = validMediaRows.map((m: any) => {
       const referencedIn: string[] = [];
@@ -246,15 +247,22 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
 
     try {
-      await sql`
-        INSERT INTO media (id, url, public_id, filename, format, size, width, height, folder, created_at)
-        VALUES (
-          ${mediaId}, ${cloudinaryUrl}, ${cldResult.public_id}, ${safeName},
-          ${cldResult.format || ext.replace(".", "")}, ${cldResult.bytes || rawBuffer.length},
-          ${cldResult.width || 800}, ${cldResult.height || 800}, ${folderName}, ${now}
-        )
-        ON CONFLICT (id) DO NOTHING
-      `;
+      await execute(
+        `INSERT IGNORE INTO media (id, url, public_id, filename, format, size, width, height, folder, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          mediaId,
+          cloudinaryUrl,
+          cldResult.public_id,
+          safeName,
+          cldResult.format || ext.replace(".", ""),
+          cldResult.bytes || rawBuffer.length,
+          cldResult.width || 800,
+          cldResult.height || 800,
+          folderName,
+          now,
+        ]
+      );
     } catch (dbErr) {
       console.warn("Media record DB insert warning:", dbErr);
     }
@@ -300,10 +308,10 @@ export async function DELETE(request: Request) {
 
     let mediaItem: any = null;
     if (mediaId) {
-      const rows = await sql`SELECT * FROM media WHERE id = ${mediaId} LIMIT 1`;
+      const rows = await query<RowDataPacket[]>(`SELECT * FROM media WHERE id = ? LIMIT 1`, [mediaId]);
       mediaItem = rows[0];
     } else if (publicId) {
-      const rows = await sql`SELECT * FROM media WHERE public_id = ${publicId} LIMIT 1`;
+      const rows = await query<RowDataPacket[]>(`SELECT * FROM media WHERE public_id = ? LIMIT 1`, [publicId]);
       mediaItem = rows[0];
     }
 
@@ -312,8 +320,8 @@ export async function DELETE(request: Request) {
     }
 
     // Check usage references in products and categories
-    const products = await sql`SELECT id, name, images FROM products`;
-    const categories = await sql`SELECT id, name, image FROM categories`;
+    const products = await query<RowDataPacket[]>(`SELECT id, name, images FROM products`);
+    const categories = await query<RowDataPacket[]>(`SELECT id, name, image FROM categories`);
 
     const references: string[] = [];
     for (const p of products || []) {
@@ -361,8 +369,8 @@ export async function DELETE(request: Request) {
       }
     }
 
-    // Delete from Neon PostgreSQL
-    await sql`DELETE FROM media WHERE id = ${mediaItem.id}`;
+    // Delete from MariaDB
+    await execute(`DELETE FROM media WHERE id = ?`, [mediaItem.id]);
 
     return NextResponse.json({
       success: true,

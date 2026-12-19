@@ -9,7 +9,7 @@ import { useCheckout, CompletedOrder } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { ADDON_PRODUCTS } from "@/data/addons";
-import { resolveOrderItemRole } from "@/lib/orderItemRole";
+import { resolveOrderItemRole, sortOrderItemsMainFirst } from "@/lib/orderItemRole";
 import {
   Sparkles,
   Phone,
@@ -134,11 +134,14 @@ export default function ThankYouPage() {
         .then((data) => {
           if (data && data.success && data.order) {
             const o = data.order;
-            const firstItem = o.items?.[0];
-            const totalQty = Array.isArray(o.items)
-              ? o.items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0)
+            const sortedRawItems = sortOrderItemsMainFirst<any>(
+              Array.isArray(o.items) ? o.items : []
+            );
+            const firstItem = sortedRawItems[0];
+            const totalQty = sortedRawItems.length
+              ? sortedRawItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0)
               : 1;
-            const mappedItems = (Array.isArray(o.items) ? o.items : []).map(
+            const mappedItems = sortedRawItems.map(
               (item: any, index: number) => {
                 let catalogImages: string[] = [];
                 try {
@@ -533,7 +536,7 @@ export default function ThankYouPage() {
                   <span className={styles.infoRowLabel}>Products</span>
                   <div className={styles.orderItemsList}>
                     {activeOrder.items?.length ? (
-                      activeOrder.items.map((item, index) => {
+                      sortOrderItemsMainFirst(activeOrder.items).map((item, index) => {
                         const quantity = Number(item.quantity) || 1;
                         const unitPrice = Number(item.price) || 0;
                         const itemTotal =

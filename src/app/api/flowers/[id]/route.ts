@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -19,16 +20,17 @@ export async function GET(
     const { id } = await params;
     const cleanId = (id || "").trim();
 
-    const rows = await sql`
-      SELECT 
+    const rows = await query<RowDataPacket[]>(
+      `SELECT
         ft.*,
-        COUNT(p.id)::int as product_count
-      FROM flower_types ft
-      LEFT JOIN products p ON (p.flower_type_id = ft.id OR p.flower_type_id = ft.slug)
-      WHERE ft.id = ${cleanId} OR ft.slug = ${cleanId}
-      GROUP BY ft.id
-      LIMIT 1
-    `;
+        COUNT(p.id) as product_count
+       FROM flower_types ft
+       LEFT JOIN products p ON (p.flower_type_id = ft.id OR p.flower_type_id = ft.slug)
+       WHERE ft.id = ? OR ft.slug = ?
+       GROUP BY ft.id
+       LIMIT 1`,
+      [cleanId, cleanId]
+    );
 
     if (!rows || rows.length === 0) {
       return NextResponse.json(
@@ -74,9 +76,10 @@ export async function PUT(
     const { id } = await params;
     const cleanId = (id || "").trim();
 
-    const existingRows = await sql`
-      SELECT * FROM flower_types WHERE id = ${cleanId} OR slug = ${cleanId} LIMIT 1
-    `;
+    const existingRows = await query<RowDataPacket[]>(
+      `SELECT * FROM flower_types WHERE id = ? OR slug = ? LIMIT 1`,
+      [cleanId, cleanId]
+    );
 
     if (!existingRows || existingRows.length === 0) {
       return NextResponse.json(
@@ -105,11 +108,12 @@ export async function PUT(
 
     // Check slug collision with other records
     if (newSlug !== current.slug) {
-      const collision = await sql`
-        SELECT id FROM flower_types 
-        WHERE (slug = ${newSlug} OR id = ${"ft-" + newSlug}) AND id != ${current.id} 
-        LIMIT 1
-      `;
+      const collision = await query<RowDataPacket[]>(
+        `SELECT id FROM flower_types
+         WHERE (slug = ? OR id = ?) AND id != ?
+         LIMIT 1`,
+        [newSlug, "ft-" + newSlug, current.id]
+      );
       if (collision && collision.length > 0) {
         return NextResponse.json(
           { success: false, error: `Slug '${newSlug}' is already in use by another flower type.` },
@@ -125,29 +129,37 @@ export async function PUT(
       : current.is_active;
     const newOrder = display_order !== undefined ? Number(display_order) : current.display_order;
 
-    await sql`
-      UPDATE flower_types
-      SET 
-        name = ${newName},
-        slug = ${newSlug},
-        image = ${newImage},
-        description = ${newDescription},
-        is_active = ${newActive},
-        display_order = ${newOrder},
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${current.id}
-    `;
+    const updatedRows = await withTransaction(async (conn) => {
+      await conn.execute(
+        `UPDATE flower_types
+         SET
+           name = ?,
+           slug = ?,
+           image = ?,
+           description = ?,
+           is_active = ?,
+           display_order = ?,
+           updated_at = CURRENT_TIMESTAMP(3)
+         WHERE id = ?`,
+        [newName, newSlug, newImage, newDescription, newActive, newOrder, current.id]
+      );
 
-    // If slug changed, cascade update to products.flower_type_id if it referenced old slug/id
-    if (newSlug !== current.slug) {
-      await sql`
-        UPDATE products
-        SET flower_type_id = ${current.id}
-        WHERE flower_type_id = ${current.slug}
-      `;
-    }
+      // If slug changed, cascade update to products.flower_type_id if it referenced old slug/id
+      if (newSlug !== current.slug) {
+        await conn.execute(
+          `UPDATE products
+           SET flower_type_id = ?
+           WHERE flower_type_id = ?`,
+          [current.id, current.slug]
+        );
+      }
 
-    const updatedRows = await sql`SELECT * FROM flower_types WHERE id = ${current.id}`;
+      const [rows] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM flower_types WHERE id = ?`,
+        [current.id]
+      );
+      return rows;
+    });
 
     return NextResponse.json(
       {
@@ -183,9 +195,10 @@ export async function DELETE(
     const { id } = await params;
     const cleanId = (id || "").trim();
 
-    const existingRows = await sql`
-      SELECT * FROM flower_types WHERE id = ${cleanId} OR slug = ${cleanId} LIMIT 1
-    `;
+    const existingRows = await query<RowDataPacket[]>(
+      `SELECT * FROM flower_types WHERE id = ? OR slug = ? LIMIT 1`,
+      [cleanId, cleanId]
+    );
 
     if (!existingRows || existingRows.length === 0) {
       return NextResponse.json(
@@ -200,11 +213,12 @@ export async function DELETE(
 
     // Product Relationship Validation:
     // Check if any products are assigned to this flower type
-    const productCheck = await sql`
-      SELECT id, name FROM products 
-      WHERE flower_type_id = ${current.id} OR flower_type_id = ${current.slug}
-      LIMIT 10
-    `;
+    const productCheck = await query<RowDataPacket[]>(
+      `SELECT id, name FROM products
+       WHERE flower_type_id = ? OR flower_type_id = ?
+       LIMIT 10`,
+      [current.id, current.slug]
+    );
 
     const linkedCount = productCheck.length;
     if (linkedCount > 0 && !force) {
@@ -223,14 +237,18 @@ export async function DELETE(
 
     // If forced deletion, unlink products first
     if (linkedCount > 0 && force) {
-      await sql`
-        UPDATE products 
-        SET flower_type_id = NULL 
-        WHERE flower_type_id = ${current.id} OR flower_type_id = ${current.slug}
-      `;
+      await withTransaction(async (conn) => {
+        await conn.execute(
+          `UPDATE products
+           SET flower_type_id = NULL
+           WHERE flower_type_id = ? OR flower_type_id = ?`,
+          [current.id, current.slug]
+        );
+        await conn.execute(`DELETE FROM flower_types WHERE id = ?`, [current.id]);
+      });
+    } else {
+      await execute(`DELETE FROM flower_types WHERE id = ?`, [current.id]);
     }
-
-    await sql`DELETE FROM flower_types WHERE id = ${current.id}`;
 
     return NextResponse.json(
       {

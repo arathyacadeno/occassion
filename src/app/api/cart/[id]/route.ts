@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function PUT(
@@ -20,14 +21,15 @@ export async function PUT(
       return NextResponse.json({ success: false, error: "Valid quantity is required" }, { status: 400 });
     }
 
-    // Check item ownership and product stock in Neon
-    const items = await sql`
-      SELECT ci.id, ci.product_id, p.stock, p.name
-      FROM cart_items ci
-      JOIN products p ON ci.product_id = p.id
-      WHERE ci.id = ${id} AND ci.user_id = ${auth.userId}
-      LIMIT 1
-    `;
+    // Check item ownership and product stock in MariaDB
+    const items = await query<RowDataPacket[]>(
+      `SELECT ci.id, ci.product_id, p.stock, p.name
+       FROM cart_items ci
+       JOIN products p ON ci.product_id = p.id
+       WHERE ci.id = ? AND ci.user_id = ?
+       LIMIT 1`,
+      [id, auth.userId]
+    );
     const item = items[0];
 
     if (!item) {
@@ -35,7 +37,7 @@ export async function PUT(
     }
 
     if (quantity === 0) {
-      await sql`DELETE FROM cart_items WHERE id = ${id} AND user_id = ${auth.userId}`;
+      await execute(`DELETE FROM cart_items WHERE id = ? AND user_id = ?`, [id, auth.userId]);
       return NextResponse.json({ success: true, message: "Item removed from cart" });
     }
 
@@ -47,12 +49,12 @@ export async function PUT(
       );
     }
 
-    const now = new Date().toISOString();
-    await sql`
-      UPDATE cart_items
-      SET quantity = ${quantity}, updated_at = ${now}
-      WHERE id = ${id} AND user_id = ${auth.userId}
-    `;
+    await execute(
+      `UPDATE cart_items
+       SET quantity = ?, updated_at = NOW(3)
+       WHERE id = ? AND user_id = ?`,
+      [quantity, id, auth.userId]
+    );
 
     return NextResponse.json({ success: true, message: "Cart updated successfully", quantity });
   } catch (error: any) {
@@ -72,7 +74,7 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    await sql`DELETE FROM cart_items WHERE id = ${id} AND user_id = ${auth.userId}`;
+    await execute(`DELETE FROM cart_items WHERE id = ? AND user_id = ?`, [id, auth.userId]);
 
     return NextResponse.json({ success: true, message: "Item removed from cart" });
   } catch (error: any) {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import path from "path";
 import { requireAdminAuth } from "@/lib/auth/jwt";
-import { sql } from "@/lib/db/neon";
+import { execute } from "@/lib/db/mysql";
 import { uploadBufferToCloudinary, getSanitizedCloudinaryConfig } from "@/lib/cloudinary";
 
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".svg", ".gif", ".avif"];
@@ -190,17 +190,24 @@ export async function POST(request: Request) {
     const mediaId = `med-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
 
-    // Record to Neon PostgreSQL media database with Cloudinary secure URL
+    // Record to MariaDB media database with Cloudinary secure URL
     try {
-      await sql`
-        INSERT INTO media (id, url, public_id, filename, format, size, width, height, folder, created_at)
-        VALUES (
-          ${mediaId}, ${cloudinaryUrl}, ${cldResult.public_id}, ${safeName},
-          ${cldResult.format || ext.replace(".", "")}, ${cldResult.bytes || rawBuffer.length},
-          ${cldResult.width || 800}, ${cldResult.height || 800}, ${folderName}, ${now}
-        )
-        ON CONFLICT (id) DO NOTHING
-      `;
+      await execute(
+        `INSERT IGNORE INTO media (id, url, public_id, filename, format, size, width, height, folder, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          mediaId,
+          cloudinaryUrl,
+          cldResult.public_id,
+          safeName,
+          cldResult.format || ext.replace(".", ""),
+          cldResult.bytes || rawBuffer.length,
+          cldResult.width || 800,
+          cldResult.height || 800,
+          folderName,
+          now,
+        ]
+      );
     } catch (dbErr) {
       console.warn("Media record DB insert warning:", dbErr);
     }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { sql } from "@/lib/db/neon";
+import { query, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { resolveContactSettings } from "@/lib/contactSettings";
 
@@ -14,8 +15,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
-    const rows = await sql`SELECT key, value FROM store_settings`;
-    const settingsRows = (rows || []) as { key: string; value: string }[];
+    const rows = await query<RowDataPacket[]>(`SELECT \`key\`, value FROM store_settings`);
+    const settingsRows = (rows || []) as unknown as { key: string; value: string }[];
 
     const settings: Record<string, string> = {
       store_name: "Occasions",
@@ -72,16 +73,19 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    // Write to Neon PostgreSQL as single source of truth
-    for (const [key, value] of Object.entries(settings)) {
-      if (typeof value === "string") {
-        await sql`
-          INSERT INTO store_settings (key, value)
-          VALUES (${key}, ${value})
-          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-        `;
+    // Write to MariaDB as single source of truth
+    await withTransaction(async (conn) => {
+      for (const [key, value] of Object.entries(settings)) {
+        if (typeof value === "string") {
+          await conn.execute(
+            `INSERT INTO store_settings (\`key\`, value)
+             VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+            [key, value]
+          );
+        }
       }
-    }
+    });
 
     try {
       revalidatePath("/", "layout");

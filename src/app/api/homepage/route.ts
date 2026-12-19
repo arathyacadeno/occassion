@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const banners = await sql`
-      SELECT * FROM homepage_banners 
-      WHERE active = 1 
-      ORDER BY display_order ASC, created_at DESC
-    `;
-    const rawSections = await sql`
-      SELECT * FROM homepage_sections 
-      WHERE active = 1 
-      ORDER BY display_order ASC
-    `;
+    const banners = await query<RowDataPacket[]>(
+      `SELECT * FROM homepage_banners
+       WHERE active = 1
+       ORDER BY display_order ASC, created_at DESC`
+    );
+    const rawSections = await query<RowDataPacket[]>(
+      `SELECT * FROM homepage_sections
+       WHERE active = 1
+       ORDER BY display_order ASC`
+    );
 
     const sections = [];
     for (const s of rawSections || []) {
@@ -29,16 +30,19 @@ export async function GET() {
         pIds = s.product_ids;
       }
 
+      const cleanIds = pIds.map((id) => String(id).trim()).filter(Boolean);
       let sectionProducts: any[] = [];
-      if (pIds.length > 0) {
+      if (cleanIds.length > 0) {
         try {
-          const prods = await sql`
-            SELECT p.*, c.name as category_name, c.slug as category_slug
-            FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id
-            WHERE (p.id = ANY(${pIds}) OR p.slug = ANY(${pIds}) OR p.name = ANY(${pIds}))
-              AND p.active = 1
-          `;
+          const placeholders = cleanIds.map(() => "?").join(", ");
+          const prods = await query<RowDataPacket[]>(
+            `SELECT p.*, c.name as category_name, c.slug as category_slug
+             FROM products p
+             LEFT JOIN categories c ON p.category_id = c.id
+             WHERE (p.id IN (${placeholders}) OR p.slug IN (${placeholders}) OR p.name IN (${placeholders}))
+               AND p.active = 1`,
+            [...cleanIds, ...cleanIds, ...cleanIds]
+          );
 
           sectionProducts = prods.map((r: any) => {
             let parsedImages: string[] = [];

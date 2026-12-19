@@ -1,5 +1,6 @@
 import { CATALOG_PRODUCTS } from "../data/catalog";
-import { sql } from "./db/neon";
+import { query, execute } from "./db/mysql";
+import type { RowDataPacket } from "mysql2";
 
 let lastSyncTimestamp = 0;
 const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
@@ -12,7 +13,7 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
   lastSyncTimestamp = nowMs;
 
   try {
-    const existingRows = await sql`SELECT id, slug FROM products`;
+    const existingRows = await query<RowDataPacket[]>(`SELECT id, slug FROM products`);
     const existingIds = new Set(existingRows.map((r: any) => r.id));
     const existingSlugs = new Set(existingRows.map((r: any) => (r.slug || "").toLowerCase()));
 
@@ -24,7 +25,6 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
       return 0;
     }
 
-    const now = new Date().toISOString();
     let insertedCount = 0;
 
     for (const p of toInsert) {
@@ -108,49 +108,49 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
           : "Same-day Calicut express delivery available");
 
       try {
-        await sql`
-          INSERT INTO products (
+        const res = await execute(
+          `INSERT IGNORE INTO products (
             id, name, slug, description, instructions, images, price, discount_price,
             stock, low_stock_threshold, sku, category_id, flower_type_id, occasion_id,
             featured, active, rating, reviews_count, delivery_info,
             offers, includes, badge, type, status, tags, seo_title, seo_description,
             attributes, addon_category, created_at, updated_at
           ) VALUES (
-            ${p.id},
-            ${p.name},
-            ${p.slug},
-            ${p.description || ""},
-            ${instructions},
-            ${JSON.stringify(allImages)},
-            ${Number(p.price) || 999},
-            ${p.originalPrice ? Number(p.originalPrice) : null},
-            ${p.stock !== undefined ? Number(p.stock) : 45},
-            5,
-            ${sku},
-            ${categoryId},
-            ${flowerTypeId},
-            ${"occ-birthday"},
-            ${p.badge ? 1 : 0},
-            1,
-            ${Number(p.rating) || 4.9},
-            ${Number(p.reviewsCount) || 20},
-            ${deliveryInfo},
-            ${JSON.stringify(p.offers || [])},
-            ${JSON.stringify(p.includes || [])},
-            ${p.badge || null},
-            ${type},
-            ${"published"},
-            ${JSON.stringify([])},
-            ${p.name},
-            ${p.description || ""},
-            ${JSON.stringify({})},
-            ${p.id.startsWith("addon-") ? "Chocolates" : null},
-            ${now},
-            ${now}
-          )
-          ON CONFLICT (id) DO NOTHING
-        `;
-        insertedCount++;
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), NOW(3)
+          )`,
+          [
+            p.id,
+            p.name,
+            p.slug,
+            p.description || "",
+            instructions,
+            JSON.stringify(allImages),
+            Number(p.price) || 999,
+            p.originalPrice ? Number(p.originalPrice) : null,
+            p.stock !== undefined ? Number(p.stock) : 45,
+            sku,
+            categoryId,
+            flowerTypeId,
+            "occ-birthday",
+            p.badge ? 1 : 0,
+            Number(p.rating) || 4.9,
+            Number(p.reviewsCount) || 20,
+            deliveryInfo,
+            JSON.stringify(p.offers || []),
+            JSON.stringify(p.includes || []),
+            p.badge || null,
+            type,
+            "published",
+            JSON.stringify([]),
+            p.name,
+            p.description || "",
+            JSON.stringify({}),
+            p.id.startsWith("addon-") ? "Chocolates" : null,
+          ]
+        );
+        if (res.affectedRows > 0) {
+          insertedCount++;
+        }
       } catch (insertErr) {
         console.error(`Error syncing product ${p.id}:`, insertErr);
       }
@@ -158,7 +158,7 @@ export async function syncMissingCatalogProducts(force = false): Promise<number>
 
     return insertedCount;
   } catch (error) {
-    console.error("Failed to sync catalog products with Neon:", error);
+    console.error("Failed to sync catalog products with MariaDB:", error);
     return 0;
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import {
   deduplicateUserAddressRows,
@@ -16,17 +17,18 @@ export async function GET(request: Request) {
 
     let addresses: any[] = [];
 
-    // 1. Fetch from Neon Postgres and deduplicate any duplicate saved addresses
-    const neonRows = await sql`
-      SELECT
+    // 1. Fetch from MariaDB and deduplicate any duplicate saved addresses
+    const addressRows = await query<RowDataPacket[]>(
+      `SELECT
         id, full_name, phone, house, street, area, city, state, pin_code,
         latitude, longitude, type, is_default, created_at, updated_at
-      FROM addresses
-      WHERE user_id = ${auth.userId}
-      ORDER BY is_default DESC, updated_at DESC
-    `;
-    if (neonRows && neonRows.length > 0) {
-      addresses = await deduplicateUserAddressRows(auth.userId, neonRows);
+       FROM addresses
+       WHERE user_id = ?
+       ORDER BY is_default DESC, updated_at DESC`,
+      [auth.userId]
+    );
+    if (addressRows && addressRows.length > 0) {
+      addresses = await deduplicateUserAddressRows(auth.userId, addressRows);
     }
 
     return NextResponse.json({ success: true, addresses });

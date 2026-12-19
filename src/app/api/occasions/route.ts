@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -124,38 +125,27 @@ let schemaEnsured = false;
 async function ensureOccasionsSchema() {
   if (schemaEnsured) return;
   try {
-    await sql`
-      CREATE TABLE IF NOT EXISTS occasions (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        slug TEXT UNIQUE NOT NULL
-      );
-    `;
-    await sql`ALTER TABLE occasions ADD COLUMN IF NOT EXISTS image TEXT;`;
-    await sql`ALTER TABLE occasions ADD COLUMN IF NOT EXISTS href TEXT;`;
-    await sql`ALTER TABLE occasions ADD COLUMN IF NOT EXISTS whatsapp_message TEXT;`;
-    await sql`ALTER TABLE occasions ADD COLUMN IF NOT EXISTS active INT DEFAULT 1;`;
-    await sql`ALTER TABLE occasions ADD COLUMN IF NOT EXISTS display_order INT DEFAULT 0;`;
-
     // Only seed initial default occasions ONCE if the table is completely empty!
     // Never re-seed or upsert on startup, otherwise deleted occasions will keep coming back!
-    const countRows = await sql`SELECT count(*)::int as count FROM occasions`;
+    const countRows = await query<RowDataPacket[]>(`SELECT COUNT(*) as count FROM occasions`);
     const count = Number(countRows[0]?.count || 0);
     if (count === 0) {
       for (const o of ALL_OCCASIONS) {
-        await sql`
-          INSERT INTO occasions (id, name, slug, image, href, whatsapp_message, active, display_order)
-          VALUES (${o.id}, ${o.name}, ${o.slug}, ${o.image}, ${o.href}, ${o.whatsapp_message}, ${o.active}, ${o.display_order});
-        `;
+        await execute(
+          `INSERT INTO occasions (id, name, slug, image, href, whatsapp_message, active, display_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [o.id, o.name, o.slug, o.image, o.href, o.whatsapp_message, o.active, o.display_order]
+        );
       }
     } else {
       // Migrate any legacy local paths to Cloudinary URLs
       for (const def of ALL_OCCASIONS) {
-        await sql`
-          UPDATE occasions
-          SET image = ${def.image}
-          WHERE slug = ${def.slug} AND (image LIKE '/images/occasion-%' OR image IS NULL OR image = '');
-        `;
+        await execute(
+          `UPDATE occasions
+           SET image = ?
+           WHERE slug = ? AND (image LIKE '/images/occasion-%' OR image IS NULL OR image = '')`,
+          [def.image, def.slug]
+        );
       }
     }
     schemaEnsured = true;
@@ -167,7 +157,7 @@ async function ensureOccasionsSchema() {
 export async function GET() {
   try {
     await ensureOccasionsSchema();
-    const rows = await sql`SELECT * FROM occasions ORDER BY display_order ASC, name ASC`;
+    const rows = await query<RowDataPacket[]>(`SELECT * FROM occasions ORDER BY display_order ASC, name ASC`);
     const mappedRows = (rows || []).map((r: any) => {
       let img = r.image;
       if (!img || img.startsWith("/images/occasion-")) {
@@ -223,18 +213,19 @@ export async function POST(request: Request) {
     const cleanActive = active === 0 || active === false ? 0 : 1;
     const cleanOrder = Number(display_order ?? displayOrder) || 0;
 
-    await sql`
-      INSERT INTO occasions (id, name, slug, image, href, whatsapp_message, active, display_order)
-      VALUES (${cleanId}, ${cleanName}, ${cleanSlug}, ${cleanImage}, ${cleanHref}, ${cleanWhatsapp}, ${cleanActive}, ${cleanOrder})
-      ON CONFLICT (id) DO UPDATE SET
-        name = EXCLUDED.name,
-        slug = EXCLUDED.slug,
-        image = EXCLUDED.image,
-        href = EXCLUDED.href,
-        whatsapp_message = EXCLUDED.whatsapp_message,
-        active = EXCLUDED.active,
-        display_order = EXCLUDED.display_order;
-    `;
+    await execute(
+      `INSERT INTO occasions (id, name, slug, image, href, whatsapp_message, active, display_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name),
+         slug = VALUES(slug),
+         image = VALUES(image),
+         href = VALUES(href),
+         whatsapp_message = VALUES(whatsapp_message),
+         active = VALUES(active),
+         display_order = VALUES(display_order)`,
+      [cleanId, cleanName, cleanSlug, cleanImage, cleanHref, cleanWhatsapp, cleanActive, cleanOrder]
+    );
 
     return NextResponse.json({
       success: true,
@@ -276,18 +267,28 @@ export async function PUT(request: Request) {
     const cleanOrder = Number(display_order ?? displayOrder) || 0;
     const cleanWhatsapp = (whatsapp_message ?? whatsappMessage ?? "").trim();
 
-    await sql`
-      UPDATE occasions
-      SET 
-        name = ${cleanName},
-        slug = ${cleanSlug},
-        image = ${image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png"},
-        href = ${href || `/flower-bouquets?occasion=${cleanSlug}`},
-        whatsapp_message = ${cleanWhatsapp},
-        active = ${cleanActive},
-        display_order = ${cleanOrder}
-      WHERE id = ${id};
-    `;
+    await execute(
+      `UPDATE occasions
+       SET
+         name = ?,
+         slug = ?,
+         image = ?,
+         href = ?,
+         whatsapp_message = ?,
+         active = ?,
+         display_order = ?
+       WHERE id = ?`,
+      [
+        cleanName,
+        cleanSlug,
+        image || "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647420/occasions/branding/occasion-birthday.png",
+        href || `/flower-bouquets?occasion=${cleanSlug}`,
+        cleanWhatsapp,
+        cleanActive,
+        cleanOrder,
+        id,
+      ]
+    );
 
     return NextResponse.json({
       success: true,
@@ -313,7 +314,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ success: false, error: "Occasion ID is required" }, { status: 400 });
     }
 
-    await sql`DELETE FROM occasions WHERE id = ${id}`;
+    await execute(`DELETE FROM occasions WHERE id = ?`, [id]);
 
     return NextResponse.json({ success: true, message: "Occasion deleted successfully" });
   } catch (error: any) {

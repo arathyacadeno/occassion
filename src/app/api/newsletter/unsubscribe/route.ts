@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { verifyUnsubscribeToken } from "@/lib/campaignEmail";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +26,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const sub = await sql`
-      SELECT email, is_active FROM newsletter_subscribers WHERE email = ${email.toLowerCase().trim()} LIMIT 1;
-    `;
+    const sub = await query<RowDataPacket[]>(
+      `SELECT email, is_active FROM newsletter_subscribers WHERE email = ? LIMIT 1`,
+      [email.toLowerCase().trim()]
+    );
 
     return NextResponse.json({
       success: true,
       email,
-      isActive: sub.length > 0 ? sub[0].is_active : false,
+      isActive: sub.length > 0 ? Boolean(sub[0].is_active) : false,
     });
   } catch (err: any) {
     console.error("GET /api/newsletter/unsubscribe error:", err);
@@ -61,11 +63,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await sql`
-      UPDATE newsletter_subscribers 
-      SET is_active = FALSE, unsubscribed_at = NOW() 
-      WHERE email = ${email};
-    `;
+    await execute(
+      `UPDATE newsletter_subscribers
+       SET is_active = 0, unsubscribed_at = NOW(3)
+       WHERE email = ?`,
+      [email]
+    );
 
     return NextResponse.json({
       success: true,

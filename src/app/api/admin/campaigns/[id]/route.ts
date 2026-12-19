@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { syncCampaignCoupon, removeCampaignCoupon } from "@/lib/campaignEmail";
 
@@ -21,21 +22,23 @@ export async function GET(
       return NextResponse.json({ success: false, error: "Invalid campaign ID" }, { status: 400 });
     }
 
-    const campaign = await sql`
-      SELECT * FROM festive_campaigns WHERE id = ${campaignId} LIMIT 1;
-    `;
+    const campaign = await query<RowDataPacket[]>(
+      `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+      [campaignId]
+    );
 
     if (campaign.length === 0) {
       return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
     }
 
     // Fetch delivery logs for this campaign
-    const logs = await sql`
-      SELECT * FROM campaign_email_logs 
-      WHERE campaign_id = ${campaignId} 
-      ORDER BY sent_at DESC 
-      LIMIT 100;
-    `;
+    const logs = await query<RowDataPacket[]>(
+      `SELECT * FROM campaign_email_logs
+       WHERE campaign_id = ?
+       ORDER BY sent_at DESC
+       LIMIT 100`,
+      [campaignId]
+    );
 
     const rawCampaign = campaign[0];
     const mappedCampaign = {
@@ -89,29 +92,55 @@ export async function PUT(
 
     // Check if duplicate request
     if (body.action === "duplicate") {
-      const orig = await sql`SELECT * FROM festive_campaigns WHERE id = ${campaignId}`;
-      if (orig.length === 0) {
+      const clonedCampaign = await withTransaction(async (conn) => {
+        const [orig] = await conn.query<RowDataPacket[]>(
+          `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+          [campaignId]
+        );
+        if (orig.length === 0) {
+          return null;
+        }
+        const c = orig[0];
+        const [insertRes] = await conn.execute<ResultSetHeader>(
+          `INSERT INTO festive_campaigns (
+            campaign_name, festival_type, email_subject, email_heading, email_content,
+            banner_image, discount_percentage, coupon_code, cta_text, cta_url,
+            email_theme, banner_bg, footer_address, offer_start_date, offer_end_date,
+            status, created_at, updated_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Draft', NOW(3), NOW(3)
+          )`,
+          [
+            `${c.campaign_name} (Copy)`,
+            c.festival_type,
+            c.email_subject,
+            c.email_heading,
+            c.email_content,
+            c.banner_image,
+            c.discount_percentage,
+            c.coupon_code,
+            c.cta_text,
+            c.cta_url,
+            c.email_theme || "clean-white",
+            c.banner_bg || "#FFFFFF",
+            c.footer_address || null,
+            c.offer_start_date || null,
+            c.offer_end_date || null,
+          ]
+        );
+        const [rows] = await conn.query<RowDataPacket[]>(
+          `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+          [insertRes.insertId]
+        );
+        return rows[0];
+      });
+
+      if (!clonedCampaign) {
         return NextResponse.json({ success: false, error: "Original campaign not found" }, { status: 404 });
       }
-      const c = orig[0];
-      const cloned = await sql`
-        INSERT INTO festive_campaigns (
-          campaign_name, festival_type, email_subject, email_heading, email_content,
-          banner_image, discount_percentage, coupon_code, cta_text, cta_url,
-          email_theme, banner_bg, footer_address, offer_start_date, offer_end_date,
-          status, created_at, updated_at
-        ) VALUES (
-          ${c.campaign_name + " (Copy)"}, ${c.festival_type}, ${c.email_subject}, ${c.email_heading},
-          ${c.email_content}, ${c.banner_image}, ${c.discount_percentage}, ${c.coupon_code},
-          ${c.cta_text}, ${c.cta_url}, ${c.email_theme || "clean-white"}, ${c.banner_bg || "#FFFFFF"},
-          ${c.footer_address || null}, ${c.offer_start_date || null}, ${c.offer_end_date || null},
-          'Draft', NOW(), NOW()
-        )
-        RETURNING *;
-      `;
       return NextResponse.json({
         success: true,
-        campaign: cloned[0],
+        campaign: clonedCampaign,
         message: "Campaign duplicated successfully as draft!",
       });
     }
@@ -131,11 +160,15 @@ export async function PUT(
       : undefined;
     const cta_text = (body.cta_text || "").trim() || undefined;
     const cta_url = (body.cta_url || "").trim() || undefined;
-    const prevRows = await sql`SELECT coupon_code, offer_start_date, offer_end_date FROM festive_campaigns WHERE id = ${campaignId} LIMIT 1`;
+    const prevRows = await query<RowDataPacket[]>(
+      `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+      [campaignId]
+    );
     if (prevRows.length === 0) {
       return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
     }
-    const previousCouponCode = prevRows[0].coupon_code;
+    const existingCampaign = prevRows[0];
+    const previousCouponCode = existingCampaign.coupon_code;
 
     const email_theme = (body.email_theme || "").trim() || undefined;
     const banner_bg = (body.banner_bg || "").trim() || undefined;
@@ -148,8 +181,8 @@ export async function PUT(
     const offer_end_date = body.offer_end_date !== undefined
       ? (body.offer_end_date ? String(body.offer_end_date).trim() : null)
       : undefined;
-    const effectiveStart = offer_start_date !== undefined ? offer_start_date : prevRows[0].offer_start_date;
-    const effectiveEnd = offer_end_date !== undefined ? offer_end_date : prevRows[0].offer_end_date;
+    const effectiveStart = offer_start_date !== undefined ? offer_start_date : existingCampaign.offer_start_date;
+    const effectiveEnd = offer_end_date !== undefined ? offer_end_date : existingCampaign.offer_end_date;
     if (effectiveStart && effectiveEnd && effectiveEnd < effectiveStart) {
       return NextResponse.json(
         { success: false, error: "Offer end date must be on or after the offer start date." },
@@ -159,35 +192,76 @@ export async function PUT(
     const scheduled_at = body.scheduled_at;
     const status = body.status;
 
-    const updated = await sql`
-      UPDATE festive_campaigns 
-      SET campaign_name = COALESCE(${campaign_name || null}, campaign_name),
-          festival_type = COALESCE(${festival_type || null}, festival_type),
-          email_subject = COALESCE(${email_subject || null}, email_subject),
-          email_heading = COALESCE(${email_heading || null}, email_heading),
-          email_content = COALESCE(${email_content || null}, email_content),
-          banner_image = ${banner_image !== undefined ? (banner_image ? String(banner_image).trim() : null) : sql`banner_image`},
-          discount_percentage = ${discount_percentage !== undefined ? (discount_percentage ? parseInt(discount_percentage, 10) : null) : sql`discount_percentage`},
-          coupon_code = ${coupon_code !== undefined ? coupon_code : sql`coupon_code`},
-          cta_text = COALESCE(${cta_text || null}, cta_text),
-          cta_url = COALESCE(${cta_url || null}, cta_url),
-          email_theme = COALESCE(${email_theme || null}, email_theme),
-          banner_bg = COALESCE(${banner_bg || null}, banner_bg),
-          footer_address = ${footer_address !== undefined ? footer_address : sql`footer_address`},
-          offer_start_date = ${offer_start_date !== undefined ? offer_start_date : sql`offer_start_date`},
-          offer_end_date = ${offer_end_date !== undefined ? offer_end_date : sql`offer_end_date`},
-          scheduled_at = ${scheduled_at !== undefined ? (scheduled_at ? new Date(scheduled_at).toISOString() : null) : sql`scheduled_at`},
-          status = COALESCE(${status || null}, status),
-          updated_at = NOW()
-      WHERE id = ${campaignId}
-      RETURNING *;
-    `;
+    const saved = await withTransaction(async (conn) => {
+      const [updateRes] = await conn.execute<ResultSetHeader>(
+        `UPDATE festive_campaigns
+         SET campaign_name = COALESCE(?, campaign_name),
+             festival_type = COALESCE(?, festival_type),
+             email_subject = COALESCE(?, email_subject),
+             email_heading = COALESCE(?, email_heading),
+             email_content = COALESCE(?, email_content),
+             banner_image = ?,
+             discount_percentage = ?,
+             coupon_code = ?,
+             cta_text = COALESCE(?, cta_text),
+             cta_url = COALESCE(?, cta_url),
+             email_theme = COALESCE(?, email_theme),
+             banner_bg = COALESCE(?, banner_bg),
+             footer_address = ?,
+             offer_start_date = ?,
+             offer_end_date = ?,
+             scheduled_at = ?,
+             status = COALESCE(?, status),
+             updated_at = NOW(3)
+         WHERE id = ?`,
+        [
+          campaign_name || null,
+          festival_type || null,
+          email_subject || null,
+          email_heading || null,
+          email_content || null,
+          banner_image !== undefined
+            ? banner_image
+              ? String(banner_image).trim()
+              : null
+            : existingCampaign.banner_image,
+          discount_percentage !== undefined
+            ? discount_percentage
+              ? parseInt(discount_percentage, 10)
+              : null
+            : existingCampaign.discount_percentage,
+          coupon_code !== undefined ? coupon_code : existingCampaign.coupon_code,
+          cta_text || null,
+          cta_url || null,
+          email_theme || null,
+          banner_bg || null,
+          footer_address !== undefined ? footer_address : existingCampaign.footer_address,
+          offer_start_date !== undefined ? offer_start_date : existingCampaign.offer_start_date,
+          offer_end_date !== undefined ? offer_end_date : existingCampaign.offer_end_date,
+          scheduled_at !== undefined
+            ? scheduled_at
+              ? new Date(scheduled_at)
+              : null
+            : existingCampaign.scheduled_at,
+          status || null,
+          campaignId,
+        ]
+      );
 
-    if (updated.length === 0) {
+      if (updateRes.affectedRows === 0) {
+        return null;
+      }
+
+      const [rows] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM festive_campaigns WHERE id = ? LIMIT 1`,
+        [campaignId]
+      );
+      return rows[0] || null;
+    });
+
+    if (!saved) {
       return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
     }
-
-    const saved = updated[0];
     await syncCampaignCoupon({
       campaignId: Number(saved.id),
       couponCode: saved.coupon_code,
@@ -233,12 +307,15 @@ export async function DELETE(
       return NextResponse.json({ success: false, error: "Invalid campaign ID" }, { status: 400 });
     }
 
-    const existing = await sql`SELECT id, coupon_code FROM festive_campaigns WHERE id = ${campaignId} LIMIT 1`;
+    const existing = await query<RowDataPacket[]>(
+      `SELECT id, coupon_code FROM festive_campaigns WHERE id = ? LIMIT 1`,
+      [campaignId]
+    );
     if (existing.length > 0) {
       await removeCampaignCoupon(campaignId, existing[0].coupon_code);
     }
 
-    await sql`DELETE FROM festive_campaigns WHERE id = ${campaignId}`;
+    await execute(`DELETE FROM festive_campaigns WHERE id = ?`, [campaignId]);
 
     return NextResponse.json({
       success: true,

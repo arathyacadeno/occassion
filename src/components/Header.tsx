@@ -1646,7 +1646,7 @@ export default function Header({
               >
                 <div className={styles.cartIconWrap}>
                   <Heart size={21} strokeWidth={1.8} />
-                  {wishlistCount > 0 && (
+                  {wishlistCount > 0 && pathname?.replace(/\/+$/, "") !== "/wishlist" && (
                     <span className={styles.cartBadge}>{wishlistCount}</span>
                   )}
                 </div>

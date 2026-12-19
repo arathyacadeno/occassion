@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function GET(request: Request) {
@@ -9,16 +10,17 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
     }
 
-    const rows = await sql`
-      SELECT
+    const rows = await query<RowDataPacket[]>(
+      `SELECT
         w.id as wishlist_id, w.created_at as added_at,
         p.id, p.name, p.slug, p.description, p.images, p.price,
         p.discount_price, p.stock, p.rating, p.reviews_count, p.badge
-      FROM wishlist_items w
-      JOIN products p ON w.product_id = p.id
-      WHERE w.user_id = ${auth.userId}
-      ORDER BY w.created_at DESC
-    `;
+       FROM wishlist_items w
+       JOIN products p ON w.product_id = p.id
+       WHERE w.user_id = ?
+       ORDER BY w.created_at DESC`,
+      [auth.userId]
+    );
 
     const items = rows.map((r: any) => {
       let images = [];
@@ -70,47 +72,63 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Product ID is required" }, { status: 400 });
     }
 
-    const products = await sql`
-      SELECT id, name FROM products WHERE id = ${productId} OR slug = ${productId} LIMIT 1
-    `;
-    const product = products[0];
+    const txResult = await withTransaction(async (conn) => {
+      const [products] = await conn.query<RowDataPacket[]>(
+        `SELECT id, name FROM products WHERE id = ? OR slug = ? LIMIT 1`,
+        [productId, productId]
+      );
+      const product = products[0];
 
-    if (!product) {
-      return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
-    }
+      if (!product) {
+        return { status: 404, body: { success: false, error: "Product not found" } };
+      }
 
-    // Check if already in wishlist (toggle behavior)
-    const existingRows = await sql`
-      SELECT id FROM wishlist_items
-      WHERE user_id = ${auth.userId} AND product_id = ${product.id}
-      LIMIT 1
-    `;
-    const existing = existingRows[0];
+      // Check if already in wishlist (toggle behavior)
+      const [existingRows] = await conn.query<RowDataPacket[]>(
+        `SELECT id FROM wishlist_items
+         WHERE user_id = ? AND product_id = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [auth.userId, product.id]
+      );
+      const existing = existingRows[0];
 
-    if (existing) {
-      await sql`DELETE FROM wishlist_items WHERE id = ${existing.id}`;
-      return NextResponse.json({
-        success: true,
-        action: "removed",
-        inWishlist: false,
-        message: `Removed ${product.name} from wishlist`,
-      });
-    }
+      if (existing) {
+        await conn.execute(
+          `DELETE FROM wishlist_items WHERE id = ? AND user_id = ?`,
+          [existing.id, auth.userId]
+        );
+        return {
+          status: 200,
+          body: {
+            success: true,
+            action: "removed",
+            inWishlist: false,
+            message: `Removed ${product.name} from wishlist`,
+          },
+        };
+      }
 
-    const id = "wish-" + Math.random().toString(36).substring(2, 10);
-    const now = new Date().toISOString();
-    await sql`
-      INSERT INTO wishlist_items (id, user_id, product_id, created_at)
-      VALUES (${id}, ${auth.userId}, ${product.id}, ${now})
-    `;
+      const id = "wish-" + Math.random().toString(36).substring(2, 10);
+      await conn.execute(
+        `INSERT INTO wishlist_items (id, user_id, product_id, created_at)
+         VALUES (?, ?, ?, NOW(3))`,
+        [id, auth.userId, product.id]
+      );
 
-    return NextResponse.json({
-      success: true,
-      action: "added",
-      inWishlist: true,
-      message: `Added ${product.name} to wishlist`,
-      wishlistId: id,
+      return {
+        status: 200,
+        body: {
+          success: true,
+          action: "added",
+          inWishlist: true,
+          message: `Added ${product.name} to wishlist`,
+          wishlistId: id,
+        },
+      };
     });
+
+    return NextResponse.json(txResult.body, { status: txResult.status });
   } catch (error: any) {
     console.error("Wishlist POST error:", error);
     return NextResponse.json({ success: false, error: "Failed to update wishlist" }, { status: 500 });

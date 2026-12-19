@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 
 export const dynamic = "force-dynamic";
 
@@ -23,23 +24,34 @@ export async function GET(req: NextRequest) {
     const catIdSingular = `cat-${singularSlug}`;
     const catIdPlural = `cat-${pluralSlug}`;
 
-    const rows = await sql`
-      SELECT id, tab_id, label, description, keywords, display_order, active 
-      FROM category_filter_tabs 
-      WHERE (
-        category_slug = ${cleanSlug} OR
-        category_slug = ${singularSlug} OR
-        category_slug = ${pluralSlug} OR
-        category_id = ${cleanSlug} OR
-        category_id = ${catId} OR
-        category_id = ${catIdSingular} OR
-        category_id = ${catIdPlural} OR
-        category_id = ${category || ""} OR
-        category_id = ${categoryId || ""}
-      )
-        AND active = 1
-      ORDER BY display_order ASC, created_at ASC
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT id, tab_id, label, description, keywords, display_order, active
+       FROM category_filter_tabs
+       WHERE (
+         category_slug = ? OR
+         category_slug = ? OR
+         category_slug = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ? OR
+         category_id = ?
+       )
+         AND active = 1
+       ORDER BY display_order ASC, created_at ASC`,
+      [
+        cleanSlug,
+        singularSlug,
+        pluralSlug,
+        cleanSlug,
+        catId,
+        catIdSingular,
+        catIdPlural,
+        category || "",
+        categoryId || "",
+      ]
+    );
 
     const isBouquet = cleanSlug === "flower-bouquet" || cleanSlug === "flower-bouquets";
 

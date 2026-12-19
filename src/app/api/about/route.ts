@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { fetchActiveDeliveryTiers } from "@/lib/delivery/service";
 import {
   DEFAULT_ABOUT_DELIVERY_TIERS,
@@ -10,11 +11,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const settings = await sql`
-      SELECT value FROM store_settings
-      WHERE key = ${"about_page_content"}
-      LIMIT 1
-    `;
+    const settings = await query<RowDataPacket[]>(
+      `SELECT value FROM store_settings
+       WHERE \`key\` = ?
+       LIMIT 1`,
+      ["about_page_content"]
+    );
     const rawContent = settings?.[0]?.value;
     const content = parseAboutPageContent(
       typeof rawContent === "string" ? rawContent : undefined

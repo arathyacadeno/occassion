@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRazorpayClient } from "@/lib/payment/razorpay";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { cleanOrderIdValue } from "@/lib/payment/verifyOrderPayment";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
@@ -44,11 +45,12 @@ export async function POST(request: Request) {
     let dbPaymentMethod: Record<string, any> = {};
 
     if (cleanAppOrderId) {
-      const existingRows = await sql`
-        SELECT * FROM orders
-        WHERE id = ${cleanAppOrderId} OR id = ${"#" + cleanAppOrderId}
-        LIMIT 1
-      `;
+      const existingRows = await query<RowDataPacket[]>(
+        `SELECT * FROM orders
+         WHERE id = ? OR id = ?
+         LIMIT 1`,
+        [cleanAppOrderId, `#${cleanAppOrderId}`]
+      );
       dbOrder = existingRows[0] || null;
       if (dbOrder) {
         if (dbOrder.user_id) {
@@ -139,13 +141,14 @@ export async function POST(request: Request) {
         ...dbPaymentMethod,
         razorpay_order_id: order.id,
       };
-      await sql`
-        UPDATE orders
-        SET payment_method = ${JSON.stringify(updatedMethod)},
-            updated_at = NOW()
-        WHERE id = ${dbOrder.id}
-          AND COALESCE(payment_status, '') != 'paid'
-      `.catch(() => null);
+      await execute(
+        `UPDATE orders
+         SET payment_method = ?,
+             updated_at = NOW(3)
+         WHERE id = ?
+           AND COALESCE(payment_status, '') != 'paid'`,
+        [JSON.stringify(updatedMethod), dbOrder.id]
+      ).catch(() => null);
     }
 
     return NextResponse.json({

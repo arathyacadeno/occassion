@@ -62,3 +62,18 @@ export function resolveOrderItemRole(item: OrderItemRoleInput): OrderItemRole {
     ? "addon"
     : "main";
 }
+
+export function sortOrderItemsMainFirst<T>(items: readonly T[]): T[] {
+  const mainItems: T[] = [];
+  const addonItems: T[] = [];
+
+  for (const item of items) {
+    if (resolveOrderItemRole((item ?? {}) as OrderItemRoleInput) === "addon") {
+      addonItems.push(item);
+    } else {
+      mainItems.push(item);
+    }
+  }
+
+  return [...mainItems, ...addonItems];
+}

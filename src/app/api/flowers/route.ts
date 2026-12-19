@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -19,38 +20,38 @@ export async function GET(request: NextRequest) {
     let flowers = [];
     if (includeAll) {
       // Admin view: include product count and inactive items
-      flowers = await sql`
-        SELECT 
-          ft.id, 
-          ft.name, 
-          ft.slug, 
-          ft.image, 
-          ft.description, 
-          COALESCE(ft.is_active, 1)::int as is_active, 
-          COALESCE(ft.display_order, 0)::int as display_order, 
-          ft.created_at, 
+      flowers = await query<RowDataPacket[]>(
+        `SELECT
+          ft.id,
+          ft.name,
+          ft.slug,
+          ft.image,
+          ft.description,
+          COALESCE(ft.is_active, 1) as is_active,
+          COALESCE(ft.display_order, 0) as display_order,
+          ft.created_at,
           ft.updated_at,
-          COUNT(p.id)::int as product_count
-        FROM flower_types ft
-        LEFT JOIN products p ON (p.flower_type_id = ft.id OR p.flower_type_id = ft.slug)
-        GROUP BY ft.id
-        ORDER BY ft.display_order ASC, ft.name ASC
-      `;
+          COUNT(p.id) as product_count
+         FROM flower_types ft
+         LEFT JOIN products p ON (p.flower_type_id = ft.id OR p.flower_type_id = ft.slug)
+         GROUP BY ft.id
+         ORDER BY ft.display_order ASC, ft.name ASC`
+      );
     } else {
       // Customer view: only active flower types
-      flowers = await sql`
-        SELECT 
-          id, 
-          name, 
-          slug, 
-          image, 
-          description, 
-          COALESCE(is_active, 1)::int as is_active, 
-          COALESCE(display_order, 0)::int as display_order
-        FROM flower_types
-        WHERE is_active = 1 OR is_active IS NULL
-        ORDER BY display_order ASC, name ASC
-      `;
+      flowers = await query<RowDataPacket[]>(
+        `SELECT
+          id,
+          name,
+          slug,
+          image,
+          description,
+          COALESCE(is_active, 1) as is_active,
+          COALESCE(display_order, 0) as display_order
+         FROM flower_types
+         WHERE is_active = 1 OR is_active IS NULL
+         ORDER BY display_order ASC, name ASC`
+      );
     }
 
     return NextResponse.json({ success: true, flowers: flowers || [] }, { headers: NO_CACHE_HEADERS });
@@ -98,7 +99,10 @@ export async function POST(request: NextRequest) {
     const id = "ft-" + cleanSlug;
 
     // Check slug uniqueness
-    const existing = await sql`SELECT id FROM flower_types WHERE id = ${id} OR slug = ${cleanSlug} LIMIT 1`;
+    const existing = await query<RowDataPacket[]>(
+      `SELECT id FROM flower_types WHERE id = ? OR slug = ? LIMIT 1`,
+      [id, cleanSlug]
+    );
     if (existing && existing.length > 0) {
       return NextResponse.json(
         { success: false, error: `A flower type with slug '${cleanSlug}' already exists.` },
@@ -109,21 +113,22 @@ export async function POST(request: NextRequest) {
     const numOrder = Number(display_order) || 0;
     const activeVal = is_active ? 1 : 0;
 
-    await sql`
-      INSERT INTO flower_types (
+    await execute(
+      `INSERT INTO flower_types (
         id, name, slug, image, description, is_active, display_order, created_at, updated_at
       ) VALUES (
-        ${id}, 
-        ${name.trim()}, 
-        ${cleanSlug}, 
-        ${image || null}, 
-        ${description ? description.trim() : null}, 
-        ${activeVal}, 
-        ${numOrder}, 
-        CURRENT_TIMESTAMP, 
-        CURRENT_TIMESTAMP
-      )
-    `;
+        ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)
+      )`,
+      [
+        id,
+        name.trim(),
+        cleanSlug,
+        image || null,
+        description ? description.trim() : null,
+        activeVal,
+        numOrder,
+      ]
+    );
 
     return NextResponse.json(
       {

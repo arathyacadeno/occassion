@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export async function GET(request: Request) {
@@ -9,15 +10,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
     }
 
-    const rows = await sql`
-      SELECT
+    const rows = await query<RowDataPacket[]>(
+      `SELECT
         ci.id, ci.product_id, ci.quantity, ci.variant_id, ci.created_at,
         p.name, p.slug, p.price, p.discount_price, p.stock, p.active, p.images
-      FROM cart_items ci
-      JOIN products p ON ci.product_id = p.id
-      WHERE ci.user_id = ${auth.userId}
-      ORDER BY ci.created_at DESC
-    `;
+       FROM cart_items ci
+       JOIN products p ON ci.product_id = p.id
+       WHERE ci.user_id = ?
+       ORDER BY ci.created_at DESC`,
+      [auth.userId]
+    );
 
     let subtotal = 0;
     const items = rows.map((r: any) => {
@@ -77,70 +79,89 @@ export async function POST(request: Request) {
 
     const qtyToAdd = Math.max(1, Number(quantity) || 1);
 
-    // 1. Backend validation: Product exists, active, stock
-    const products = await sql`SELECT * FROM products WHERE id = ${productId} OR slug = ${productId} LIMIT 1`;
-    const product = products[0];
+    const txResult = await withTransaction(async (conn) => {
+      // 1. Backend validation: Product exists, active, stock
+      const [products] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM products WHERE id = ? OR slug = ? LIMIT 1 FOR UPDATE`,
+        [productId, productId]
+      );
+      const product = products[0];
 
-    if (!product) {
-      return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
-    }
-    if (!product.active) {
-      return NextResponse.json({ success: false, error: "This product is currently unavailable" }, { status: 400 });
-    }
-    const currentStock = Number(product.stock) || 0;
-    if (currentStock <= 0) {
-      return NextResponse.json({ success: false, error: "Sorry, this product is currently out of stock" }, { status: 400 });
-    }
+      if (!product) {
+        return { status: 404, body: { success: false, error: "Product not found" } };
+      }
+      if (!product.active) {
+        return {
+          status: 400,
+          body: { success: false, error: "This product is currently unavailable" },
+        };
+      }
+      const currentStock = Number(product.stock) || 0;
+      if (currentStock <= 0) {
+        return {
+          status: 400,
+          body: { success: false, error: "Sorry, this product is currently out of stock" },
+        };
+      }
 
-    // 2. Check existing cart item
-    const existingRows = await sql`
-      SELECT id, quantity FROM cart_items
-      WHERE user_id = ${auth.userId} AND product_id = ${product.id}
-      LIMIT 1
-    `;
-    const existing = existingRows[0];
+      // 2. Check existing cart item
+      const [existingRows] = await conn.query<RowDataPacket[]>(
+        `SELECT id, quantity FROM cart_items
+         WHERE user_id = ? AND product_id = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [auth.userId, product.id]
+      );
+      const existing = existingRows[0];
 
-    const now = new Date().toISOString();
-    let newQty = qtyToAdd;
+      let newQty = qtyToAdd;
 
-    if (existing) {
-      newQty = Number(existing.quantity) + qtyToAdd;
-      if (newQty > currentStock) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Only ${currentStock} items available in stock. You already have ${existing.quantity} in your cart.`,
-          },
-          { status: 400 }
+      if (existing) {
+        newQty = Number(existing.quantity) + qtyToAdd;
+        if (newQty > currentStock) {
+          return {
+            status: 400,
+            body: {
+              success: false,
+              error: `Only ${currentStock} items available in stock. You already have ${existing.quantity} in your cart.`,
+            },
+          };
+        }
+
+        await conn.execute(
+          `UPDATE cart_items
+           SET quantity = ?, updated_at = NOW(3)
+           WHERE id = ? AND user_id = ?`,
+          [newQty, existing.id, auth.userId]
+        );
+      } else {
+        if (newQty > currentStock) {
+          return {
+            status: 400,
+            body: { success: false, error: `Only ${currentStock} items available in stock` },
+          };
+        }
+
+        const cartItemId = "cart-" + Math.random().toString(36).substring(2, 10);
+        await conn.execute(
+          `INSERT INTO cart_items (id, user_id, product_id, quantity, variant_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, NOW(3), NOW(3))`,
+          [cartItemId, auth.userId, product.id, newQty, variantId]
         );
       }
 
-      await sql`
-        UPDATE cart_items
-        SET quantity = ${newQty}, updated_at = ${now}
-        WHERE id = ${existing.id}
-      `;
-    } else {
-      if (newQty > currentStock) {
-        return NextResponse.json(
-          { success: false, error: `Only ${currentStock} items available in stock` },
-          { status: 400 }
-        );
-      }
-
-      const cartItemId = "cart-" + Math.random().toString(36).substring(2, 10);
-      await sql`
-        INSERT INTO cart_items (id, user_id, product_id, quantity, variant_id, created_at, updated_at)
-        VALUES (${cartItemId}, ${auth.userId}, ${product.id}, ${newQty}, ${variantId}, ${now}, ${now})
-      `;
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: `Added ${product.name} to cart`,
-      productId: product.id,
-      quantity: newQty,
+      return {
+        status: 200,
+        body: {
+          success: true,
+          message: `Added ${product.name} to cart`,
+          productId: product.id,
+          quantity: newQty,
+        },
+      };
     });
+
+    return NextResponse.json(txResult.body, { status: txResult.status });
   } catch (error: any) {
     console.error("Cart POST error:", error);
     return NextResponse.json({ success: false, error: error.message || "Failed to add to cart" }, { status: 500 });
@@ -154,7 +175,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
     }
 
-    await sql`DELETE FROM cart_items WHERE user_id = ${auth.userId}`;
+    await execute(`DELETE FROM cart_items WHERE user_id = ?`, [auth.userId]);
 
     return NextResponse.json({ success: true, message: "Cart cleared successfully" });
   } catch (error: any) {

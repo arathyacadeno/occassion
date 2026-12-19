@@ -8,7 +8,7 @@ import { useCheckout, CompletedOrder, CheckoutItem } from "@/context/CheckoutCon
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import { FLOWER_PRODUCTS } from "@/data/flowerProducts";
 import { ADDON_PRODUCTS } from "@/data/addons";
-import { resolveOrderItemRole } from "@/lib/orderItemRole";
+import { resolveOrderItemRole, sortOrderItemsMainFirst } from "@/lib/orderItemRole";
 import {
   Package,
   Calendar,
@@ -170,7 +170,10 @@ export default function OrdersPage() {
       })
       .then((data) => {
         const mapped: CompletedOrder[] = data.orders.map((o: any) => {
-            const firstItem = o.items?.[0];
+            const rawItems = sortOrderItemsMainFirst<any>(
+              Array.isArray(o.items) ? o.items : []
+            );
+            const firstItem = rawItems[0];
             const pId = (firstItem?.product_id || "").toLowerCase().trim();
             const pImg = (firstItem?.product_image || "").trim();
             const pName = (firstItem?.product_name || "").toLowerCase().trim();
@@ -195,7 +198,7 @@ export default function OrdersPage() {
               firstItem?.product_id === "cake-blue-floral" || pImg.includes("blue-floral")
                 ? "Blue Floral Birthday Cake"
                 : firstItem?.product_name || matchedProduct?.name || "Handcrafted Fresh Arrangement";
-            const orderItems = (Array.isArray(o.items) ? o.items : []).map(
+            const orderItems = rawItems.map(
               (item: any, index: number) => {
                 const quantity = Number(item.quantity) || 1;
                 const price =
@@ -475,7 +478,7 @@ export default function OrdersPage() {
                     return (
                       <div className={styles.cardBody}>
                         <div className={styles.orderItemsBlock}>
-                          {(order.items || []).map((item, index) => {
+                          {sortOrderItemsMainFirst(order.items || []).map((item, index) => {
                             const quantity = Number(item.quantity) || 1;
                             const unitPrice = Number(item.price) || 0;
                             const itemTotal =

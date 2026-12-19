@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { verifyWebhookSignature } from "@/lib/payment/razorpay";
 import {
   cleanOrderIdValue,
@@ -16,20 +17,22 @@ async function findOrderByGatewayIds(params: {
 }) {
   if (params.appOrderId) {
     const cleanId = cleanOrderIdValue(params.appOrderId);
-    const rows = await sql`
-      SELECT * FROM orders
-      WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-      LIMIT 1
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT * FROM orders
+       WHERE id = ? OR id = ?
+       LIMIT 1`,
+      [cleanId, `#${cleanId}`]
+    );
     if (rows[0]) return rows[0];
   }
 
   if (params.razorpayOrderId) {
-    const rows = await sql`
-      SELECT * FROM orders
-      WHERE payment_method LIKE ${"%" + params.razorpayOrderId + "%"}
-      LIMIT 1
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT * FROM orders
+       WHERE payment_method LIKE ?
+       LIMIT 1`,
+      [`%${params.razorpayOrderId}%`]
+    );
     if (rows[0]) return rows[0];
   }
 
@@ -127,12 +130,13 @@ export async function POST(request: Request) {
         event === "refund.created" ||
         event === "payment.refunded"
       ) {
-        await sql`
-          UPDATE orders
-          SET payment_status = 'refunded',
-              updated_at = NOW()
-          WHERE id = ${dbOrder.id}
-        `;
+        await execute(
+          `UPDATE orders
+           SET payment_status = 'refunded',
+               updated_at = NOW(3)
+           WHERE id = ?`,
+          [dbOrder.id]
+        );
         console.log(`[Razorpay Webhook] Order #${cleanId} marked as 'refunded' via webhook.`);
       }
     }

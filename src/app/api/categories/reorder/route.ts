@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { withTransaction } from "@/lib/db/mysql";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -30,14 +30,15 @@ async function handleReorder(request: Request) {
       return NextResponse.json({ success: false, error: "No category display orders provided" }, { status: 400 });
     }
 
-    // Persist new display order to Neon PostgreSQL
-    for (const item of orders) {
-      await sql`
-        UPDATE categories
-        SET display_order = ${item.display_order}
-        WHERE id = ${item.id} OR slug = ${item.id}
-      `;
-    }
+    // Persist new display order atomically to MariaDB
+    await withTransaction(async (conn) => {
+      for (const item of orders) {
+        await conn.execute(
+          "UPDATE categories SET display_order = ? WHERE id = ? OR slug = ?",
+          [item.display_order, item.id, item.id]
+        );
+      }
+    });
 
     return NextResponse.json({
       success: true,

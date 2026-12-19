@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { requireAdminAuth } from "@/lib/auth/jwt";
 import {
   getCategorySlugVariants,
@@ -11,6 +12,26 @@ export const dynamic = "force-dynamic";
 
 function revalidateCategoryPages(catSlug?: string) {
   revalidateStorefrontCategoryPaths(catSlug ? [catSlug] : []);
+}
+
+function buildCategoryVariantsFilter(
+  slugs: string[],
+  ids: string[]
+): { clause: string; params: string[] } {
+  const parts: string[] = [];
+  const params: string[] = [];
+  if (slugs.length > 0) {
+    parts.push(`category_slug IN (${slugs.map(() => "?").join(", ")})`);
+    params.push(...slugs);
+  }
+  if (ids.length > 0) {
+    parts.push(`category_id IN (${ids.map(() => "?").join(", ")})`);
+    params.push(...ids);
+  }
+  if (parts.length === 0) {
+    return { clause: "1 = 0", params: [] };
+  }
+  return { clause: `(${parts.join(" OR ")})`, params };
 }
 
 // GET /api/admin/category-tabs?category=cakes
@@ -28,21 +49,22 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get("category");
     const categoryId = searchParams.get("category_id");
 
-    let rows;
+    let rows: RowDataPacket[];
     if (category || categoryId) {
       const { slugs, ids } = getCategorySlugVariants(category, categoryId);
+      const { clause, params } = buildCategoryVariantsFilter(slugs, ids);
 
-      rows = await sql`
-        SELECT * FROM category_filter_tabs 
-        WHERE category_slug = ANY(${slugs})
-           OR category_id = ANY(${ids})
-        ORDER BY display_order ASC, created_at ASC
-      `;
+      rows = await query<RowDataPacket[]>(
+        `SELECT * FROM category_filter_tabs
+         WHERE ${clause}
+         ORDER BY display_order ASC, created_at ASC`,
+        params
+      );
     } else {
-      rows = await sql`
-        SELECT * FROM category_filter_tabs 
-        ORDER BY category_slug ASC, display_order ASC, created_at ASC
-      `;
+      rows = await query<RowDataPacket[]>(
+        `SELECT * FROM category_filter_tabs
+         ORDER BY category_slug ASC, display_order ASC, created_at ASC`
+      );
     }
 
     return NextResponse.json({
@@ -85,12 +107,14 @@ export async function POST(req: NextRequest) {
     }
 
     // Prevent duplicate category/tab names within the same category
-    const duplicateCheck = await sql`
-      SELECT id, label FROM category_filter_tabs
-      WHERE (category_slug = ANY(${slugs}) OR category_id = ANY(${ids}))
-        AND (LOWER(TRIM(label)) = LOWER(TRIM(${cleanLabel})) OR LOWER(TRIM(tab_id)) = LOWER(TRIM(${tabId})))
-      LIMIT 1
-    `;
+    const { clause: variantsClause, params: variantsParams } = buildCategoryVariantsFilter(slugs, ids);
+    const duplicateCheck = await query<RowDataPacket[]>(
+      `SELECT id, label FROM category_filter_tabs
+       WHERE ${variantsClause}
+         AND (LOWER(TRIM(label)) = LOWER(TRIM(?)) OR LOWER(TRIM(tab_id)) = LOWER(TRIM(?)))
+       LIMIT 1`,
+      [...variantsParams, cleanLabel, tabId]
+    );
     if (duplicateCheck && duplicateCheck.length > 0) {
       return NextResponse.json(
         { success: false, error: `Subcategory "${cleanLabel}" already exists.` },
@@ -103,22 +127,37 @@ export async function POST(req: NextRequest) {
     // Determine display order
     let order = Number(display_order);
     if (isNaN(order) || order < 1) {
-      const existing = await sql`
-        SELECT MAX(display_order) as max_order
-        FROM category_filter_tabs
-        WHERE category_slug = ANY(${slugs}) OR category_id = ANY(${ids})
-      `;
+      const existing = await query<RowDataPacket[]>(
+        `SELECT MAX(display_order) as max_order
+         FROM category_filter_tabs
+         WHERE ${variantsClause}`,
+        variantsParams
+      );
       order = (Number(existing[0]?.max_order) || 0) + 1;
     }
 
-    const inserted = await sql`
-      INSERT INTO category_filter_tabs (
+    await execute(
+      `INSERT INTO category_filter_tabs (
         id, category_id, category_slug, label, tab_id, description, keywords, display_order, active
       ) VALUES (
-        ${id}, ${catId}, ${catSlug}, ${cleanLabel}, ${tabId}, ${cleanDescription}, ${keywords ? keywords.trim() : cleanLabel.toLowerCase()}, ${order}, 1
-      )
-      RETURNING *
-    `;
+        ?, ?, ?, ?, ?, ?, ?, ?, 1
+      )`,
+      [
+        id,
+        catId,
+        catSlug,
+        cleanLabel,
+        tabId,
+        cleanDescription,
+        keywords ? keywords.trim() : cleanLabel.toLowerCase(),
+        order,
+      ]
+    );
+
+    const inserted = await query<RowDataPacket[]>(
+      `SELECT * FROM category_filter_tabs WHERE id = ? LIMIT 1`,
+      [id]
+    );
 
     revalidateCategoryPages(catSlug);
 
@@ -148,14 +187,20 @@ export async function PUT(req: NextRequest) {
 
     // Check for batch reorder
     if (Array.isArray(body.tabs)) {
-      for (const item of body.tabs) {
-        if (item.id && typeof item.display_order === "number") {
-          await sql`
-            UPDATE category_filter_tabs 
-            SET display_order = ${item.display_order}, updated_at = NOW() 
-            WHERE id = ${item.id}
-          `;
-        }
+      const reorderItems = body.tabs.filter(
+        (item: any) => item && item.id && typeof item.display_order === "number"
+      );
+      if (reorderItems.length > 0) {
+        await withTransaction(async (conn) => {
+          for (const item of reorderItems) {
+            await conn.execute(
+              `UPDATE category_filter_tabs
+               SET display_order = ?, updated_at = NOW(3)
+               WHERE id = ?`,
+              [item.display_order, item.id]
+            );
+          }
+        });
       }
       revalidateCategoryPages(body.category_slug);
       return NextResponse.json({ success: true, message: "Categories reordered successfully" });
@@ -167,7 +212,10 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing subcategory id" }, { status: 400 });
     }
 
-    const existing = await sql`SELECT * FROM category_filter_tabs WHERE id = ${id} LIMIT 1`;
+    const existing = await query<RowDataPacket[]>(
+      `SELECT * FROM category_filter_tabs WHERE id = ? LIMIT 1`,
+      [id]
+    );
     if (!existing || existing.length === 0) {
       return NextResponse.json({ success: false, error: "Subcategory not found" }, { status: 404 });
     }
@@ -188,13 +236,15 @@ export async function PUT(req: NextRequest) {
 
     // Prevent duplicate names in the same category
     const { slugs, ids } = getCategorySlugVariants(current.category_slug, current.category_id);
-    const duplicateCheck = await sql`
-      SELECT id FROM category_filter_tabs
-      WHERE id != ${id}
-        AND (category_slug = ANY(${slugs}) OR category_id = ANY(${ids}))
-        AND (LOWER(TRIM(label)) = LOWER(TRIM(${cleanLabel})) OR LOWER(TRIM(tab_id)) = LOWER(TRIM(${tabId})))
-      LIMIT 1
-    `;
+    const { clause: variantsClause, params: variantsParams } = buildCategoryVariantsFilter(slugs, ids);
+    const duplicateCheck = await query<RowDataPacket[]>(
+      `SELECT id FROM category_filter_tabs
+       WHERE id != ?
+         AND ${variantsClause}
+         AND (LOWER(TRIM(label)) = LOWER(TRIM(?)) OR LOWER(TRIM(tab_id)) = LOWER(TRIM(?)))
+       LIMIT 1`,
+      [id, ...variantsParams, cleanLabel, tabId]
+    );
     if (duplicateCheck && duplicateCheck.length > 0) {
       return NextResponse.json(
         { success: false, error: `Subcategory "${cleanLabel}" already exists.` },
@@ -214,27 +264,33 @@ export async function PUT(req: NextRequest) {
       ? (active ? 1 : 0)
       : current.active;
 
-    const updated = await sql`
-      UPDATE category_filter_tabs
-      SET 
-        label = ${cleanLabel},
-        tab_id = ${tabId},
-        description = ${cleanDescription},
-        keywords = ${cleanKeywords},
-        display_order = ${finalOrder},
-        active = ${finalActive},
-        updated_at = NOW()
-      WHERE id = ${id}
-      RETURNING *
-    `;
+    await execute(
+      `UPDATE category_filter_tabs
+       SET
+         label = ?,
+         tab_id = ?,
+         description = ?,
+         keywords = ?,
+         display_order = ?,
+         active = ?,
+         updated_at = NOW(3)
+       WHERE id = ?`,
+      [cleanLabel, tabId, cleanDescription, cleanKeywords, finalOrder, finalActive, id]
+    );
+
+    const updated = await query<RowDataPacket[]>(
+      `SELECT * FROM category_filter_tabs WHERE id = ? LIMIT 1`,
+      [id]
+    );
 
     // Sync renamed tab_id inside products.attributes.filterCategories so existing assignments remain valid
     if (current.tab_id && tabId !== current.tab_id) {
       try {
-        const candidateProducts = await sql`
-          SELECT id, attributes FROM products
-          WHERE attributes IS NOT NULL AND attributes LIKE ${`%${current.tab_id}%`}
-        `;
+        const candidateProducts = await query<RowDataPacket[]>(
+          `SELECT id, attributes FROM products
+           WHERE attributes IS NOT NULL AND attributes LIKE ?`,
+          [`%${current.tab_id}%`]
+        );
         for (const prod of candidateProducts || []) {
           try {
             const attrs = JSON.parse(prod.attributes || "{}");
@@ -242,11 +298,12 @@ export async function PUT(req: NextRequest) {
               attrs.filterCategories = Array.from(
                 new Set(attrs.filterCategories.map((c: string) => (c === current.tab_id ? tabId : c)))
               );
-              await sql`
-                UPDATE products
-                SET attributes = ${JSON.stringify(attrs)}, updated_at = ${new Date().toISOString()}
-                WHERE id = ${prod.id}
-              `;
+              await execute(
+                `UPDATE products
+                 SET attributes = ?, updated_at = NOW(3)
+                 WHERE id = ?`,
+                [JSON.stringify(attrs), prod.id]
+              );
             }
           } catch {
             // Skip malformed product attributes JSON
@@ -289,7 +346,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Prevent deleting the primary 'all' tab
-    const target = await sql`SELECT tab_id, label, category_slug, category_id FROM category_filter_tabs WHERE id = ${id}`;
+    const target = await query<RowDataPacket[]>(
+      `SELECT tab_id, label, category_slug, category_id FROM category_filter_tabs WHERE id = ?`,
+      [id]
+    );
     if (!target || target.length === 0) {
       return NextResponse.json({ success: false, error: "Subcategory not found" }, { status: 404 });
     }
@@ -298,7 +358,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Cannot delete the default "All Items" tab' }, { status: 400 });
     }
 
-    await sql`DELETE FROM category_filter_tabs WHERE id = ${id}`;
+    await execute(`DELETE FROM category_filter_tabs WHERE id = ?`, [id]);
 
     // Safely unlink the deleted subcategory tag from associated products WITHOUT deleting any products
     let unlinkedProductCount = 0;
@@ -309,14 +369,15 @@ export async function DELETE(req: NextRequest) {
       const keysToRemove = new Set([targetTabId, targetLabel, targetLabelSlug].filter(Boolean));
 
       if (keysToRemove.size > 0) {
-        const candidateProducts = await sql`
-          SELECT id, attributes FROM products
-          WHERE attributes IS NOT NULL
-            AND (
-              attributes ILIKE ${`%${targetTabId}%`}
-              OR attributes ILIKE ${`%${targetLabel}%`}
-            )
-        `;
+        const candidateProducts = await query<RowDataPacket[]>(
+          `SELECT id, attributes FROM products
+           WHERE attributes IS NOT NULL
+             AND (
+               LOWER(attributes) LIKE LOWER(?)
+               OR LOWER(attributes) LIKE LOWER(?)
+             )`,
+          [`%${targetTabId}%`, `%${targetLabel}%`]
+        );
         for (const prod of candidateProducts || []) {
           try {
             const attrs = JSON.parse(prod.attributes || "{}");
@@ -328,11 +389,12 @@ export async function DELETE(req: NextRequest) {
               });
               if (filtered.length !== attrs.filterCategories.length) {
                 attrs.filterCategories = filtered;
-                await sql`
-                  UPDATE products
-                  SET attributes = ${JSON.stringify(attrs)}, updated_at = ${new Date().toISOString()}
-                  WHERE id = ${prod.id}
-                `;
+                await execute(
+                  `UPDATE products
+                   SET attributes = ?, updated_at = NOW(3)
+                   WHERE id = ?`,
+                  [JSON.stringify(attrs), prod.id]
+                );
                 unlinkedProductCount += 1;
               }
             }

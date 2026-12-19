@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import { dispatchOrderStatusUpdateEmailFromDb } from "@/lib/email";
 import { normalizeOrderStatus } from "@/lib/emailTemplates";
@@ -14,28 +15,30 @@ export async function GET(
     const hashId = `#${cleanId}`;
     const auth = getAuthenticatedUser(request);
 
-    const neonOrders = await sql`
-      SELECT * FROM orders 
-      WHERE id = ${cleanId} OR id = ${hashId} OR id = ${id}
-      LIMIT 1
-    `;
+    const orderRows = await query<RowDataPacket[]>(
+      `SELECT * FROM orders
+       WHERE id = ? OR id = ? OR id = ?
+       LIMIT 1`,
+      [cleanId, hashId, id]
+    );
 
-    if (!neonOrders || neonOrders.length === 0) {
+    if (!orderRows || orderRows.length === 0) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
     }
 
-    const order = neonOrders[0];
-    const items = await sql`
-      SELECT 
+    const order = orderRows[0];
+    const items = await query<RowDataPacket[]>(
+      `SELECT
         oi.*,
         COALESCE(c.name, p.category_id, 'Floral & Gifts') as category,
         ft.name AS subcategory
-      FROM order_items oi
-      LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
-      WHERE oi.order_id = ${order.id}
-    `;
+       FROM order_items oi
+       LEFT JOIN products p ON oi.product_id = p.id OR oi.product_id = p.slug
+       LEFT JOIN categories c ON p.category_id = c.id
+       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id OR p.flower_type_id = ft.slug
+       WHERE oi.order_id = ?`,
+      [order.id]
+    );
 
     // Security / Ownership check:
     if (auth?.role === "admin") {
@@ -115,17 +118,17 @@ export async function PATCH(
     const { action, status } = body;
 
     const cleanId = String(id).trim().replace(/^#+/, "");
-    const neonOrders = await sql`
-      SELECT * FROM orders 
-      WHERE id = ${cleanId} OR id = ${"#" + cleanId} OR id = ${id}
-      LIMIT 1
-    `;
-    if (!neonOrders || neonOrders.length === 0) {
+    const orderRows = await query<RowDataPacket[]>(
+      `SELECT * FROM orders
+       WHERE id = ? OR id = ? OR id = ?
+       LIMIT 1`,
+      [cleanId, `#${cleanId}`, id]
+    );
+    if (!orderRows || orderRows.length === 0) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
     }
 
-    const order = neonOrders[0];
-    const now = new Date().toISOString();
+    const order = orderRows[0];
 
     // Customer cancellation
     if (action === "cancel") {
@@ -133,54 +136,82 @@ export async function PATCH(
         return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 403 });
       }
 
-      if (order.order_status !== "pending" && order.order_status !== "pending_payment" && order.order_status !== "confirmed") {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Order cannot be cancelled because it is already ${order.order_status.replace(/_/g, " ")}.`,
-          },
-          { status: 400 }
+      const cancelResult = await withTransaction(async (conn) => {
+        const [lockedRows] = await conn.query<RowDataPacket[]>(
+          `SELECT * FROM orders
+           WHERE id = ?
+           LIMIT 1
+           FOR UPDATE`,
+          [order.id]
         );
-      }
+        const lockedOrder = lockedRows[0];
+        if (!lockedOrder) {
+          return { status: 404, body: { success: false, error: "Order not found" } };
+        }
 
-      // Restore stock for items & update order in Neon PostgreSQL
-      const items = await sql`SELECT product_id, quantity FROM order_items WHERE order_id = ${id}`;
+        if (
+          lockedOrder.order_status !== "pending" &&
+          lockedOrder.order_status !== "pending_payment" &&
+          lockedOrder.order_status !== "confirmed"
+        ) {
+          return {
+            status: 400,
+            body: {
+              success: false,
+              error: `Order cannot be cancelled because it is already ${String(lockedOrder.order_status || "").replace(/_/g, " ")}.`,
+            },
+          };
+        }
 
-      let timeline: any[] = [];
-      try {
-        timeline = JSON.parse(order.tracking_timeline || "[]");
-      } catch {
-        timeline = [];
-      }
-      timeline.push({
-        status: "cancelled",
-        title: "Order Cancelled",
-        time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-        date: "Today",
-        completed: true,
-        current: true,
-        desc: "Order was cancelled by customer. Any charged amount will be refunded within 3-5 business days.",
+        const [items] = await conn.query<RowDataPacket[]>(
+          `SELECT product_id, quantity FROM order_items WHERE order_id = ?`,
+          [lockedOrder.id]
+        );
+
+        let timeline: any[] = [];
+        try {
+          timeline = JSON.parse(lockedOrder.tracking_timeline || "[]");
+        } catch {
+          timeline = [];
+        }
+        timeline.push({
+          status: "cancelled",
+          title: "Order Cancelled",
+          time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+          date: "Today",
+          completed: true,
+          current: true,
+          desc: "Order was cancelled by customer. Any charged amount will be refunded within 3-5 business days.",
+        });
+
+        for (const item of items) {
+          await conn.execute(
+            `UPDATE products SET stock = stock + ? WHERE id = ?`,
+            [item.quantity, item.product_id]
+          );
+        }
+
+        await conn.execute(
+          `UPDATE orders
+           SET order_status = 'cancelled',
+               payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END,
+               tracking_timeline = ?,
+               updated_at = NOW(3)
+           WHERE id = ?`,
+          [JSON.stringify(timeline), lockedOrder.id]
+        );
+
+        return {
+          status: 200,
+          body: {
+            success: true,
+            message: "Order cancelled successfully and stock restored",
+            status: "cancelled",
+          },
+        };
       });
 
-      const txQueries: any[] = [
-        ...items.map((item) => sql`UPDATE products SET stock = stock + ${item.quantity} WHERE id = ${item.product_id}`),
-        sql`
-          UPDATE orders
-          SET order_status = 'cancelled',
-              payment_status = CASE WHEN payment_status = 'paid' THEN 'refunded' ELSE payment_status END,
-              tracking_timeline = ${JSON.stringify(timeline)},
-              updated_at = ${now}
-          WHERE id = ${id}
-        `,
-      ];
-
-      await sql.transaction(txQueries);
-
-      return NextResponse.json({
-        success: true,
-        message: "Order cancelled successfully and stock restored",
-        status: "cancelled",
-      });
+      return NextResponse.json(cancelResult.body, { status: cancelResult.status });
     }
 
     // Customer / Gateway payment failure reporting
@@ -195,26 +226,26 @@ export async function PATCH(
       }
 
       const failNotes = body.notes || "Payment failed or cancelled during transaction";
-      const updatedRows = await sql`
-        UPDATE orders
-        SET payment_status = CASE
-              WHEN COALESCE(payment_status, '') = 'failed' THEN 'failed'
-              ELSE 'pending'
-            END,
-            order_status = CASE
-              WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
-              ELSE order_status
-            END,
-            notes = CASE
-              WHEN notes IS NULL OR notes = '' THEN ${failNotes}
-              ELSE notes || E'\n' || ${failNotes}
-            END,
-            updated_at = ${now}
-        WHERE id = ${id}
-          AND COALESCE(payment_status, '') != 'paid'
-        RETURNING payment_status, order_status
-      `;
-      if (updatedRows.length === 0) {
+      const failUpdate = await execute(
+        `UPDATE orders
+         SET payment_status = CASE
+               WHEN COALESCE(payment_status, '') = 'failed' THEN 'failed'
+               ELSE 'pending'
+             END,
+             order_status = CASE
+               WHEN order_status IS NULL OR order_status = '' OR order_status = 'pending' THEN 'pending_payment'
+               ELSE order_status
+             END,
+             notes = CASE
+               WHEN notes IS NULL OR notes = '' THEN ?
+               ELSE CONCAT(notes, '\n', ?)
+             END,
+             updated_at = NOW(3)
+         WHERE id = ?
+           AND COALESCE(payment_status, '') != 'paid'`,
+        [failNotes, failNotes, order.id]
+      );
+      if (failUpdate.affectedRows === 0) {
         return NextResponse.json(
           {
             success: false,
@@ -223,8 +254,12 @@ export async function PATCH(
           { status: 409 }
         );
       }
-      const updatedPaymentStatus = updatedRows[0].payment_status;
-      const updatedOrderStatus = updatedRows[0].order_status;
+      const updatedRows = await query<RowDataPacket[]>(
+        `SELECT payment_status, order_status FROM orders WHERE id = ? LIMIT 1`,
+        [order.id]
+      );
+      const updatedPaymentStatus = updatedRows[0]?.payment_status;
+      const updatedOrderStatus = updatedRows[0]?.order_status;
 
       return NextResponse.json({
         success: true,
@@ -323,16 +358,16 @@ export async function PATCH(
     // Atomic transition: update & notify ONLY if status actually changed (prevents duplicate notifications)
     let didStatusChange = false;
     if (newStatus !== previousStatus) {
-      const updatedRows = await sql`
-        UPDATE orders
-        SET order_status = ${newStatus},
-            tracking_timeline = ${JSON.stringify(timeline)},
-            updated_at = ${now}
-        WHERE id = ${order.id}
-          AND LOWER(REPLACE(REPLACE(TRIM(COALESCE(order_status, '')), ' ', '_'), '-', '_')) != ${newStatus}
-        RETURNING id
-      `;
-      didStatusChange = Boolean(updatedRows && updatedRows.length > 0);
+      const statusUpdate = await execute(
+        `UPDATE orders
+         SET order_status = ?,
+             tracking_timeline = ?,
+             updated_at = NOW(3)
+         WHERE id = ?
+           AND LOWER(REPLACE(REPLACE(TRIM(COALESCE(order_status, '')), ' ', '_'), '-', '_')) != ?`,
+        [newStatus, JSON.stringify(timeline), order.id, newStatus]
+      );
+      didStatusChange = statusUpdate.affectedRows > 0;
     }
 
     let emailNotificationResult: {

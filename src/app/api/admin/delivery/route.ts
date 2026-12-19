@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, execute, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -22,14 +23,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Admin access required" }, { status: 403 });
     }
 
-    const tiers = await sql`
-      SELECT * FROM delivery_tiers 
-      ORDER BY display_order ASC, min_km ASC
-    `;
+    const tiers = await query<RowDataPacket[]>(
+      `SELECT * FROM delivery_tiers
+       ORDER BY display_order ASC, min_km ASC`
+    );
 
     let settingsRows: { key: string; value: string }[] = [];
     try {
-      const rows = await sql`SELECT key, value FROM delivery_settings`;
+      const rows = await query<RowDataPacket[]>(`SELECT \`key\`, value FROM delivery_settings`);
       settingsRows = rows as unknown as { key: string; value: string }[];
     } catch {
       // delivery_settings table might be empty or optional
@@ -87,10 +88,11 @@ export async function POST(req: NextRequest) {
     const activeVal = active ? 1 : 0;
     const tierLabel = label || `${minVal} – ${maxVal} km`;
 
-    await sql`
-      INSERT INTO delivery_tiers (id, min_km, max_km, charge, label, active, display_order)
-      VALUES (${id}, ${minVal}, ${maxVal}, ${chargeVal}, ${tierLabel}, ${activeVal}, ${orderVal})
-    `;
+    await execute(
+      `INSERT INTO delivery_tiers (id, min_km, max_km, charge, label, active, display_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, minVal, maxVal, chargeVal, tierLabel, activeVal, orderVal]
+    );
 
     return NextResponse.json({
       success: true,
@@ -131,16 +133,17 @@ export async function PUT(req: NextRequest) {
       const activeVal = targetTier.active ? 1 : 0;
       const tierLabel = targetTier.label || `${minVal} – ${maxVal} km`;
 
-      await sql`
-        UPDATE delivery_tiers SET
-          min_km = ${minVal},
-          max_km = ${maxVal},
-          charge = ${chargeVal},
-          label = ${tierLabel},
-          active = ${activeVal},
-          display_order = ${orderVal}
-        WHERE id = ${targetTier.id}
-      `;
+      await execute(
+        `UPDATE delivery_tiers SET
+           min_km = ?,
+           max_km = ?,
+           charge = ?,
+           label = ?,
+           active = ?,
+           display_order = ?
+         WHERE id = ?`,
+        [minVal, maxVal, chargeVal, tierLabel, activeVal, orderVal, targetTier.id]
+      );
 
       return NextResponse.json({
         success: true,
@@ -150,14 +153,17 @@ export async function PUT(req: NextRequest) {
 
     // 2. Update general settings (shop location, radius, pin)
     if (action === "update_settings" && settings) {
-      for (const [key, value] of Object.entries(settings)) {
-        if (typeof value === "string") {
-          await sql`
-            INSERT INTO delivery_settings (key, value) VALUES (${key}, ${value})
-            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-          `;
+      await withTransaction(async (conn) => {
+        for (const [key, value] of Object.entries(settings)) {
+          if (typeof value === "string") {
+            await conn.execute(
+              `INSERT INTO delivery_settings (\`key\`, value) VALUES (?, ?)
+               ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+              [key, value]
+            );
+          }
         }
-      }
+      });
 
       return NextResponse.json({
         success: true,
@@ -190,7 +196,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Delivery Tier ID is required" }, { status: 400 });
     }
 
-    await sql`DELETE FROM delivery_tiers WHERE id = ${id}`;
+    await execute(`DELETE FROM delivery_tiers WHERE id = ?`, [id]);
 
     return NextResponse.json({
       success: true,

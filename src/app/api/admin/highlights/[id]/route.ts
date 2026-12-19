@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +29,12 @@ export async function GET(
     const { id } = await params;
     const cleanId = (id || "").trim();
 
-    const rows = await sql`
-      SELECT * FROM highlights 
-      WHERE id = ${cleanId} OR slug = ${cleanId}
-      LIMIT 1
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT * FROM highlights
+       WHERE id = ? OR slug = ?
+       LIMIT 1`,
+      [cleanId, cleanId]
+    );
 
     if (!rows || rows.length === 0) {
       return NextResponse.json(
@@ -42,11 +44,12 @@ export async function GET(
     }
 
     const h = rows[0];
-    const gallery = await sql`
-      SELECT * FROM highlight_gallery_images
-      WHERE highlight_id = ${h.id}
-      ORDER BY display_order ASC, created_at ASC
-    `;
+    const gallery = await query<RowDataPacket[]>(
+      `SELECT * FROM highlight_gallery_images
+       WHERE highlight_id = ?
+       ORDER BY display_order ASC, created_at ASC`,
+      [h.id]
+    );
 
     let parsedFeatures = [];
     try {
@@ -102,7 +105,10 @@ export async function PUT(
     const cleanId = (id || "").trim();
 
     // Verify highlight exists by ID or Slug
-    const rows = await sql`SELECT id FROM highlights WHERE id = ${cleanId} OR slug = ${cleanId} LIMIT 1`;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT id FROM highlights WHERE id = ? OR slug = ? LIMIT 1`,
+      [cleanId, cleanId]
+    );
     if (!rows || rows.length === 0) {
       return NextResponse.json(
         { success: false, error: `Highlight '${cleanId}' not found` },
@@ -143,79 +149,114 @@ export async function PUT(
           : JSON.stringify(features || [])
         : undefined;
 
-    // 1. Update highlight attributes
-    await sql`
-      UPDATE highlights SET
-        title = COALESCE(${title ? title.trim() : null}, title),
-        slug = COALESCE(${slug ? slug.trim() : null}, slug),
-        subtitle = COALESCE(${subtitle !== undefined ? subtitle : null}, subtitle),
-        tag = COALESCE(${tag !== undefined ? tag : null}, tag),
-        description = COALESCE(${description !== undefined ? description : null}, description),
-        cover_image = COALESCE(${cover_image ? cover_image.trim() : null}, cover_image),
-        starting_price = COALESCE(${!isNaN(numPrice) ? numPrice : null}, starting_price),
-        price_display = COALESCE(${formattedPriceDisplay || null}, price_display),
-        whatsapp_number = COALESCE(${whatsapp_number !== undefined ? whatsapp_number : null}, whatsapp_number),
-        whatsapp_text = COALESCE(${whatsapp_text !== undefined ? whatsapp_text : null}, whatsapp_text),
-        call_number = COALESCE(${call_number !== undefined ? call_number : null}, call_number),
-        call_text = COALESCE(${call_text !== undefined ? call_text : null}, call_text),
-        guarantee_text = COALESCE(${guarantee_text !== undefined ? guarantee_text : null}, guarantee_text),
-        features = COALESCE(${featuresJson !== undefined ? featuresJson : null}, features),
-        active = COALESCE(${active !== undefined ? (active ? 1 : 0) : null}, active),
-        display_order = COALESCE(${display_order !== undefined ? Number(display_order) : null}, display_order),
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${highlightId}
-    `;
+    const { updatedHighlight, updatedGallery } = await withTransaction(async (conn) => {
+      // 1. Update highlight attributes
+      await conn.execute(
+        `UPDATE highlights SET
+           title = COALESCE(?, title),
+           slug = COALESCE(?, slug),
+           subtitle = COALESCE(?, subtitle),
+           tag = COALESCE(?, tag),
+           description = COALESCE(?, description),
+           cover_image = COALESCE(?, cover_image),
+           starting_price = COALESCE(?, starting_price),
+           price_display = COALESCE(?, price_display),
+           whatsapp_number = COALESCE(?, whatsapp_number),
+           whatsapp_text = COALESCE(?, whatsapp_text),
+           call_number = COALESCE(?, call_number),
+           call_text = COALESCE(?, call_text),
+           guarantee_text = COALESCE(?, guarantee_text),
+           features = COALESCE(?, features),
+           active = COALESCE(?, active),
+           display_order = COALESCE(?, display_order),
+           updated_at = CURRENT_TIMESTAMP(3)
+         WHERE id = ?`,
+        [
+          title ? title.trim() : null,
+          slug ? slug.trim() : null,
+          subtitle !== undefined ? subtitle : null,
+          tag !== undefined ? tag : null,
+          description !== undefined ? description : null,
+          cover_image ? cover_image.trim() : null,
+          !isNaN(numPrice) ? numPrice : null,
+          formattedPriceDisplay || null,
+          whatsapp_number !== undefined ? whatsapp_number : null,
+          whatsapp_text !== undefined ? whatsapp_text : null,
+          call_number !== undefined ? call_number : null,
+          call_text !== undefined ? call_text : null,
+          guarantee_text !== undefined ? guarantee_text : null,
+          featuresJson !== undefined ? featuresJson : null,
+          active !== undefined ? (active ? 1 : 0) : null,
+          display_order !== undefined ? Number(display_order) : null,
+          highlightId,
+        ]
+      );
 
-    // 2. Sync gallery images if provided
-    if (Array.isArray(gallery)) {
-      // Delete all existing gallery items for this specific highlight
-      await sql`DELETE FROM highlight_gallery_images WHERE highlight_id = ${highlightId}`;
+      // 2. Sync gallery images if provided
+      if (Array.isArray(gallery)) {
+        // Delete all existing gallery items for this specific highlight
+        await conn.execute(
+          `DELETE FROM highlight_gallery_images WHERE highlight_id = ?`,
+          [highlightId]
+        );
 
-      // Insert updated gallery items with strict sequential ordering
-      let order = 1;
-      for (const item of gallery) {
-        const imgUrl = (item.image_url || item.src || "").trim();
-        if (!imgUrl) continue;
+        // Insert updated gallery items with strict sequential ordering
+        let order = 1;
+        for (const item of gallery) {
+          const imgUrl = (item.image_url || item.src || "").trim();
+          if (!imgUrl) continue;
 
-        // Generate guaranteed unique persistent ID
-        const imgId = `${highlightId}-img-${order}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-        const imgPrice = Number(item.price);
-        const itemPrice = !isNaN(imgPrice) && imgPrice >= 0 ? imgPrice : (!isNaN(numPrice) ? numPrice : 0);
+          // Generate guaranteed unique persistent ID
+          const imgId = `${highlightId}-img-${order}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+          const imgPrice = Number(item.price);
+          const itemPrice =
+            !isNaN(imgPrice) && imgPrice >= 0 ? imgPrice : !isNaN(numPrice) ? numPrice : 0;
 
-        await sql`
-          INSERT INTO highlight_gallery_images (
-            id, highlight_id, image_url, title, alt_text, description, price, display_order, created_at
-          ) VALUES (
-            ${imgId},
-            ${highlightId},
-            ${imgUrl},
-            ${item.title || title || 'Highlight Image'},
-            ${item.alt_text || item.title || title || 'Highlight Image'},
-            ${item.description || ''},
-            ${itemPrice},
-            ${order},
-            CURRENT_TIMESTAMP
-          )
-          ON CONFLICT (id) DO UPDATE SET
-            image_url = EXCLUDED.image_url,
-            title = EXCLUDED.title,
-            alt_text = EXCLUDED.alt_text,
-            description = EXCLUDED.description,
-            price = EXCLUDED.price,
-            display_order = EXCLUDED.display_order
-        `;
-        order++;
+          await conn.execute(
+            `INSERT INTO highlight_gallery_images (
+              id, highlight_id, image_url, title, alt_text, description, price, display_order, created_at
+            ) VALUES (
+              ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3)
+            )
+            ON DUPLICATE KEY UPDATE
+              image_url = VALUES(image_url),
+              title = VALUES(title),
+              alt_text = VALUES(alt_text),
+              description = VALUES(description),
+              price = VALUES(price),
+              display_order = VALUES(display_order)`,
+            [
+              imgId,
+              highlightId,
+              imgUrl,
+              item.title || title || "Highlight Image",
+              item.alt_text || item.title || title || "Highlight Image",
+              item.description || "",
+              itemPrice,
+              order,
+            ]
+          );
+          order++;
+        }
       }
-    }
 
-    // 3. Immediately query and return the freshly saved highlight and full gallery from database
-    const updatedRows = await sql`SELECT * FROM highlights WHERE id = ${highlightId} LIMIT 1`;
-    const updatedGallery = await sql`
-      SELECT * FROM highlight_gallery_images 
-      WHERE highlight_id = ${highlightId} 
-      ORDER BY display_order ASC, created_at ASC
-    `;
-    const updatedHighlight = updatedRows[0];
+      // 3. Immediately query and return the freshly saved highlight and full gallery from database
+      const [uRows] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM highlights WHERE id = ? LIMIT 1`,
+        [highlightId]
+      );
+      const [uGallery] = await conn.query<RowDataPacket[]>(
+        `SELECT * FROM highlight_gallery_images
+         WHERE highlight_id = ?
+         ORDER BY display_order ASC, created_at ASC`,
+        [highlightId]
+      );
+
+      return {
+        updatedHighlight: uRows[0],
+        updatedGallery: uGallery,
+      };
+    });
     const formattedGallery = (updatedGallery || []).map((g: any) => ({
       ...g,
       price: Number(g.price) || 0,
@@ -274,13 +315,21 @@ export async function DELETE(
     const { id } = await params;
     const cleanId = (id || "").trim();
 
-    const res = await sql`
-      DELETE FROM highlights 
-      WHERE id = ${cleanId} OR slug = ${cleanId}
-      RETURNING id, title
-    `;
+    const deletedTitle = await withTransaction(async (conn) => {
+      const [existing] = await conn.query<RowDataPacket[]>(
+        `SELECT id, title FROM highlights
+         WHERE id = ? OR slug = ?
+         LIMIT 1`,
+        [cleanId, cleanId]
+      );
+      if (!existing || existing.length === 0) {
+        return null;
+      }
+      await conn.execute(`DELETE FROM highlights WHERE id = ?`, [existing[0].id]);
+      return existing[0].title;
+    });
 
-    if (!res || res.length === 0) {
+    if (deletedTitle === null) {
       return NextResponse.json(
         { success: false, error: "Highlight not found" },
         { status: 404, headers: NO_CACHE_HEADERS }
@@ -290,7 +339,7 @@ export async function DELETE(
     return NextResponse.json(
       {
         success: true,
-        message: `Highlight '${res[0].title}' and its gallery were deleted successfully`,
+        message: `Highlight '${deletedTitle}' and its gallery were deleted successfully`,
       },
       { headers: NO_CACHE_HEADERS }
     );

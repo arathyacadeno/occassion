@@ -360,30 +360,16 @@ _Occasions – Do it with flowers_`;
 }
 
 /**
- * Ensures all WhatsApp columns exist on the orders table in Neon PostgreSQL
+ * WhatsApp columns already exist on the orders table in MariaDB.
  */
 let columnsChecked = false;
 export async function ensureWhatsAppColumns() {
   if (columnsChecked) return;
-  try {
-    const { sql } = await import("@/lib/db/neon");
-    await sql`
-      ALTER TABLE orders 
-        ADD COLUMN IF NOT EXISTS whatsapp_customer_notified INT DEFAULT 0,
-        ADD COLUMN IF NOT EXISTS whatsapp_status VARCHAR(50) DEFAULT 'pending',
-        ADD COLUMN IF NOT EXISTS whatsapp_message_id VARCHAR(255),
-        ADD COLUMN IF NOT EXISTS whatsapp_last_error TEXT,
-        ADD COLUMN IF NOT EXISTS whatsapp_last_status_at TIMESTAMP WITH TIME ZONE,
-        ADD COLUMN IF NOT EXISTS whatsapp_history JSONB DEFAULT '[]'::jsonb;
-    `;
-    columnsChecked = true;
-  } catch (err) {
-    console.warn("[WhatsApp Service] ensureWhatsAppColumns notice:", err);
-  }
+  columnsChecked = true;
 }
 
 /**
- * Records a WhatsApp event in Neon PostgreSQL for an order
+ * Records a WhatsApp event in MariaDB for an order
  */
 export async function recordWhatsAppEvent(
   orderId: string,
@@ -392,49 +378,58 @@ export async function recordWhatsAppEvent(
   try {
     await ensureWhatsAppColumns();
     const cleanId = String(orderId || "").replace(/^#+/, "");
-    const { sql } = await import("@/lib/db/neon");
+    const { execute } = await import("@/lib/db/mysql");
 
     const entryJson = JSON.stringify([entry]);
 
-    await sql`
-      UPDATE orders 
-      SET 
-        whatsapp_status = COALESCE(${entry.deliveryStatus || (entry.success ? "sent" : "failed")}, whatsapp_status),
-        whatsapp_message_id = COALESCE(${entry.messageId || null}, whatsapp_message_id),
-        whatsapp_last_error = ${entry.error || null},
-        whatsapp_last_status_at = NOW(),
-        whatsapp_history = COALESCE(whatsapp_history, '[]'::jsonb) || ${entryJson}::jsonb
-      WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-    `;
+    await execute(
+      `UPDATE orders
+       SET
+         whatsapp_status = COALESCE(?, whatsapp_status),
+         whatsapp_message_id = COALESCE(?, whatsapp_message_id),
+         whatsapp_last_error = ?,
+         whatsapp_last_status_at = NOW(3),
+         whatsapp_history = JSON_MERGE_PRESERVE(COALESCE(whatsapp_history, '[]'), ?)
+       WHERE id = ? OR id = ?`,
+      [
+        entry.deliveryStatus || (entry.success ? "sent" : "failed"),
+        entry.messageId || null,
+        entry.error || null,
+        entryJson,
+        cleanId,
+        `#${cleanId}`,
+      ]
+    );
   } catch (err) {
     console.warn("[WhatsApp Service] recordWhatsAppEvent warning:", err);
   }
 }
 
 /**
- * Marks order as notified in Neon PostgreSQL
+ * Marks order as notified in MariaDB
  */
 export async function markOrderNotified(orderId: string, messageId?: string) {
   try {
     await ensureWhatsAppColumns();
     const cleanId = String(orderId || "").replace(/^#+/, "");
-    const { sql } = await import("@/lib/db/neon");
-    await sql`
-      UPDATE orders 
-      SET 
-        whatsapp_customer_notified = 1,
-        whatsapp_status = 'sent',
-        whatsapp_message_id = COALESCE(${messageId || null}, whatsapp_message_id),
-        whatsapp_last_status_at = NOW()
-      WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-    `;
+    const { execute } = await import("@/lib/db/mysql");
+    await execute(
+      `UPDATE orders
+       SET
+         whatsapp_customer_notified = 1,
+         whatsapp_status = 'sent',
+         whatsapp_message_id = COALESCE(?, whatsapp_message_id),
+         whatsapp_last_status_at = NOW(3)
+       WHERE id = ? OR id = ?`,
+      [messageId || null, cleanId, `#${cleanId}`]
+    );
   } catch (err) {
     console.warn("[WhatsApp Service] markOrderNotified warning:", err);
   }
 }
 
 /**
- * Retrieves full order details from Neon PostgreSQL by order ID for notification dispatches
+ * Retrieves full order details from MariaDB by order ID for notification dispatches
  */
 export async function fetchOrderForNotification(orderId: string): Promise<{
   adminPayload: OrderNotificationPayload;
@@ -443,20 +438,24 @@ export async function fetchOrderForNotification(orderId: string): Promise<{
 } | null> {
   try {
     const cleanId = String(orderId || "").trim().replace(/^#+/, "");
-    const { sql } = await import("@/lib/db/neon");
+    const { query } = await import("@/lib/db/mysql");
 
-    const orders = await sql`
-      SELECT * FROM orders 
-      WHERE id = ${cleanId} OR id = ${"#" + cleanId}
-      LIMIT 1
-    `;
+    const orders = await query<import("mysql2").RowDataPacket[]>(
+      `SELECT * FROM orders
+       WHERE id = ? OR id = ?
+       LIMIT 1`,
+      [cleanId, `#${cleanId}`]
+    );
 
     if (!orders || orders.length === 0) {
       return null;
     }
 
     const order = orders[0];
-    const rawItems = await sql`SELECT * FROM order_items WHERE order_id = ${order.id}`;
+    const rawItems = await query<import("mysql2").RowDataPacket[]>(
+      `SELECT * FROM order_items WHERE order_id = ?`,
+      [order.id]
+    );
 
     const delivery =
       typeof order.delivery_address === "string"
@@ -744,14 +743,23 @@ export async function sendWhatsAppToOwner(
   if (!options?.forceRetry && cleanOrderId) {
     try {
       await ensureWhatsAppColumns();
-      const { sql } = await import("@/lib/db/neon");
-      const existing = await sql`
-        SELECT whatsapp_history FROM orders 
-        WHERE id = ${cleanOrderId} OR id = ${"#" + cleanOrderId}
-        LIMIT 1
-      `;
+      const { query } = await import("@/lib/db/mysql");
+      const existing = await query<import("mysql2").RowDataPacket[]>(
+        `SELECT whatsapp_history FROM orders
+         WHERE id = ? OR id = ?
+         LIMIT 1`,
+        [cleanOrderId, `#${cleanOrderId}`]
+      );
       if (existing && existing.length > 0) {
-        const history = (existing[0].whatsapp_history || []) as WhatsAppHistoryEntry[];
+        const rawHistory = existing[0].whatsapp_history;
+        let history: WhatsAppHistoryEntry[] = [];
+        try {
+          const parsed =
+            typeof rawHistory === "string" ? JSON.parse(rawHistory || "[]") : rawHistory;
+          history = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          history = [];
+        }
         const alreadyNotified = history.some(
           (h) => h.type === "admin_alert" && h.success === true
         );

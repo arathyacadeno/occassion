@@ -1,4 +1,5 @@
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 import {
   parseLegalPageContent,
   type LegalPageContent,
@@ -7,10 +8,9 @@ import {
 
 export async function getLegalPageContent(page: LegalPageKey): Promise<LegalPageContent> {
   const settingKey = `${page.replaceAll("-", "_")}_content`;
-  const settings = await sql`
-    SELECT value FROM store_settings
-    WHERE key = ${settingKey}
-    LIMIT 1
-  `;
+  const settings = await query<(RowDataPacket & { value: string })[]>(
+    "SELECT value FROM store_settings WHERE `key` = ? LIMIT 1",
+    [settingKey]
+  );
   return parseLegalPageContent(settings?.[0]?.value, page);
 }

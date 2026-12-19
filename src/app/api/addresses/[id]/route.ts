@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { query, withTransaction } from "@/lib/db/mysql";
+import type { RowDataPacket } from "mysql2";
 import { getAuthenticatedUser } from "@/lib/auth/jwt";
 import {
   upsertUserSavedAddress,
@@ -22,9 +23,10 @@ export async function PUT(
       return NextResponse.json({ success: false, error: "Address details are required." }, { status: 400 });
     }
 
-    const existing = await sql`
-      SELECT * FROM addresses WHERE id = ${id} AND user_id = ${auth.userId} LIMIT 1
-    `;
+    const existing = await query<RowDataPacket[]>(
+      `SELECT * FROM addresses WHERE id = ? AND user_id = ? LIMIT 1`,
+      [id, auth.userId]
+    );
     if (!existing || existing.length === 0) {
       return NextResponse.json({ success: false, error: "Address not found" }, { status: 404 });
     }
@@ -105,16 +107,26 @@ export async function PATCH(
 
     const { id } = await params;
 
-    const existing = await sql`
-      SELECT id FROM addresses WHERE id = ${id} AND user_id = ${auth.userId} LIMIT 1
-    `;
-    if (!existing || existing.length === 0) {
+    const updated = await withTransaction(async (conn) => {
+      const [existing] = await conn.query<RowDataPacket[]>(
+        `SELECT id FROM addresses WHERE id = ? AND user_id = ? LIMIT 1`,
+        [id, auth.userId]
+      );
+      if (!existing || existing.length === 0) {
+        return false;
+      }
+
+      await conn.execute(`UPDATE addresses SET is_default = 0 WHERE user_id = ?`, [auth.userId]);
+      await conn.execute(
+        `UPDATE addresses SET is_default = 1, updated_at = NOW(3) WHERE id = ? AND user_id = ?`,
+        [id, auth.userId]
+      );
+      return true;
+    });
+
+    if (!updated) {
       return NextResponse.json({ success: false, error: "Address not found" }, { status: 404 });
     }
-
-    const now = new Date().toISOString();
-    await sql`UPDATE addresses SET is_default = 0 WHERE user_id = ${auth.userId}`;
-    await sql`UPDATE addresses SET is_default = 1, updated_at = ${now} WHERE id = ${id} AND user_id = ${auth.userId}`;
 
     return NextResponse.json({ success: true, message: "Default address updated" });
   } catch (error: any) {
@@ -134,33 +146,48 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    const deleted = await sql`
-      DELETE FROM addresses
-      WHERE id = ${id} AND user_id = ${auth.userId}
-      RETURNING id, is_default
-    `;
-    if (deleted.length === 0) {
+    const deleted = await withTransaction(async (conn) => {
+      const [existing] = await conn.query<RowDataPacket[]>(
+        `SELECT id, is_default
+         FROM addresses
+         WHERE id = ? AND user_id = ?
+         LIMIT 1`,
+        [id, auth.userId]
+      );
+      if (!existing || existing.length === 0) {
+        return false;
+      }
+
+      const target = existing[0];
+      await conn.execute(`DELETE FROM addresses WHERE id = ? AND user_id = ?`, [id, auth.userId]);
+
+      if (Boolean(target.is_default)) {
+        const [nextDefault] = await conn.query<RowDataPacket[]>(
+          `SELECT id
+           FROM addresses
+           WHERE user_id = ?
+           ORDER BY updated_at DESC, created_at DESC
+           LIMIT 1`,
+          [auth.userId]
+        );
+        if (nextDefault.length > 0) {
+          await conn.execute(
+            `UPDATE addresses
+             SET is_default = 1
+             WHERE id = ? AND user_id = ?`,
+            [nextDefault[0].id, auth.userId]
+          );
+        }
+      }
+
+      return true;
+    });
+
+    if (!deleted) {
       return NextResponse.json(
         { success: false, error: "Address not found" },
         { status: 404 }
       );
-    }
-
-    if (Boolean(deleted[0].is_default)) {
-      const nextDefault = await sql`
-        SELECT id
-        FROM addresses
-        WHERE user_id = ${auth.userId}
-        ORDER BY updated_at DESC, created_at DESC
-        LIMIT 1
-      `;
-      if (nextDefault.length > 0) {
-        await sql`
-          UPDATE addresses
-          SET is_default = 1
-          WHERE id = ${nextDefault[0].id} AND user_id = ${auth.userId}
-        `;
-      }
     }
 
     return NextResponse.json({ success: true, message: "Address deleted successfully" });

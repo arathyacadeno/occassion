@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sql } from "@/lib/db/neon";
+import { execute } from "@/lib/db/mysql";
 import { sendContactNotification } from "@/lib/email";
 
 export async function POST(req: Request) {
@@ -34,14 +34,15 @@ export async function POST(req: Request) {
     const cleanSubject = subject ? subject.trim() : "General Inquiry";
     const cleanMessage = message.trim();
 
-    // 1. Persist inquiry into Neon PostgreSQL database
+    // 1. Persist inquiry into MariaDB database
     const inquiryId = "inq-" + Date.now() + "-" + Math.random().toString(36).substring(2, 7);
     const createdAt = new Date().toISOString();
 
-    await sql`
-      INSERT INTO contact_inquiries (id, name, email, phone, subject, message, created_at)
-      VALUES (${inquiryId}, ${cleanName}, ${cleanEmail}, ${cleanPhone}, ${cleanSubject}, ${cleanMessage}, ${createdAt})
-    `;
+    await execute(
+      `INSERT INTO contact_inquiries (id, name, email, phone, subject, message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [inquiryId, cleanName, cleanEmail, cleanPhone, cleanSubject, cleanMessage, createdAt]
+    );
 
     // 2. Dispatch email notification to live Occasions store email (e.g. occassions.flowers@gmail.com)
     let emailSent = false;

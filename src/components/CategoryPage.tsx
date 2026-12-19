@@ -583,23 +583,19 @@ export default function CategoryPage({
       });
     })();
 
-    // Strictly deduplicate by ID, normalized Name, and primary Image URL
+    // Strictly deduplicate by ID and normalized Name
     const seenIds = new Set<string>();
     const seenNames = new Set<string>();
-    const seenImages = new Set<string>();
 
     return filteredList.filter((p) => {
       const idKey = (p.id || "").toLowerCase();
       const nameKey = (p.name || "").trim().toLowerCase();
-      const imgKey = (p.image || "").trim().toLowerCase();
 
       if (seenIds.has(idKey)) return false;
       if (seenNames.has(nameKey)) return false;
-      if (imgKey && seenImages.has(imgKey)) return false;
 
       seenIds.add(idKey);
       seenNames.add(nameKey);
-      if (imgKey) seenImages.add(imgKey);
       return true;
     });
   }, [activeFilterId, products, searchParam, tabs]);

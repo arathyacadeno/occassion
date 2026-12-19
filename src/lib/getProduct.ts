@@ -6,7 +6,8 @@ import {
   getAllProducts,
   Product,
 } from "@/data/catalog";
-import { sql } from "@/lib/db/neon";
+import type { RowDataPacket } from "mysql2/promise";
+import { query } from "@/lib/db/mysql";
 import {
   calculateTableDecorHeightPrice,
   resolveTableDecorHeightConfig,
@@ -120,29 +121,30 @@ export function mapDbToProduct(dbProduct: any): Product {
 export async function getProduct(category: string, slug: string): Promise<Product | null> {
   const decodedSlug = decodeURIComponent(slug).trim();
 
-  // 1. Query Neon PostgreSQL as single source of truth
+  // 1. Query MariaDB as single source of truth
   try {
-    const rows = await sql`
-      SELECT p.*, c.name as category_name, c.slug as category_slug, ft.slug as flower_type_slug, ft.name as flower_type_name
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-      WHERE p.slug = ${decodedSlug} OR p.id = ${decodedSlug}
-      ORDER BY 
-        CASE 
-          WHEN p.id = ${decodedSlug} THEN 0
-          WHEN p.slug = ${decodedSlug} AND p.id NOT LIKE 'addon-%' THEN 1
-          WHEN p.id NOT LIKE 'addon-%' THEN 2
-          ELSE 3
-        END ASC,
-        p.id ASC
-      LIMIT 1
-    `;
+    const rows = await query<RowDataPacket[]>(
+      `SELECT p.*, c.name AS category_name, c.slug AS category_slug, ft.slug AS flower_type_slug, ft.name AS flower_type_name
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.id
+       LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+       WHERE p.slug = ? OR p.id = ?
+       ORDER BY
+         CASE
+           WHEN p.id = ? THEN 0
+           WHEN p.slug = ? AND p.id NOT LIKE 'addon-%' THEN 1
+           WHEN p.id NOT LIKE 'addon-%' THEN 2
+           ELSE 3
+         END ASC,
+         p.id ASC
+       LIMIT 1`,
+      [decodedSlug, decodedSlug, decodedSlug, decodedSlug]
+    );
     if (rows && rows.length > 0) {
       return mapDbToProduct(rows[0]);
     }
   } catch (e) {
-    console.error("Neon product lookup error:", e);
+    console.error("MariaDB product lookup error:", e);
   }
 
   // 2. Fall back to static catalog
@@ -224,26 +226,26 @@ export async function getStorefrontCategoryProducts(categoryType: string): Promi
     baseProducts = getAllProducts();
   }
 
-  // 2. Fetch live published products from Neon PostgreSQL
+  // 2. Fetch live published products from MariaDB
   let dbRows: any[] = [];
   let allProductMeta: any[] = [];
   try {
     const [publishedRows, metaRows] = await Promise.all([
-      sql`
-        SELECT p.*, c.name as category_name, c.slug as category_slug,
-               ft.slug as flower_type_slug, ft.name as flower_type_name
-        FROM products p
-        LEFT JOIN categories c ON p.category_id = c.id
-        LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
-        WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
-        ORDER BY p.created_at DESC
-      `,
-      sql`SELECT id, slug, active, status FROM products`,
+      query<RowDataPacket[]>(
+        `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+                ft.slug AS flower_type_slug, ft.name AS flower_type_name
+         FROM products p
+         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN flower_types ft ON p.flower_type_id = ft.id
+         WHERE p.active = 1 AND (p.status = 'published' OR p.status IS NULL OR p.status = '')
+         ORDER BY p.created_at DESC`
+      ),
+      query<RowDataPacket[]>("SELECT id, slug, active, status FROM products"),
     ]);
     dbRows = publishedRows;
     allProductMeta = metaRows;
   } catch (e) {
-    console.error("Neon category products fetch error:", e);
+    console.error("MariaDB category products fetch error:", e);
   }
 
   if (!dbRows || dbRows.length === 0) {
