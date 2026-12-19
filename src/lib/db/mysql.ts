@@ -67,7 +67,11 @@ function isDatabaseError(err: unknown): boolean {
 }
 
 function sanitizeDbError(err: unknown, context: string): Error {
-  const anyErr = err as { code?: unknown; errno?: unknown } | null;
+  const anyErr = err as {
+    code?: unknown;
+    errno?: unknown;
+    sqlState?: unknown;
+  } | null;
   const code =
     typeof anyErr?.code === "string" && anyErr.code.trim()
       ? anyErr.code.trim()
@@ -76,6 +80,18 @@ function sanitizeDbError(err: unknown, context: string): Error {
     typeof anyErr?.errno === "number" && Number.isFinite(anyErr.errno)
       ? anyErr.errno
       : undefined;
+  const sqlState =
+    typeof anyErr?.sqlState === "string" && anyErr.sqlState.trim()
+      ? anyErr.sqlState.trim()
+      : undefined;
+
+  console.error("[MySQL Diagnostic]", {
+    context,
+    code: code ?? null,
+    errno: errno ?? null,
+    sqlState: sqlState ?? null,
+  });
+
   const codePart = code ? ` (${code})` : "";
   const sanitized = new Error(`${context}${codePart}`) as Error & {
     code?: string;

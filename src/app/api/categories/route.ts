@@ -40,7 +40,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: true, categories });
   } catch (error: any) {
     console.error("Categories fetch error:", error);
-    return NextResponse.json({ success: false, error: "Failed to fetch categories" }, { status: 500 });
+    const rawCode = typeof error?.code === "string" ? error.code.trim() : "";
+    const diagnosticCode = /^[A-Z][A-Z0-9_]{1,63}$/.test(rawCode)
+      ? rawCode
+      : typeof error?.message === "string" &&
+          error.message.startsWith("Missing required Hostinger MySQL environment variables")
+        ? "MISSING_ENV_VARS"
+        : typeof error?.message === "string" &&
+            error.message.startsWith("Invalid HOSTINGER_DB_PORT")
+          ? "INVALID_DB_PORT"
+          : "UNKNOWN_DB_ERROR";
+    return NextResponse.json(
+      { success: false, error: "Failed to fetch categories", diagnosticCode },
+      { status: 500 }
+    );
   }
 }
 
