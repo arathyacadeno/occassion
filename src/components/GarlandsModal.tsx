@@ -30,7 +30,7 @@ export const GARLANDS_GALLERY: GarlandImageItem[] = [
       "A regal ceremonial varmala pair harmonizing deep crimson folded rose petals, pristine white jasmine bud cylinders, gilded rosettes, and folded pink lotus bud centerpieces with golden bead drops.",
   },
   {
-    src: "https://res.cloudinary.com/hm2hbrdd/image/upload/v1794647415/occasions/products/garlands/garlands-2.webp",
+    src: "https://media.occasionswithflowers.com/occasions/images/products/garlands/med-47668474-e2ua_2.jpg",
     alt: "Full Magenta Rose Petal Cylindrical Varmala with Diagonal Gold Rosette Spirals",
     title: "Imperial Magenta Rose & Spiral Gold Varmala",
     price: 5200,
